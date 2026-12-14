@@ -104,7 +104,7 @@ pub fn view_titlebar<'a>(
     .on_press(Message::DragWindow);
 
     let input = text_input(
-        "Add bill: Adobe 7d trial, Netflix 549 PHP 14th...",
+        "Quick add: Netflix 549 PHP 14th, Rent 1200 monthly...",
         quick_input,
     )
     .id(quick_input_id())

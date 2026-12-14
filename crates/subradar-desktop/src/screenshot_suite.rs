@@ -1,13 +1,14 @@
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use chrono::{DateTime, Datelike, Duration, Utc};
+use chrono::{DateTime, Datelike, Duration, NaiveDate, Utc};
 use subradar_core::domain::ids::{
     HexColor, IsoCurrencyCode, IsoDate, IsoTimestamp, MinorUnitAmount, SafeHttpUrl, ServiceSlug,
     SubscriptionId,
 };
 use subradar_core::domain::subscription::{
-    BillingCycle, RecurringCycleKind, ServiceCategory, Subscription, SubscriptionStatus,
+    BillingCycle, CustomIntervalUnit, RecurringCycleKind, ServiceCategory, Subscription,
+    SubscriptionStatus,
 };
 
 use crate::theme::palette::srgb_channel_to_linear;
@@ -28,15 +29,17 @@ impl ScreenshotRunner {
 
     pub fn current_filename(&self) -> Option<&'static str> {
         match self.step {
-            0 => Some("01-liquid-glass-default.png"),
+            0 => Some("01-hero-dark.png"),
             1 => Some("02-smoked-obsidian.png"),
-            2 => Some("03-warm-paper.png"),
+            2 => Some("03-hero-light.png"),
             3 => Some("04-radar-backdrop.png"),
             4 => Some("05-settings-general.png"),
-            5 => Some("06-settings-appearance.png"),
+            5 => Some("06-showcase-appearance.png"),
             6 => Some("07-settings-backup.png"),
-            7 => Some("08-logo-shelf.png"),
-            8 => Some("09-mini-radar.png"),
+            7 => Some("08-showcase-services.png"),
+            8 => Some("09-showcase-plans.png"),
+            9 => Some("10-showcase-custom.png"),
+            10 => Some("11-showcase-miniradar.png"),
             _ => None,
         }
     }
@@ -47,6 +50,12 @@ pub fn seed_preview_subscriptions(now_utc: DateTime<Utc>) -> Vec<Subscription> {
     let today_naive = now_utc.date_naive();
     let trial_end = IsoDate::from_naive(today_naive + Duration::days(2));
     let anchor_netflix = IsoDate::from_naive(today_naive + Duration::days(1));
+    let anchor_gym = IsoDate::from_naive(
+        NaiveDate::from_ymd_opt(today_naive.year(), today_naive.month(), 3).unwrap_or(today_naive),
+    );
+    let anchor_rent = IsoDate::from_naive(
+        NaiveDate::from_ymd_opt(today_naive.year(), today_naive.month(), 1).unwrap_or(today_naive),
+    );
     let anchor_spotify = IsoDate::from_naive(today_naive + Duration::days(4));
     let anchor_chatgpt = IsoDate::from_naive(today_naive + Duration::days(6));
 
@@ -56,13 +65,13 @@ pub fn seed_preview_subscriptions(now_utc: DateTime<Utc>) -> Vec<Subscription> {
             name: "Adobe Creative Cloud".to_string(),
             service_slug: Some(ServiceSlug::parse("adobe-cc").unwrap()),
             category: ServiceCategory::Productivity,
-            amount_minor: MinorUnitAmount::new(149900).unwrap(),
-            currency_code: IsoCurrencyCode::parse("PHP").unwrap(),
+            amount_minor: MinorUnitAmount::ZERO,
+            currency_code: IsoCurrencyCode::parse("USD").unwrap(),
             cycle: BillingCycle::Trial {
                 duration_days: 7,
                 trial_ends_on: trial_end,
                 post_trial_cycle: RecurringCycleKind::Monthly,
-                post_trial_amount_minor: MinorUnitAmount::new(149900).unwrap(),
+                post_trial_amount_minor: MinorUnitAmount::new(5999).unwrap(),
                 auto_renews: true,
             },
             status: SubscriptionStatus::Active,
@@ -76,11 +85,11 @@ pub fn seed_preview_subscriptions(now_utc: DateTime<Utc>) -> Vec<Subscription> {
         },
         Subscription {
             id: SubscriptionId::new_v4(),
-            name: "Netflix".to_string(),
+            name: "Netflix Standard".to_string(),
             service_slug: Some(ServiceSlug::parse("netflix").unwrap()),
             category: ServiceCategory::Streaming,
-            amount_minor: MinorUnitAmount::new(54900).unwrap(),
-            currency_code: IsoCurrencyCode::parse("PHP").unwrap(),
+            amount_minor: MinorUnitAmount::new(1799).unwrap(),
+            currency_code: IsoCurrencyCode::parse("USD").unwrap(),
             cycle: BillingCycle::Monthly {
                 day_of_month: anchor_netflix.as_naive().day() as u8,
                 anchor_date: anchor_netflix,
@@ -96,11 +105,52 @@ pub fn seed_preview_subscriptions(now_utc: DateTime<Utc>) -> Vec<Subscription> {
         },
         Subscription {
             id: SubscriptionId::new_v4(),
+            name: "Monthly Rent".to_string(),
+            service_slug: None,
+            category: ServiceCategory::Housing,
+            amount_minor: MinorUnitAmount::new(125000).unwrap(),
+            currency_code: IsoCurrencyCode::parse("USD").unwrap(),
+            cycle: BillingCycle::Monthly {
+                day_of_month: anchor_rent.as_naive().day() as u8,
+                anchor_date: anchor_rent,
+            },
+            status: SubscriptionStatus::Active,
+            cancel_url: None,
+            cancel_steps_hint: None,
+            notes: String::new(),
+            brand_color: HexColor::parse("#64748B").unwrap(),
+            created_at: now_ts,
+            updated_at: now_ts,
+            deleted_at: None,
+        },
+        Subscription {
+            id: SubscriptionId::new_v4(),
+            name: "Gym Membership".to_string(),
+            service_slug: None,
+            category: ServiceCategory::Fitness,
+            amount_minor: MinorUnitAmount::new(4500).unwrap(),
+            currency_code: IsoCurrencyCode::parse("USD").unwrap(),
+            cycle: BillingCycle::CustomInterval {
+                every: 2,
+                unit: CustomIntervalUnit::Weeks,
+                anchor_date: anchor_gym,
+            },
+            status: SubscriptionStatus::Active,
+            cancel_url: None,
+            cancel_steps_hint: None,
+            notes: String::new(),
+            brand_color: HexColor::parse("#6E8A6A").unwrap(),
+            created_at: now_ts,
+            updated_at: now_ts,
+            deleted_at: None,
+        },
+        Subscription {
+            id: SubscriptionId::new_v4(),
             name: "Spotify Duo".to_string(),
             service_slug: Some(ServiceSlug::parse("spotify").unwrap()),
             category: ServiceCategory::Music,
-            amount_minor: MinorUnitAmount::new(19900).unwrap(),
-            currency_code: IsoCurrencyCode::parse("PHP").unwrap(),
+            amount_minor: MinorUnitAmount::new(1899).unwrap(),
+            currency_code: IsoCurrencyCode::parse("USD").unwrap(),
             cycle: BillingCycle::Monthly {
                 day_of_month: anchor_spotify.as_naive().day() as u8,
                 anchor_date: anchor_spotify,

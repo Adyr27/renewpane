@@ -4,13 +4,12 @@ use iced::{Alignment, Border, Color, Element, Length, Padding};
 use subradar_core::catalog::services::CatalogRegistry;
 use subradar_core::domain::billing_math::{
     compute_committed_monthly_total_minor, compute_committed_yearly_total_minor, days_in_month,
-    format_hours_of_work, get_next_7_days_radar, get_next_billing_date, is_committed_subscription,
-    to_hours_of_work, HoursUnit,
+    format_hours_of_work, get_next_7_days_radar, occurrences_in_month, to_hours_of_work, HoursUnit,
 };
 use subradar_core::domain::ids::{IsoDate, MinorUnitAmount};
 use subradar_core::domain::settings::UserSettings;
 use subradar_core::domain::subscription::{BillingCycle, Subscription, SubscriptionStatus};
-use subradar_core::domain::trial_fuse::{derive_trial_fuse, TrialState};
+use subradar_core::domain::trial_fuse::{derive_trial_fuse, is_trial_bomb, TrialState};
 use subradar_core::fx::convert::{convert_minor_amount, format_minor_amount, FxRateSnapshot};
 
 use crate::message::Message;
@@ -20,15 +19,56 @@ use crate::theme::palette::{
 use crate::theme::presets::ResolvedTheme;
 use crate::ui::gliding_capsule::{gliding_item_button_style, GlidingCapsuleGroup};
 use crate::ui::{
-    ascii_divider, brand_icon_widget, derive_monogram, font_medium, font_semibold, panel_container,
+    brand_icon_widget, derive_monogram, font_medium, font_semibold, panel_container,
     pill_button_style, segmented_well_style, slim_scrollable_style, slim_vertical_direction,
 };
+
+fn truncate_label(s: &str, max_chars: usize) -> String {
+    let count = s.chars().count();
+    if count <= max_chars {
+        return s.to_string();
+    }
+    let mut out: String = s.chars().take(max_chars.saturating_sub(3)).collect();
+    out.push_str("...");
+    out
+}
+
+fn schedule_summary(cycle: &BillingCycle) -> String {
+    match cycle {
+        BillingCycle::Trial {
+            auto_renews: true, ..
+        } => "Free trial (auto-renews)".to_string(),
+        BillingCycle::Trial {
+            auto_renews: false, ..
+        } => "Free trial (auto-stops)".to_string(),
+        BillingCycle::Weekly { .. } => "Weekly".to_string(),
+        BillingCycle::Monthly { .. } => "Monthly".to_string(),
+        BillingCycle::Quarterly { .. } => "Every 3 months".to_string(),
+        BillingCycle::Yearly { .. } => "Yearly".to_string(),
+        BillingCycle::CustomInterval { every, unit, .. } => {
+            if *every == 1 {
+                format!("Every {}", unit.label_singular())
+            } else {
+                format!("Every {every} {}", unit.label_plural())
+            }
+        }
+    }
+}
+
+fn section_label<'a>(theme: &ResolvedTheme, label: &'static str) -> Element<'a, Message> {
+    text(label)
+        .size(theme.scale_font(14.0))
+        .font(font_semibold())
+        .color(theme.muted_ink)
+        .into()
+}
 
 #[allow(clippy::too_many_arguments)]
 pub fn view_cockpit<'a>(
     theme: &ResolvedTheme,
     settings: &'a UserSettings,
     subs: &'a [Subscription],
+    catalog: &'a CatalogRegistry,
     fx: &FxRateSnapshot,
     cal_year: i32,
     cal_month: u32,
@@ -61,7 +101,7 @@ pub fn view_cockpit<'a>(
             .size(theme.scale_font(14.0))
             .font(font_medium()),
     )
-    .padding([5, 12])
+    .padding([6, 12])
     .style(gliding_item_button_style(
         if !hours_mode {
             theme.accent_text()
@@ -77,7 +117,7 @@ pub fn view_cockpit<'a>(
             .size(theme.scale_font(14.0))
             .font(font_medium()),
     )
-    .padding([5, 12])
+    .padding([6, 12])
     .style(gliding_item_button_style(
         if hours_mode {
             theme.accent_text()
@@ -113,14 +153,14 @@ pub fn view_cockpit<'a>(
         GlidingCapsuleGroup::new(
             row![
                 button(text("<").size(theme.scale_font(15.0)).font(font_semibold()))
-                    .padding([4, 11])
+                    .padding([6, 12])
                     .style(gliding_item_button_style(
                         theme.primary_ink,
                         theme.accent_text()
                     ))
                     .on_press(Message::PrevMonth),
                 button(text(">").size(theme.scale_font(15.0)).font(font_semibold()))
-                    .padding([4, 11])
+                    .padding([6, 12])
                     .style(gliding_item_button_style(
                         theme.primary_ink,
                         theme.accent_text()
@@ -142,8 +182,8 @@ pub fn view_cockpit<'a>(
         column![
             row![
                 column![
-                    text("MONTHLY BURN")
-                        .size(theme.scale_font(13.0))
+                    text("Total This Month")
+                        .size(theme.scale_font(14.0))
                         .font(font_semibold())
                         .color(theme.muted_ink),
                     text(format_value(monthly_minor, HoursUnit::Month))
@@ -154,8 +194,8 @@ pub fn view_cockpit<'a>(
                 .spacing(4),
                 Space::with_width(28),
                 column![
-                    text("YEARLY PROJECTION")
-                        .size(theme.scale_font(13.0))
+                    text("Total This Year")
+                        .size(theme.scale_font(14.0))
                         .font(font_semibold())
                         .color(theme.muted_ink),
                     text(format_value(yearly_minor, HoursUnit::Year))
@@ -172,19 +212,20 @@ pub fn view_cockpit<'a>(
                 nav_arrows,
                 Space::with_width(6),
                 text(month_name)
-                    .size(theme.scale_font(16.0))
+                    .size(theme.scale_font(17.0))
                     .font(font_semibold())
                     .color(theme.primary_ink),
                 Space::with_width(Length::Fill),
                 button(
-                    text("+ Add Services")
-                        .size(theme.scale_font(14.0))
+                    text("+ Add Bill")
+                        .size(theme.scale_font(15.0))
                         .font(font_semibold())
                         .color(theme.accent_text())
                 )
-                .padding([7, 14])
+                .height(Length::Fixed(42.0))
+                .padding([9, 18])
                 .style(theme.active_pill_style(ctrl_r))
-                .on_press(Message::ToggleLogoShelf),
+                .on_press(Message::OpenAddBillModal),
             ]
             .spacing(6)
             .align_y(Alignment::Center),
@@ -196,7 +237,16 @@ pub fn view_cockpit<'a>(
     )
     .width(Length::Fill);
 
-    // Monthly Logo Calendar (Layer 1 Well)
+    // Precompute all day buckets for the displayed month ONCE using `occurrences_in_month`
+    let mut day_buckets: [Vec<&Subscription>; 32] = std::array::from_fn(|_| Vec::new());
+    for sub in subs {
+        for day in occurrences_in_month(sub, cal_year, cal_month) {
+            if (1..=31).contains(&day) {
+                day_buckets[day as usize].push(sub);
+            }
+        }
+    }
+
     let first_of_month =
         NaiveDate::from_ymd_opt(cal_year, cal_month, 1).expect("valid first of month");
     let leading_blanks = first_of_month.weekday().num_days_from_monday() as usize;
@@ -225,9 +275,9 @@ pub fn view_cockpit<'a>(
         for _ in 0..7 {
             if cell_index < leading_blanks || cell_index >= leading_blanks + total_days as usize {
                 week_row = week_row.push(
-                    container(Space::with_height(70))
+                    container(Space::with_height(68))
                         .width(Length::Fill)
-                        .height(Length::Fixed(76.0)),
+                        .height(Length::Fixed(72.0)),
                 );
             } else {
                 let day_num = (cell_index - leading_blanks + 1) as u32;
@@ -235,16 +285,11 @@ pub fn view_cockpit<'a>(
                     .map(IsoDate::from_naive)
                     .unwrap_or(today);
 
-                let day_subs: Vec<&Subscription> = subs
-                    .iter()
-                    .filter(|s| {
-                        is_committed_subscription(s)
-                            && get_next_billing_date(&s.cycle, cell_date) == cell_date
-                    })
-                    .collect();
+                let day_subs = &day_buckets[day_num as usize];
 
+                // Crimson indicator ONLY for auto-renewing Free Trial Ending
                 let has_trial_bomb = day_subs.iter().any(|s| {
-                    matches!(s.cycle, BillingCycle::Trial { .. })
+                    is_trial_bomb(s)
                         && !matches!(derive_trial_fuse(s, now_utc), TrialState::Defused(_))
                 });
 
@@ -253,13 +298,13 @@ pub fn view_cockpit<'a>(
                     let monogram = sub
                         .service_slug
                         .as_ref()
-                        .and_then(|sl| CatalogRegistry::embedded_static().find_by_slug(sl.as_str()))
-                        .map(|c| c.monogram.as_str())
-                        .unwrap_or("S");
+                        .and_then(|sl| catalog.find_by_slug(sl.as_str()))
+                        .map(|c| c.monogram.clone())
+                        .unwrap_or_else(|| derive_monogram(&sub.name));
                     icons_row = icons_row.push(brand_icon_widget(
                         sub.service_slug.as_ref().map(|s| s.as_str()),
                         sub.brand_color.to_hex().as_str(),
-                        monogram,
+                        &monogram,
                         20.0,
                         theme.spec.is_light,
                     ));
@@ -267,7 +312,8 @@ pub fn view_cockpit<'a>(
                 if day_subs.len() > 3 {
                     icons_row = icons_row.push(
                         text(format!("+{}", day_subs.len() - 3))
-                            .size(theme.scale_font(13.0))
+                            .size(theme.scale_font(12.0))
+                            .font(font_semibold())
                             .color(theme.muted_ink),
                     );
                 }
@@ -346,7 +392,7 @@ pub fn view_cockpit<'a>(
                         container(day_content)
                             .padding(6)
                             .width(Length::Fill)
-                            .height(Length::Fixed(76.0)),
+                            .height(Length::Fixed(72.0)),
                     )
                     .padding(0)
                     .width(Length::Fill)
@@ -374,11 +420,50 @@ pub fn view_cockpit<'a>(
         cal_rows = cal_rows.push(week_row);
     }
 
+    // Selected-day summary bar so multiple bills on one day are always legible
+    let selected_summary: Element<'a, Message> = if let Some(sel) = selected_day {
+        if (1..=total_days).contains(&sel) {
+            let list = &day_buckets[sel as usize];
+            let month_short = NaiveDate::from_ymd_opt(cal_year, cal_month, sel)
+                .map(|d| d.format("%b %d").to_string())
+                .unwrap_or_else(|| format!("Day {sel}"));
+            let msg = if list.is_empty() {
+                format!("{month_short}: No bills due on this day")
+            } else {
+                let names: Vec<String> = list
+                    .iter()
+                    .take(3)
+                    .map(|s| truncate_label(&s.name, 18))
+                    .collect();
+                let extra = if list.len() > 3 {
+                    format!(" +{} more", list.len() - 3)
+                } else {
+                    String::new()
+                };
+                format!("{month_short}: {}{extra}", names.join(", "))
+            };
+            container(
+                text(msg)
+                    .size(theme.scale_font(14.0))
+                    .color(theme.muted_ink),
+            )
+            .padding([6, 10])
+            .width(Length::Fill)
+            .style(segmented_well_style(theme, ctrl_r))
+            .into()
+        } else {
+            Space::with_height(0).into()
+        }
+    } else {
+        Space::with_height(0).into()
+    };
+
     let calendar_card = panel_container(
         theme,
         column![
-            ascii_divider(theme, "MONTHLY LOGO CALENDAR", settings.ascii_mode),
+            section_label(theme, "Bills This Month"),
             cal_rows,
+            selected_summary,
         ]
         .spacing(10),
         16,
@@ -392,7 +477,7 @@ pub fn view_cockpit<'a>(
         .width(Length::FillPortion(60));
 
     // RIGHT RAIL
-    // 1. Trial Bombs Card
+    // 1. Free Trial Ending Card
     let active_trials: Vec<(&Subscription, TrialState)> = subs
         .iter()
         .filter(|s| s.deleted_at.is_none())
@@ -402,24 +487,24 @@ pub fn view_cockpit<'a>(
         })
         .collect();
 
-    let mut trial_col =
-        column![ascii_divider(theme, "TRIAL BOMBS", settings.ascii_mode),].spacing(8);
+    let mut trial_col = column![section_label(theme, "Free Trial Ending")].spacing(8);
 
     if undo_available {
         trial_col = trial_col.push(
             container(
                 row![
-                    text("Trial defused.")
+                    text("Marked as cancelled.")
                         .size(theme.scale_font(14.0))
                         .color(theme.primary_ink),
                     Space::with_width(Length::Fill),
                     button(
-                        text("Undo (Ctrl+Z)")
+                        text("Undo")
                             .size(theme.scale_font(13.0))
                             .font(font_semibold())
                             .color(GRAPHITE_950)
                     )
-                    .padding([5, 10])
+                    .height(Length::Fixed(34.0))
+                    .padding([5, 12])
                     .style(pill_button_style(SAGE, GRAPHITE_950, small_r))
                     .on_press(Message::UndoLastDefuse),
                 ]
@@ -444,16 +529,9 @@ pub fn view_cockpit<'a>(
     if active_trials.is_empty() {
         trial_col = trial_col.push(
             container(
-                column![
-                    text("—")
-                        .size(theme.scale_font(15.0))
-                        .color(theme.muted_ink),
-                    text("No active trial bombs. Add one with Ctrl+K (e.g. \"Adobe 7d trial\").")
-                        .size(theme.scale_font(14.0))
-                        .color(theme.muted_ink),
-                ]
-                .spacing(4)
-                .align_x(Alignment::Center),
+                text("No free trials ending soon. Click \"+ Add Bill\" to track one.")
+                    .size(theme.scale_font(14.0))
+                    .color(theme.muted_ink),
             )
             .width(Length::Fill)
             .padding([8, 4])
@@ -461,6 +539,13 @@ pub fn view_cockpit<'a>(
         );
     } else {
         for (sub, state) in active_trials {
+            let auto_renews = matches!(
+                sub.cycle,
+                BillingCycle::Trial {
+                    auto_renews: true,
+                    ..
+                }
+            );
             let (countdown_label, ratio) = match state {
                 TrialState::EndingSoon {
                     hours_remaining, ..
@@ -472,37 +557,35 @@ pub fn view_cockpit<'a>(
                     format!("{days_remaining}d left"),
                     (days_remaining as f32 / 14.0).clamp(0.15, 1.0),
                 ),
-                TrialState::Expired { overdue_days } => (format!("+{overdue_days}d overdue"), 1.0),
+                TrialState::Expired { overdue_days } => (format!("+{overdue_days}d past"), 1.0),
                 _ => ("".to_string(), 0.5),
             };
 
+            let bar_col = if auto_renews { CRIMSON } else { SAGE };
             let fuse_bar = container(
                 container(Space::with_height(3))
                     .width(Length::FillPortion(((ratio * 100.0) as u16).max(6)))
-                    .style(|_| container::Style {
-                        background: Some(CRIMSON.into()),
+                    .style(move |_| container::Style {
+                        background: Some(bar_col.into()),
                         ..Default::default()
                     }),
             )
             .width(Length::Fill)
-            .style({
-                let bg = with_alpha(CRIMSON, 0.20);
-                move |_| container::Style {
-                    background: Some(bg.into()),
-                    ..Default::default()
-                }
+            .style(move |_| container::Style {
+                background: Some(with_alpha(bar_col, 0.20).into()),
+                ..Default::default()
             });
 
             let mut btn_row = row![].spacing(6);
             if let Some(url) = &sub.cancel_url {
                 btn_row = btn_row.push(
                     button(
-                        text("Cancel URL")
+                        text("Open Cancel Page")
                             .size(theme.scale_font(13.0))
                             .font(font_medium())
                             .color(theme.primary_ink),
                     )
-                    .height(Length::Fixed(36.0))
+                    .height(Length::Fixed(40.0))
                     .padding([8, 10])
                     .style(pill_button_style(
                         theme.recessed_well,
@@ -514,26 +597,45 @@ pub fn view_cockpit<'a>(
             }
             btn_row = btn_row.push(
                 button(
-                    text("Defuse")
-                        .size(theme.scale_font(14.0))
+                    text("Mark Cancelled")
+                        .size(theme.scale_font(13.0))
                         .font(font_semibold())
-                        .color(PAPER),
+                        .color(if auto_renews { PAPER } else { GRAPHITE_950 }),
                 )
-                .height(Length::Fixed(36.0))
-                .padding([8, 14])
-                .style(pill_button_style(CRIMSON, PAPER, ctrl_r))
+                .height(Length::Fixed(40.0))
+                .padding([8, 12])
+                .style(pill_button_style(
+                    if auto_renews { CRIMSON } else { SAGE },
+                    if auto_renews { PAPER } else { GRAPHITE_950 },
+                    ctrl_r,
+                ))
                 .on_press(Message::DefuseTrial(sub.id)),
             );
 
+            let badge_subtext = match &sub.cycle {
+                BillingCycle::Trial {
+                    auto_renews: true,
+                    post_trial_amount_minor,
+                    ..
+                } => format!(
+                    "{countdown_label}, renews at {}",
+                    format_minor_amount(*post_trial_amount_minor, sub.currency_code)
+                ),
+                BillingCycle::Trial {
+                    auto_renews: false, ..
+                } => format!("{countdown_label}, stops automatically"),
+                _ => countdown_label,
+            };
+
             let countdown_pill = container(
-                text(countdown_label)
+                text(badge_subtext)
                     .size(theme.scale_font(13.0))
                     .font(font_semibold())
-                    .color(PAPER),
+                    .color(if auto_renews { PAPER } else { GRAPHITE_950 }),
             )
-            .padding([2, 8])
-            .style(|_| container::Style {
-                background: Some(CRIMSON.into()),
+            .padding([3, 8])
+            .style(move |_| container::Style {
+                background: Some(bar_col.into()),
                 border: Border {
                     radius: 5.0.into(),
                     ..Default::default()
@@ -552,22 +654,22 @@ pub fn view_cockpit<'a>(
                                 sub.service_slug.as_ref().map(|s| s.as_str()),
                                 sub.brand_color.to_hex().as_str(),
                                 &mono,
-                                22.0,
+                                24.0,
                                 theme.spec.is_light,
                             ),
                             column![
-                                text(&sub.name)
+                                text(truncate_label(&sub.name, 24))
                                     .size(theme.scale_font(15.0))
                                     .font(font_medium())
                                     .color(theme.primary_ink),
                                 countdown_pill,
                             ]
-                            .spacing(4),
-                            Space::with_width(Length::Fill),
-                            btn_row,
+                            .spacing(4)
+                            .width(Length::Fill),
                         ]
                         .spacing(8)
                         .align_y(Alignment::Center),
+                        row![Space::with_width(Length::Fill), btn_row],
                     ]
                     .spacing(8),
                 )
@@ -585,8 +687,8 @@ pub fn view_cockpit<'a>(
         }
     }
 
-    let has_active_trials = subs.iter().any(|s| {
-        s.deleted_at.is_none()
+    let has_urgent_auto_renew_trial = subs.iter().any(|s| {
+        is_trial_bomb(s)
             && !matches!(
                 derive_trial_fuse(s, now_utc),
                 TrialState::NotTrial | TrialState::Defused(_)
@@ -597,7 +699,7 @@ pub fn view_cockpit<'a>(
         trial_col,
         16,
         card_r,
-        if has_active_trials {
+        if has_urgent_auto_renew_trial {
             Some(with_alpha(CRIMSON, 0.40))
         } else {
             None
@@ -605,12 +707,12 @@ pub fn view_cockpit<'a>(
     )
     .width(Length::Fill);
 
-    // 2. Next 7 Days Radar
+    // 2. Coming Up (Next 7 Days)
     let radar_items = get_next_7_days_radar(subs, today);
     let radar_limit = if show_all_radar { radar_items.len() } else { 3 };
 
     let mut radar_col = column![row![
-        ascii_divider(theme, "NEXT 7 DAYS RADAR", settings.ascii_mode),
+        section_label(theme, "Coming Up (Next 7 Days)"),
         Space::with_width(Length::Fill),
         if radar_items.len() > 3 {
             Element::from(
@@ -623,7 +725,7 @@ pub fn view_cockpit<'a>(
                     .size(theme.scale_font(13.0))
                     .color(theme.muted_ink),
                 )
-                .padding([3, 8])
+                .padding([4, 10])
                 .style(pill_button_style(
                     theme.recessed_well,
                     theme.muted_ink,
@@ -641,16 +743,9 @@ pub fn view_cockpit<'a>(
     if radar_items.is_empty() {
         radar_col = radar_col.push(
             container(
-                column![
-                    text("—")
-                        .size(theme.scale_font(15.0))
-                        .color(theme.muted_ink),
-                    text("No renewals due in the next 7 days.")
-                        .size(theme.scale_font(14.0))
-                        .color(theme.muted_ink),
-                ]
-                .spacing(4)
-                .align_x(Alignment::Center),
+                text("No bills due in the next 7 days.")
+                    .size(theme.scale_font(14.0))
+                    .color(theme.muted_ink),
             )
             .width(Length::Fill)
             .padding([8, 4])
@@ -667,6 +762,8 @@ pub fn view_cockpit<'a>(
             .unwrap_or(occ.amount_due_minor);
             let when = if occ.days_away == 0 {
                 "Today".to_string()
+            } else if occ.days_away == 1 {
+                "Tomorrow".to_string()
             } else {
                 format!("in {}d", occ.days_away)
             };
@@ -677,7 +774,7 @@ pub fn view_cockpit<'a>(
                         .font(font_semibold())
                         .color(GRAPHITE),
                 )
-                .padding([2, 7])
+                .padding([2, 8])
                 .style(|_| container::Style {
                     background: Some(AMBER.into()),
                     border: Border {
@@ -694,22 +791,33 @@ pub fn view_cockpit<'a>(
                     .into()
             };
             let mono = derive_monogram(&occ.subscription.name);
+            let amount_label = if matches!(
+                occ.subscription.cycle,
+                BillingCycle::Trial {
+                    auto_renews: false,
+                    ..
+                }
+            ) {
+                "Free (stops)".to_string()
+            } else {
+                format_value(converted, HoursUnit::Bill)
+            };
             radar_col = radar_col.push(
                 row![
                     brand_icon_widget(
                         occ.subscription.service_slug.as_ref().map(|s| s.as_str()),
                         occ.subscription.brand_color.to_hex().as_str(),
                         &mono,
-                        20.0,
+                        22.0,
                         theme.spec.is_light,
                     ),
-                    text(&occ.subscription.name)
+                    text(truncate_label(&occ.subscription.name, 22))
                         .size(theme.scale_font(15.0))
                         .font(font_medium())
                         .color(theme.primary_ink)
                         .width(Length::Fill),
                     when_badge,
-                    text(format_value(converted, HoursUnit::Bill))
+                    text(amount_label)
                         .size(theme.scale_font(15.0))
                         .font(font_semibold())
                         .color(theme.primary_ink),
@@ -722,13 +830,8 @@ pub fn view_cockpit<'a>(
 
     let radar_card = panel_container(theme, radar_col, 16, card_r, None).width(Length::Fill);
 
-    // 3. Cancel Queue & Active Subscriptions
-    let mut queue_col = column![ascii_divider(
-        theme,
-        "CANCEL QUEUE & ACTIVE",
-        settings.ascii_mode
-    ),]
-    .spacing(8);
+    // 3. Your Bills & Subscriptions
+    let mut queue_col = column![section_label(theme, "Your Bills & Subscriptions")].spacing(8);
 
     let visible_subs: Vec<&Subscription> = subs
         .iter()
@@ -741,38 +844,64 @@ pub fn view_cockpit<'a>(
         queue_col = queue_col.push(
             container(
                 column![
-                    text("—")
-                        .size(theme.scale_font(15.0))
-                        .color(theme.muted_ink),
-                    text("Use Ctrl+K or Add Services to track bills.")
+                    text("No bills added yet")
+                        .size(theme.scale_font(16.0))
+                        .font(font_semibold())
+                        .color(theme.primary_ink),
+                    text("Add your streaming, rent, utilities, or free trials to see your monthly total here.")
                         .size(theme.scale_font(14.0))
                         .color(theme.muted_ink),
+                    button(
+                        text("+ Add your first bill")
+                            .size(theme.scale_font(15.0))
+                            .font(font_semibold())
+                            .color(theme.accent_text())
+                    )
+                    .height(Length::Fixed(44.0))
+                    .padding([10, 20])
+                    .style(theme.active_pill_style(ctrl_r))
+                    .on_press(Message::OpenAddBillModal),
                 ]
-                .spacing(4)
+                .spacing(10)
                 .align_x(Alignment::Center),
             )
             .width(Length::Fill)
-            .padding([12, 4])
+            .padding([16, 8])
             .center_x(Length::Fill),
         );
     } else {
-        for (idx, sub) in visible_subs.iter().take(12).enumerate() {
+        for (idx, sub) in visible_subs.iter().take(20).enumerate() {
             let is_queued = matches!(sub.status, SubscriptionStatus::CancelQueued { .. });
             let is_paused = matches!(sub.status, SubscriptionStatus::Paused { .. });
 
-            let mut row_actions = row![].spacing(4).align_y(Alignment::Center);
+            let mut row_actions = row![].spacing(6).align_y(Alignment::Center);
+            row_actions = row_actions.push(
+                button(
+                    text("Edit")
+                        .size(theme.scale_font(13.0))
+                        .font(font_medium())
+                        .color(theme.primary_ink),
+                )
+                .height(Length::Fixed(34.0))
+                .padding([5, 10])
+                .style(pill_button_style(
+                    theme.recessed_well,
+                    theme.primary_ink,
+                    small_r,
+                ))
+                .on_press(Message::OpenEditBillModal(sub.id)),
+            );
+
             if let Some(url) = &sub.cancel_url {
                 row_actions = row_actions.push(
                     button(
-                        text("Cancel ↗")
+                        text("Open Cancel Page")
                             .size(theme.scale_font(13.0))
                             .font(font_medium())
-                            .color(theme.primary_ink)
-                            .width(Length::Fill)
-                            .align_x(iced::alignment::Horizontal::Center),
+                            .color(theme.primary_ink),
                     )
-                    .padding([4, 0])
-                    .width(Length::Fixed(72.0))
+                    .height(Length::Fixed(34.0))
+                    .padding([5, 10])
                     .style(pill_button_style(
                         theme.recessed_well,
                         theme.primary_ink,
@@ -780,22 +909,19 @@ pub fn view_cockpit<'a>(
                     ))
                     .on_press(Message::OpenCancelUrl(url.as_str().to_string())),
                 );
-            } else {
-                row_actions = row_actions.push(Space::with_width(Length::Fixed(72.0)));
             }
+
             if is_queued {
                 let done_bg = Color::from_rgb8(0x8C, 0xA8, 0x88);
                 row_actions = row_actions.push(
                     button(
-                        text("Done")
+                        text("Cancelled")
                             .size(theme.scale_font(13.0))
                             .font(font_semibold())
-                            .color(GRAPHITE_950)
-                            .width(Length::Fill)
-                            .align_x(iced::alignment::Horizontal::Center),
+                            .color(GRAPHITE_950),
                     )
-                    .padding([4, 0])
-                    .width(Length::Fixed(58.0))
+                    .height(Length::Fixed(34.0))
+                    .padding([5, 10])
                     .style(move |_, status| {
                         let factor = match status {
                             iced::widget::button::Status::Hovered => 0.92,
@@ -824,15 +950,13 @@ pub fn view_cockpit<'a>(
             } else {
                 row_actions = row_actions.push(
                     button(
-                        text("Queue")
+                        text("Plan to Cancel")
                             .size(theme.scale_font(13.0))
                             .font(font_medium())
-                            .color(theme.primary_ink)
-                            .width(Length::Fill)
-                            .align_x(iced::alignment::Horizontal::Center),
+                            .color(theme.primary_ink),
                     )
-                    .padding([4, 0])
-                    .width(Length::Fixed(58.0))
+                    .height(Length::Fixed(34.0))
+                    .padding([5, 10])
                     .style(pill_button_style(
                         theme.recessed_well,
                         theme.primary_ink,
@@ -841,16 +965,15 @@ pub fn view_cockpit<'a>(
                     .on_press(Message::QueueCancel(sub.id)),
                 );
             }
+
             row_actions = row_actions.push(
                 button(
                     text(if is_paused { "Resume" } else { "Pause" })
                         .size(theme.scale_font(13.0))
-                        .color(theme.muted_ink)
-                        .width(Length::Fill)
-                        .align_x(iced::alignment::Horizontal::Center),
+                        .color(theme.muted_ink),
                 )
-                .padding([4, 0])
-                .width(Length::Fixed(62.0))
+                .height(Length::Fixed(34.0))
+                .padding([5, 10])
                 .style(pill_button_style(
                     theme.recessed_well,
                     theme.muted_ink,
@@ -858,17 +981,17 @@ pub fn view_cockpit<'a>(
                 ))
                 .on_press(Message::TogglePause(sub.id)),
             );
+
             let del_idle_bg = theme.recessed_well;
             let del_idle_fg = theme.muted_ink;
             row_actions = row_actions.push(
                 button(
-                    text("×")
-                        .size(theme.scale_font(14.0))
-                        .width(Length::Fill)
-                        .align_x(iced::alignment::Horizontal::Center),
+                    text("Remove")
+                        .size(theme.scale_font(13.0))
+                        .font(font_medium()),
                 )
-                .padding([3, 0])
-                .width(Length::Fixed(28.0))
+                .height(Length::Fixed(34.0))
+                .padding([5, 10])
                 .style(move |_, status| {
                     let (bg, fg) = match status {
                         iced::widget::button::Status::Hovered
@@ -889,15 +1012,30 @@ pub fn view_cockpit<'a>(
                 .on_press(Message::DeleteSubscription(sub.id)),
             );
 
-            let price_str = format_minor_amount(sub.amount_minor, sub.currency_code);
+            let price_str = match &sub.cycle {
+                BillingCycle::Trial {
+                    auto_renews: true,
+                    post_trial_amount_minor,
+                    ..
+                } => format!(
+                    "Free now, then {}",
+                    format_minor_amount(*post_trial_amount_minor, sub.currency_code)
+                ),
+                BillingCycle::Trial {
+                    auto_renews: false, ..
+                } => "Free trial".to_string(),
+                _ => format_minor_amount(sub.amount_minor, sub.currency_code),
+            };
+
+            let sched_str = schedule_summary(&sub.cycle);
             let subtitle_elem: Element<'a, Message> = if is_queued {
                 row![
-                    text(price_str)
+                    text(format!("{price_str}, {sched_str}"))
                         .size(theme.scale_font(13.0))
                         .color(theme.muted_ink),
                     container(
-                        text("Queued")
-                            .size(theme.scale_font(13.0))
+                        text("Planned to cancel")
+                            .size(theme.scale_font(12.0))
                             .font(font_semibold())
                             .color(GRAPHITE),
                     )
@@ -915,12 +1053,12 @@ pub fn view_cockpit<'a>(
                 .align_y(Alignment::Center)
                 .into()
             } else if is_paused {
-                text(format!("{price_str} · Paused"))
+                text(format!("{price_str}, {sched_str} (Paused)"))
                     .size(theme.scale_font(13.0))
                     .color(theme.muted_ink)
                     .into()
             } else {
-                text(price_str)
+                text(format!("{price_str}, {sched_str}"))
                     .size(theme.scale_font(13.0))
                     .color(theme.muted_ink)
                     .into()
@@ -940,27 +1078,30 @@ pub fn view_cockpit<'a>(
             let mono = derive_monogram(&sub.name);
             queue_col = queue_col.push(
                 container(
-                    row![
-                        brand_icon_widget(
-                            sub.service_slug.as_ref().map(|s| s.as_str()),
-                            sub.brand_color.to_hex().as_str(),
-                            &mono,
-                            22.0,
-                            theme.spec.is_light,
-                        ),
-                        column![
-                            text(&sub.name)
-                                .size(theme.scale_font(15.0))
-                                .font(font_medium())
-                                .color(theme.primary_ink),
-                            subtitle_elem,
+                    column![
+                        row![
+                            brand_icon_widget(
+                                sub.service_slug.as_ref().map(|s| s.as_str()),
+                                sub.brand_color.to_hex().as_str(),
+                                &mono,
+                                24.0,
+                                theme.spec.is_light,
+                            ),
+                            column![
+                                text(truncate_label(&sub.name, 28))
+                                    .size(theme.scale_font(15.0))
+                                    .font(font_medium())
+                                    .color(theme.primary_ink),
+                                subtitle_elem,
+                            ]
+                            .spacing(2)
+                            .width(Length::Fill),
                         ]
-                        .spacing(2)
-                        .width(Length::Fill),
+                        .spacing(8)
+                        .align_y(Alignment::Center),
                         row_actions,
                     ]
-                    .spacing(8)
-                    .align_y(Alignment::Center),
+                    .spacing(6),
                 )
                 .padding([6, 0]),
             );

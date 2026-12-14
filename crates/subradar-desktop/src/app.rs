@@ -1,20 +1,19 @@
 use std::time::{Duration, Instant};
 
-use chrono::{Datelike, NaiveDate, Utc};
+use chrono::{Datelike, Utc};
 use iced::keyboard;
 use iced::widget::{container, shader, stack, text, text_input, Space};
 use iced::{window, Element, Length, Size, Subscription as IcedSub, Task};
-use subradar_core::catalog::services::CatalogRegistry;
+use subradar_core::catalog::services::{
+    resolve_default_catalog_cache_path, CatalogRegistry, REMOTE_CATALOG_URL,
+};
 use subradar_core::domain::ids::{
-    HexColor, IsoCurrencyCode, IsoDate, IsoTimestamp, MinorUnitAmount, PositiveHourlyRateMinor,
-    SafeHttpUrl, ServiceSlug, SubscriptionId,
+    IsoCurrencyCode, IsoDate, IsoTimestamp, PositiveHourlyRateMinor, SubscriptionId,
 };
 use subradar_core::domain::settings::{
     AppCloseBehavior, GlassAccentId, GlassPresetId, GuidedTutorialStep, TextScale, UserSettings,
 };
-use subradar_core::domain::subscription::{
-    BillingCycle, RecurringCycleKind, ServiceCategory, Subscription, SubscriptionStatus,
-};
+use subradar_core::domain::subscription::{Subscription, SubscriptionStatus};
 use subradar_core::domain::trial_fuse::{mark_subscription_cancelled, queue_subscription_cancel};
 use subradar_core::export::backup_json::{
     export_backup_json, import_and_merge_backup, MAX_BACKUP_FILE_BYTES,
@@ -22,9 +21,16 @@ use subradar_core::export::backup_json::{
 use subradar_core::export::ics::generate_ics_calendar;
 use subradar_core::fx::convert::{format_minor_amount, FxRateSnapshot};
 use subradar_core::fx::staleness::{derive_fx_staleness, FxStalenessState};
+use subradar_core::net::catalog_client::{fetch_remote_catalog_conditional, CatalogFetchOutcome};
 use subradar_core::net::fx_client::fetch_daily_fx;
 use subradar_core::net::guard::NetworkGuard;
-use subradar_core::parser::quick_parse::{parse_quick_input, ParsedSubscriptionDraft};
+use subradar_core::net::updater::{
+    check_for_update, download_and_verify_update, SemVer, UpdateCheckOutcome,
+    GITHUB_LATEST_RELEASE_URL,
+};
+use subradar_core::parser::quick_parse::{
+    parse_quick_input_with_registry, ParsedSubscriptionDraft,
+};
 use subradar_core::ports::AutoStartManager;
 use subradar_core::storage::sqlite_repo::{resolve_default_db_path, SqliteRepo};
 
@@ -38,23 +44,33 @@ use crate::platform::autostart::WindowsAutoStart;
 use crate::platform::hotkey::{format_recorded_hotkey, HotkeyBridge};
 use crate::platform::toast::{drain_toast_snooze_requests, run_due_toast_checks};
 use crate::platform::tray::{TrayAction, TrayBridge};
+use crate::platform::updater::{
+    apply_verified_update_and_restart, check_exe_dir_writable, friendly_update_error,
+    staging_path_for_current_exe,
+};
 use crate::platform::window_win32::{open_safe_url, query_hardware_signals, query_reduced_motion};
 use crate::screenshot_suite::{
     composite_premul_over_studio_backdrop, seed_preview_subscriptions, write_rgba_png,
     ScreenshotRunner,
 };
 use crate::theme::presets::ResolvedTheme;
+use crate::ui::add_bill::{
+    default_due_date_for_selection, view_add_bill_modal, AddBillModalState, AddBillStep,
+    SchedulePreset,
+};
 use crate::ui::cockpit::view_cockpit;
-use crate::ui::logo_shelf::view_logo_shelf;
 use crate::ui::mini_radar::view_mini_radar;
-use crate::ui::settings::view_settings;
+use crate::ui::settings::{view_settings, CatalogRefreshUiState};
 use crate::ui::titlebar::{quick_input_id, view_titlebar};
 use crate::ui::tutorial::{next_tutorial_step, prev_tutorial_step, view_tutorial_overlay};
+use crate::ui::update_banner::{view_update_banner, UpdateUiState};
 
 pub struct AppState {
     repo: SqliteRepo,
     settings: UserSettings,
     subs: Vec<Subscription>,
+    catalog: CatalogRegistry,
+    catalog_refresh_state: CatalogRefreshUiState,
     fx: FxRateSnapshot,
     fx_staleness: FxStalenessState,
     network_guard: NetworkGuard,
@@ -75,13 +91,12 @@ pub struct AppState {
     selected_day: Option<u32>,
     quick_input: String,
     quick_preview: Option<ParsedSubscriptionDraft>,
+    add_bill_modal: Option<AddBillModalState>,
     settings_open: bool,
     settings_tab: SettingsTab,
-    logo_shelf_open: bool,
+    settings_advanced_open: bool,
     mini_radar_mode: bool,
     show_all_radar: bool,
-    logo_shelf_search: String,
-    logo_shelf_cat: Option<ServiceCategory>,
 
     currency_search: String,
     hourly_rate_input: String,
@@ -89,6 +104,7 @@ pub struct AppState {
     quiet_end_input: String,
     recording_hotkey: bool,
 
+    update_state: UpdateUiState,
     last_defused_backup: Option<Subscription>,
     status_banner: Option<String>,
     screenshot_runner: Option<ScreenshotRunner>,
@@ -120,6 +136,12 @@ impl AppState {
             s
         });
 
+        let catalog = if is_screenshot_mode {
+            CatalogRegistry::embedded()
+        } else {
+            CatalogRegistry::load_or_embedded(&resolve_default_catalog_cache_path())
+        };
+
         let subs = if is_screenshot_mode {
             settings.tutorial_step = GuidedTutorialStep::Completed;
             settings.glass_preset = GlassPresetId::LiquidGlass;
@@ -135,6 +157,7 @@ impl AppState {
         } else {
             repo.list_active_subscriptions().unwrap_or_default()
         };
+
         let fx = repo
             .load_fx_cache()
             .ok()
@@ -171,7 +194,6 @@ impl AppState {
         let quiet_start_input = settings.quiet_hours_start.clone().unwrap_or_default();
         let quiet_end_input = settings.quiet_hours_end.clone().unwrap_or_default();
 
-        // Run initial toast check (respects Quiet Hours & dedup)
         if !is_screenshot_mode {
             let _ = run_due_toast_checks(
                 &repo,
@@ -182,10 +204,15 @@ impl AppState {
             );
         }
 
+        let should_auto_check_updates =
+            !is_screenshot_mode && settings.auto_check_updates && !settings.strict_offline;
+
         let state = Self {
             repo,
             settings,
             subs,
+            catalog,
+            catalog_refresh_state: CatalogRefreshUiState::Idle,
             fx,
             fx_staleness,
             network_guard: NetworkGuard::new().expect("network guard"),
@@ -205,18 +232,18 @@ impl AppState {
             selected_day: Some(now_utc.day()),
             quick_input: String::new(),
             quick_preview: None,
+            add_bill_modal: None,
             settings_open: false,
             settings_tab: SettingsTab::General,
-            logo_shelf_open: false,
+            settings_advanced_open: false,
             mini_radar_mode: false,
             show_all_radar: false,
-            logo_shelf_search: String::new(),
-            logo_shelf_cat: None,
             currency_search: String::new(),
             hourly_rate_input,
             quiet_start_input,
             quiet_end_input,
             recording_hotkey: false,
+            update_state: UpdateUiState::Idle,
             last_defused_backup: None,
             status_banner: None,
             screenshot_runner: screenshot_dir.map(ScreenshotRunner::new),
@@ -229,6 +256,8 @@ impl AppState {
                 },
                 |_| Message::ScreenshotWaitDone,
             )
+        } else if should_auto_check_updates {
+            Task::done(Message::CheckForUpdatesBackground)
         } else {
             Task::none()
         };
@@ -251,6 +280,80 @@ impl AppState {
 
     fn reload_subs(&mut self) {
         self.subs = self.repo.list_active_subscriptions().unwrap_or_default();
+    }
+
+    fn current_semver() -> SemVer {
+        SemVer::parse_stable(env!("CARGO_PKG_VERSION")).unwrap_or(SemVer {
+            major: 1,
+            minor: 1,
+            patch: 0,
+        })
+    }
+
+    fn spawn_update_check(&mut self, manual: bool) -> Task<Message> {
+        if self.settings.strict_offline {
+            if manual {
+                self.update_state = UpdateUiState::Failed {
+                    message: "Offline Mode is on. Turn it off in Settings to check for updates."
+                        .to_string(),
+                    release_url: None,
+                    manual: true,
+                };
+            }
+            return Task::none();
+        }
+        self.update_state = UpdateUiState::Checking { manual };
+        let guard = self.network_guard.clone();
+        let strict = self.settings.strict_offline;
+        let current = Self::current_semver();
+        Task::perform(
+            async move {
+                check_for_update(&guard, strict, current)
+                    .await
+                    .map_err(|e| friendly_update_error(&e))
+            },
+            move |result| Message::UpdateCheckFinished { manual, result },
+        )
+    }
+
+    fn spawn_catalog_refresh(&mut self) -> Task<Message> {
+        if self.settings.strict_offline {
+            self.catalog_refresh_state = CatalogRefreshUiState::BlockedOffline;
+            return Task::none();
+        }
+        self.catalog_refresh_state = CatalogRefreshUiState::Refreshing;
+        let guard = self.network_guard.clone();
+        let strict = self.settings.strict_offline;
+        Task::perform(
+            async move {
+                match fetch_remote_catalog_conditional(&guard, strict, REMOTE_CATALOG_URL, None)
+                    .await
+                {
+                    Ok(CatalogFetchOutcome::Updated { json, .. }) => Ok(json),
+                    Ok(CatalogFetchOutcome::NotModified) => Ok(String::new()),
+                    Err(e) => Err(e.to_string()),
+                }
+            },
+            Message::CatalogRefreshed,
+        )
+    }
+
+    fn spawn_fx_refresh(&mut self) -> Task<Message> {
+        if self.settings.strict_offline {
+            self.fx_staleness = FxStalenessState::RefreshBlockedStrictOffline;
+            return Task::none();
+        }
+        self.fx_staleness = FxStalenessState::Refreshing;
+        let guard = self.network_guard.clone();
+        let strict = self.settings.strict_offline;
+        Task::perform(
+            async move {
+                fetch_daily_fx(&guard, strict, IsoTimestamp::from_utc(Utc::now()))
+                    .await
+                    .map_err(|e| e.to_string())
+            },
+            Message::FxRefreshed,
+        )
     }
 
     pub fn update(&mut self, message: Message) -> Task<Message> {
@@ -377,20 +480,29 @@ impl AppState {
                 );
             }
             Message::FocusQuickInput => {
-                // 0ms keyboard-action gate
                 return text_input::focus(quick_input_id());
             }
             Message::QuickInputChanged(val) => {
                 let today = IsoDate::from_naive(Utc::now().date_naive());
-                self.quick_preview =
-                    parse_quick_input(&val, self.settings.synced.home_currency, today).ok();
+                self.quick_preview = parse_quick_input_with_registry(
+                    &val,
+                    &self.catalog,
+                    &self.fx,
+                    self.settings.synced.home_currency,
+                    today,
+                )
+                .ok();
                 self.quick_input = val;
             }
             Message::QuickInputSubmit => {
                 let today = IsoDate::from_naive(Utc::now().date_naive());
-                if let Ok(draft) =
-                    parse_quick_input(&self.quick_input, self.settings.synced.home_currency, today)
-                {
+                if let Ok(draft) = parse_quick_input_with_registry(
+                    &self.quick_input,
+                    &self.catalog,
+                    &self.fx,
+                    self.settings.synced.home_currency,
+                    today,
+                ) {
                     let now_ts = IsoTimestamp::from_utc(Utc::now());
                     let sub = Subscription {
                         id: SubscriptionId::new_v4(),
@@ -475,7 +587,7 @@ impl AppState {
             }
             Message::OpenCancelUrl(raw) => {
                 if let Err(err) = open_safe_url(&raw) {
-                    self.status_banner = Some(format!("Blocked unsafe URL: {err}"));
+                    self.status_banner = Some(format!("Blocked unsafe link: {err}"));
                 }
             }
             Message::QueueCancel(id) => {
@@ -515,89 +627,258 @@ impl AppState {
             Message::ToggleShowAllRadar => {
                 self.show_all_radar = !self.show_all_radar;
             }
-            Message::ToggleLogoShelf => {
-                self.logo_shelf_open = !self.logo_shelf_open;
+
+            // Unified "+ Add Bill" Modal
+            Message::OpenAddBillModal => {
+                let default_due = default_due_date_for_selection(
+                    self.cal_year,
+                    self.cal_month,
+                    self.selected_day,
+                );
+                self.add_bill_modal = Some(AddBillModalState::new(
+                    self.settings.synced.home_currency,
+                    default_due,
+                ));
                 self.settings_open = false;
             }
-            Message::LogoShelfSearchChanged(q) => {
-                self.logo_shelf_search = q;
-            }
-            Message::LogoShelfCategorySelected(cat) => {
-                self.logo_shelf_cat = cat;
-            }
-            Message::AddFromCatalog(slug) => {
-                if let Some(svc) = CatalogRegistry::embedded_static().find_by_slug(&slug) {
-                    let plan = CatalogRegistry::primary_plan(svc);
-                    let now_utc = Utc::now();
-                    let now_ts = IsoTimestamp::from_utc(now_utc);
-                    let today = NaiveDate::from_ymd_opt(
-                        self.cal_year,
-                        self.cal_month,
-                        self.selected_day.unwrap_or(now_utc.day()).min(28),
-                    )
-                    .unwrap_or_else(|| now_utc.date_naive());
-                    let anchor = IsoDate::from_naive(today);
-                    let amount = MinorUnitAmount::new(plan.default_price_minor)
-                        .unwrap_or(MinorUnitAmount::ZERO);
-                    let cycle = if let Some(days) = plan.trial_days {
-                        BillingCycle::Trial {
-                            duration_days: days,
-                            trial_ends_on: IsoDate::from_naive(
-                                today + chrono::Duration::days(i64::from(days)),
-                            ),
-                            post_trial_cycle: plan.cycle,
-                            post_trial_amount_minor: amount,
-                            auto_renews: plan.trial_auto_renews,
-                        }
-                    } else {
-                        match plan.cycle {
-                            RecurringCycleKind::Weekly => BillingCycle::Weekly {
-                                anchor_date: anchor,
-                            },
-                            RecurringCycleKind::Monthly => BillingCycle::Monthly {
-                                day_of_month: today.day() as u8,
-                                anchor_date: anchor,
-                            },
-                            RecurringCycleKind::Quarterly => BillingCycle::Quarterly {
-                                day_of_month: today.day() as u8,
-                                anchor_date: anchor,
-                            },
-                            RecurringCycleKind::Yearly => BillingCycle::Yearly {
-                                month: today.month() as u8,
-                                day_of_month: today.day() as u8,
-                                anchor_date: anchor,
-                            },
-                        }
-                    };
-                    let sub = Subscription {
-                        id: SubscriptionId::new_v4(),
-                        name: svc.name.clone(),
-                        service_slug: ServiceSlug::parse(&svc.slug).ok(),
-                        category: svc.category,
-                        amount_minor: if plan.trial_days.is_some() {
-                            MinorUnitAmount::ZERO
-                        } else {
-                            amount
-                        },
-                        currency_code: IsoCurrencyCode::parse(&plan.default_currency)
-                            .unwrap_or(self.settings.synced.home_currency),
-                        cycle,
-                        status: SubscriptionStatus::Active,
-                        cancel_url: SafeHttpUrl::parse(&svc.cancel_url).ok(),
-                        cancel_steps_hint: Some(svc.cancel_steps_hint.clone()),
-                        notes: String::new(),
-                        brand_color: HexColor::parse(&svc.brand_color)
-                            .unwrap_or_else(|_| HexColor::parse("#1F1E1C").unwrap()),
-                        created_at: now_ts,
-                        updated_at: now_ts,
-                        deleted_at: None,
-                    };
-                    let _ = self.repo.upsert_subscription(&sub);
-                    self.reload_subs();
-                    self.logo_shelf_open = false;
-                    self.trigger_radar_sweep();
+            Message::OpenEditBillModal(id) => {
+                if let Some(sub) = self.subs.iter().find(|s| s.id == id) {
+                    self.add_bill_modal = Some(AddBillModalState::for_edit(sub));
+                    self.settings_open = false;
                 }
             }
+            Message::CloseAddBillModal => {
+                self.add_bill_modal = None;
+            }
+            Message::AddBillSearchChanged(q) => {
+                if let Some(modal) = &mut self.add_bill_modal {
+                    modal.search_query = q;
+                }
+            }
+            Message::AddBillCategorySelected(cat) => {
+                if let Some(modal) = &mut self.add_bill_modal {
+                    modal.category_filter = cat;
+                }
+            }
+            Message::AddBillStartCustom => {
+                let default_due = default_due_date_for_selection(
+                    self.cal_year,
+                    self.cal_month,
+                    self.selected_day,
+                );
+                if let Some(modal) = &mut self.add_bill_modal {
+                    modal.start_custom(self.settings.synced.home_currency, default_due);
+                }
+            }
+            Message::AddBillStartCustomWithName(name) => {
+                let default_due = default_due_date_for_selection(
+                    self.cal_year,
+                    self.cal_month,
+                    self.selected_day,
+                );
+                if let Some(modal) = &mut self.add_bill_modal {
+                    modal.start_custom_with_name(
+                        name,
+                        self.settings.synced.home_currency,
+                        default_due,
+                    );
+                }
+            }
+            Message::AddBillApplyTemplate(tpl_id) => {
+                if let Some(modal) = &mut self.add_bill_modal {
+                    modal.draft.apply_real_life_template(tpl_id);
+                }
+            }
+            Message::AddBillSelectProvider(slug) => {
+                let default_due = default_due_date_for_selection(
+                    self.cal_year,
+                    self.cal_month,
+                    self.selected_day,
+                );
+                if let Some(modal) = &mut self.add_bill_modal {
+                    modal.select_provider(
+                        &slug,
+                        &self.catalog,
+                        self.settings.synced.home_currency,
+                        &self.fx,
+                        default_due,
+                    );
+                }
+            }
+            Message::AddBillSelectPlan { slug, plan_id } => {
+                let default_due = default_due_date_for_selection(
+                    self.cal_year,
+                    self.cal_month,
+                    self.selected_day,
+                );
+                if let Some(modal) = &mut self.add_bill_modal {
+                    modal.select_plan(
+                        &slug,
+                        &plan_id,
+                        &self.catalog,
+                        self.settings.synced.home_currency,
+                        &self.fx,
+                        default_due,
+                    );
+                }
+            }
+            Message::AddBillCustomForProvider(slug) => {
+                let default_due = default_due_date_for_selection(
+                    self.cal_year,
+                    self.cal_month,
+                    self.selected_day,
+                );
+                if let Some(modal) = &mut self.add_bill_modal {
+                    modal.start_custom_for_provider(
+                        &slug,
+                        &self.catalog,
+                        self.settings.synced.home_currency,
+                        default_due,
+                    );
+                }
+            }
+            Message::AddBillBack => {
+                if let Some(modal) = &mut self.add_bill_modal {
+                    if modal.go_back(&self.catalog) {
+                        self.add_bill_modal = None;
+                    }
+                }
+            }
+            Message::AddBillNameChanged(v) => {
+                if let Some(modal) = &mut self.add_bill_modal {
+                    modal.draft.name = v;
+                    modal.draft.validation_error = None;
+                }
+            }
+            Message::AddBillPriceChanged(v) => {
+                if let Some(modal) = &mut self.add_bill_modal {
+                    modal.draft.price_input = v;
+                    modal.draft.validation_error = None;
+                }
+            }
+            Message::AddBillToggleCurrencyPicker => {
+                if let Some(modal) = &mut self.add_bill_modal {
+                    modal.draft.currency_picker_open = !modal.draft.currency_picker_open;
+                }
+            }
+            Message::AddBillCurrencySearchChanged(v) => {
+                if let Some(modal) = &mut self.add_bill_modal {
+                    modal.draft.currency_search = v;
+                }
+            }
+            Message::AddBillSelectCurrency(code) => {
+                if let Some(modal) = &mut self.add_bill_modal {
+                    if let Ok(c) = IsoCurrencyCode::parse(&code) {
+                        modal.draft.currency_code = c;
+                        modal.draft.currency_picker_open = false;
+                        modal.draft.currency_search.clear();
+                    }
+                }
+            }
+            Message::AddBillSelectCategory(cat) => {
+                if let Some(modal) = &mut self.add_bill_modal {
+                    modal.draft.category = cat;
+                }
+            }
+            Message::AddBillSelectSchedule(preset) => {
+                if let Some(modal) = &mut self.add_bill_modal {
+                    modal.draft.schedule_preset = preset;
+                    modal.draft.validation_error = None;
+                }
+            }
+            Message::AddBillCustomEveryChanged(v) => {
+                if let Some(modal) = &mut self.add_bill_modal {
+                    modal.draft.custom_every_input = v;
+                    modal.draft.validation_error = None;
+                }
+            }
+            Message::AddBillCustomUnitSelected(u) => {
+                if let Some(modal) = &mut self.add_bill_modal {
+                    modal.draft.custom_unit = u;
+                    modal.draft.validation_error = None;
+                }
+            }
+            Message::AddBillDueDateChanged(v) => {
+                if let Some(modal) = &mut self.add_bill_modal {
+                    modal.draft.due_date_input = v;
+                    modal.draft.validation_error = None;
+                }
+            }
+            Message::AddBillToggleTrial(on) => {
+                if let Some(modal) = &mut self.add_bill_modal {
+                    modal.draft.is_trial = on;
+                    modal.draft.validation_error = None;
+                }
+            }
+            Message::AddBillSelectTrialEndMode(mode) => {
+                if let Some(modal) = &mut self.add_bill_modal {
+                    modal.draft.trial_end_mode = mode;
+                    modal.draft.validation_error = None;
+                }
+            }
+            Message::AddBillTrialDaysChanged(v) => {
+                if let Some(modal) = &mut self.add_bill_modal {
+                    modal.draft.trial_days_input = v;
+                    modal.draft.validation_error = None;
+                }
+            }
+            Message::AddBillTrialEndDateChanged(v) => {
+                if let Some(modal) = &mut self.add_bill_modal {
+                    modal.draft.trial_end_date_input = v;
+                    modal.draft.validation_error = None;
+                }
+            }
+            Message::AddBillToggleTrialAutoRenews(auto) => {
+                if let Some(modal) = &mut self.add_bill_modal {
+                    modal.draft.trial_auto_renews = auto;
+                }
+            }
+            Message::AddBillSelectPostTrialCycle(kind) => {
+                if let Some(modal) = &mut self.add_bill_modal {
+                    modal.draft.post_trial_cycle = kind;
+                }
+            }
+            Message::AddBillSelectColor(hex) => {
+                if let Some(modal) = &mut self.add_bill_modal {
+                    modal.draft.brand_color = hex;
+                }
+            }
+            Message::AddBillCancelUrlChanged(v) => {
+                if let Some(modal) = &mut self.add_bill_modal {
+                    modal.draft.cancel_url_input = v;
+                    modal.draft.validation_error = None;
+                }
+            }
+            Message::AddBillNotesChanged(v) => {
+                if let Some(modal) = &mut self.add_bill_modal {
+                    modal.draft.notes_input = v;
+                    modal.draft.validation_error = None;
+                }
+            }
+            Message::AddBillSubmit => {
+                let now_utc = Utc::now();
+                let today = IsoDate::from_naive(now_utc.date_naive());
+                let now_ts = IsoTimestamp::from_utc(now_utc);
+                if let Some(modal) = &mut self.add_bill_modal {
+                    match modal.draft.build_subscription(today, now_ts) {
+                        Ok(sub) => {
+                            if let Err(err) = self.repo.upsert_subscription(&sub) {
+                                modal.draft.validation_error =
+                                    Some(format!("Could not save bill: {err}"));
+                            } else {
+                                self.add_bill_modal = None;
+                                self.reload_subs();
+                                self.trigger_radar_sweep();
+                            }
+                        }
+                        Err(err) => {
+                            modal.draft.validation_error = Some(err);
+                        }
+                    }
+                }
+            }
+
+            // Glass & Appearance
             Message::SelectSettingsTab(tab) => {
                 self.settings_tab = tab;
             }
@@ -619,17 +900,6 @@ impl AppState {
             }
             Message::SetTextScale(scale) => {
                 self.settings.text_scale = scale;
-                self.persist_settings();
-                self.pacer.wake(now_inst);
-            }
-            Message::SetQualityTier(mode) => {
-                self.settings.quality_tier_override = mode;
-                self.quality_ladder.set_override(mode);
-                self.persist_settings();
-                self.pacer.wake(now_inst);
-            }
-            Message::ToggleAsciiMode(on) => {
-                self.settings.ascii_mode = on;
                 self.persist_settings();
                 self.pacer.wake(now_inst);
             }
@@ -658,21 +928,6 @@ impl AppState {
                 self.persist_settings();
                 self.pacer.wake(now_inst);
             }
-            Message::SetDispersion(val) => {
-                self.settings.glass_uniforms.dispersion = val.clamp(0.0, 1.0);
-                self.persist_settings();
-                self.pacer.wake(now_inst);
-            }
-            Message::SetGrainAmount(val) => {
-                self.settings.glass_uniforms.grain_amount = val.clamp(0.0, 0.10);
-                self.persist_settings();
-                self.pacer.wake(now_inst);
-            }
-            Message::SetLightAngle(deg) => {
-                self.settings.glass_uniforms.light_angle_rad = deg.rem_euclid(360.0).to_radians();
-                self.persist_settings();
-                self.pacer.wake(now_inst);
-            }
             Message::ToggleCursorTrack(on) => {
                 self.settings.glass_uniforms.cursor_track = on;
                 self.persist_settings();
@@ -683,6 +938,8 @@ impl AppState {
                 self.persist_settings();
                 self.pacer.wake(now_inst);
             }
+
+            // Welcome Guide
             Message::TutorialNext => {
                 self.settings.tutorial_step = next_tutorial_step(self.settings.tutorial_step);
                 self.persist_settings();
@@ -700,10 +957,19 @@ impl AppState {
                 self.settings_open = false;
                 self.persist_settings();
             }
+
+            // Simplified Settings
             Message::ToggleSettings => {
                 self.settings_open = !self.settings_open;
-                self.logo_shelf_open = false;
+                self.add_bill_modal = None;
                 self.recording_hotkey = false;
+            }
+            Message::ToggleSettingsAdvanced => {
+                self.settings_advanced_open = !self.settings_advanced_open;
+            }
+            Message::ToggleAutoCheckUpdates(on) => {
+                self.settings.auto_check_updates = on;
+                self.persist_settings();
             }
             Message::CurrencySearchChanged(s) => {
                 self.currency_search = s;
@@ -741,6 +1007,12 @@ impl AppState {
                 self.settings.strict_offline = on;
                 self.tray.set_strict_offline(on);
                 self.fx_staleness = derive_fx_staleness(&self.fx, Utc::now(), on);
+                if on {
+                    self.catalog_refresh_state = CatalogRefreshUiState::BlockedOffline;
+                    self.update_state = UpdateUiState::Idle;
+                } else {
+                    self.catalog_refresh_state = CatalogRefreshUiState::Idle;
+                }
                 self.persist_settings();
             }
             Message::ToggleReducedMotion(on) => {
@@ -791,6 +1063,8 @@ impl AppState {
                     }
                 }
             }
+
+            // Backup & Catalog / FX Refresh
             Message::ImportWebJson => {
                 if let Some(path) = rfd::FileDialog::new()
                     .add_filter("SubRadar JSON Backup", &["json"])
@@ -815,24 +1089,24 @@ impl AppState {
                                     }
                                     if let Some(err) = save_err {
                                         self.status_banner =
-                                            Some(format!("Import save failed: {err}"));
+                                            Some(format!("Backup save failed: {err}"));
                                     } else {
                                         self.settings.synced = outcome.merged_settings;
                                         self.persist_settings();
                                         self.reload_subs();
                                         self.status_banner = Some(format!(
-                                            "Imported {} subscription(s) from Web JSON backup.",
+                                            "Restored {} bill(s) from backup.",
                                             outcome.merged_subscriptions.len()
                                         ));
                                     }
                                 }
                                 Err(err) => {
-                                    self.status_banner = Some(format!("Import failed: {err}"));
+                                    self.status_banner = Some(format!("Restore failed: {err}"));
                                 }
                             }
                         }
                         Err(err) => {
-                            self.status_banner = Some(format!("Import failed: {err}"));
+                            self.status_banner = Some(format!("Restore failed: {err}"));
                         }
                     }
                 }
@@ -849,7 +1123,14 @@ impl AppState {
                         &all,
                         IsoTimestamp::from_utc(Utc::now()),
                     ) {
-                        let _ = std::fs::write(path, json);
+                        match std::fs::write(path, json) {
+                            Ok(()) => {
+                                self.status_banner = Some("Backup saved.".to_string());
+                            }
+                            Err(err) => {
+                                self.status_banner = Some(format!("Could not save backup: {err}"));
+                            }
+                        }
                     }
                 }
             }
@@ -864,42 +1145,203 @@ impl AppState {
                     let ics = generate_ics_calendar(&self.subs, today, IsoTimestamp::from_utc(now));
                     match std::fs::write(path, ics) {
                         Ok(()) => {
-                            self.status_banner = Some("Exported .ics calendar.".to_string());
+                            self.status_banner = Some("Exported calendar (.ics).".to_string());
                         }
                         Err(err) => {
-                            self.status_banner = Some(format!("Failed to export .ics: {err}"));
+                            self.status_banner = Some(format!("Failed to export calendar: {err}"));
                         }
                     }
                 }
             }
-            Message::RefreshFx => {
+            Message::FxRefreshed(res) => {
                 if self.settings.strict_offline {
                     self.fx_staleness = FxStalenessState::RefreshBlockedStrictOffline;
-                } else {
-                    self.fx_staleness = FxStalenessState::Refreshing;
-                    let guard = self.network_guard.clone();
-                    let strict = self.settings.strict_offline;
-                    return Task::perform(
-                        async move {
-                            fetch_daily_fx(&guard, strict, IsoTimestamp::from_utc(Utc::now()))
-                                .await
-                                .map_err(|e| e.to_string())
-                        },
-                        Message::FxRefreshed,
-                    );
+                    return Task::none();
+                }
+                match res {
+                    Ok(snapshot) => {
+                        let _ = self.repo.save_fx_cache(&snapshot);
+                        self.fx = snapshot;
+                        self.fx_staleness =
+                            derive_fx_staleness(&self.fx, Utc::now(), self.settings.strict_offline);
+                    }
+                    Err(err) => {
+                        self.fx_staleness = FxStalenessState::RefreshFailed { last_error: err };
+                    }
                 }
             }
-            Message::FxRefreshed(res) => match res {
-                Ok(snapshot) => {
-                    let _ = self.repo.save_fx_cache(&snapshot);
-                    self.fx = snapshot;
-                    self.fx_staleness =
-                        derive_fx_staleness(&self.fx, Utc::now(), self.settings.strict_offline);
+            Message::CatalogRefreshed(res) => {
+                if self.settings.strict_offline {
+                    self.catalog_refresh_state = CatalogRefreshUiState::BlockedOffline;
+                    return Task::none();
                 }
-                Err(err) => {
-                    self.fx_staleness = FxStalenessState::RefreshFailed { last_error: err };
+                match res {
+                    Ok(raw) if raw.is_empty() => {
+                        self.catalog_refresh_state = CatalogRefreshUiState::Refreshed {
+                            count: self.catalog.services().len(),
+                        };
+                    }
+                    Ok(raw) => {
+                        let cache_path = resolve_default_catalog_cache_path();
+                        match self.catalog.apply_remote_json(&raw, Some(&cache_path)) {
+                            Ok(count) => {
+                                self.catalog_refresh_state =
+                                    CatalogRefreshUiState::Refreshed { count };
+                            }
+                            Err(
+                                subradar_core::catalog::services::CatalogError::StaleRevision {
+                                    ..
+                                },
+                            ) => {
+                                self.catalog_refresh_state = CatalogRefreshUiState::Refreshed {
+                                    count: self.catalog.services().len(),
+                                };
+                            }
+                            Err(err) => {
+                                self.catalog_refresh_state =
+                                    CatalogRefreshUiState::Failed(err.to_string());
+                            }
+                        }
+                    }
+                    Err(err) => {
+                        self.catalog_refresh_state = CatalogRefreshUiState::Failed(err);
+                    }
                 }
-            },
+            }
+            Message::RefreshCatalogAndRates => {
+                let t1 = self.spawn_catalog_refresh();
+                let t2 = self.spawn_fx_refresh();
+                return Task::batch([t1, t2]);
+            }
+
+            // In-App Auto-Updater
+            Message::CheckForUpdatesBackground => {
+                return self.spawn_update_check(false);
+            }
+            Message::CheckForUpdatesManual => {
+                return self.spawn_update_check(true);
+            }
+            Message::UpdateCheckFinished { manual, result } => {
+                if self.settings.strict_offline {
+                    self.update_state = UpdateUiState::Idle;
+                    return Task::none();
+                }
+                match result {
+                    Ok(UpdateCheckOutcome::UpdateAvailable(manifest)) => {
+                        self.update_state = UpdateUiState::Available {
+                            manifest,
+                            dismissed: false,
+                        };
+                    }
+                    Ok(UpdateCheckOutcome::UpToDate { latest, .. }) => {
+                        self.update_state = UpdateUiState::UpToDate { latest };
+                    }
+                    Err(msg) => {
+                        if manual {
+                            self.update_state = UpdateUiState::Failed {
+                                message: msg,
+                                release_url: Some(GITHUB_LATEST_RELEASE_URL.to_string()),
+                                manual: true,
+                            };
+                        } else {
+                            self.update_state = UpdateUiState::Idle;
+                        }
+                    }
+                }
+            }
+            Message::StartUpdateDownload => {
+                if self.settings.strict_offline {
+                    self.update_state = UpdateUiState::Idle;
+                    return Task::none();
+                }
+                let manifest = match &self.update_state {
+                    UpdateUiState::Available { manifest, .. } => manifest.clone(),
+                    _ => return Task::none(),
+                };
+                if let Err(msg) = check_exe_dir_writable() {
+                    self.update_state = UpdateUiState::Failed {
+                        message: msg,
+                        release_url: Some(manifest.release_page_url),
+                        manual: true,
+                    };
+                    return Task::none();
+                }
+                let staged_path = match staging_path_for_current_exe(manifest.version) {
+                    Ok(p) => p,
+                    Err(msg) => {
+                        self.update_state = UpdateUiState::Failed {
+                            message: msg,
+                            release_url: Some(manifest.release_page_url),
+                            manual: true,
+                        };
+                        return Task::none();
+                    }
+                };
+                let _ = std::fs::remove_file(&staged_path);
+
+                let version = manifest.version;
+                self.update_state = UpdateUiState::Downloading { version };
+                let guard = self.network_guard.clone();
+                let strict = self.settings.strict_offline;
+                let staged_clone = staged_path.clone();
+
+                return Task::perform(
+                    async move {
+                        download_and_verify_update(&guard, strict, &manifest, &staged_clone)
+                            .await
+                            .map(|_| ())
+                            .map_err(|e| friendly_update_error(&e))
+                    },
+                    move |result| Message::UpdateDownloadFinished {
+                        version,
+                        staged_path: staged_path.clone(),
+                        result,
+                    },
+                );
+            }
+            Message::UpdateDownloadFinished {
+                version,
+                staged_path,
+                result,
+            } => {
+                if self.settings.strict_offline {
+                    let _ = std::fs::remove_file(&staged_path);
+                    self.update_state = UpdateUiState::Idle;
+                    return Task::none();
+                }
+                match result {
+                    Ok(()) => {
+                        self.update_state = UpdateUiState::Applying { version };
+                        match apply_verified_update_and_restart(&staged_path) {
+                            Ok(()) => return iced::exit(),
+                            Err(msg) => {
+                                let _ = std::fs::remove_file(&staged_path);
+                                self.update_state = UpdateUiState::Failed {
+                                    message: msg,
+                                    release_url: Some(GITHUB_LATEST_RELEASE_URL.to_string()),
+                                    manual: true,
+                                };
+                            }
+                        }
+                    }
+                    Err(msg) => {
+                        let _ = std::fs::remove_file(&staged_path);
+                        self.update_state = UpdateUiState::Failed {
+                            message: msg,
+                            release_url: Some(GITHUB_LATEST_RELEASE_URL.to_string()),
+                            manual: true,
+                        };
+                    }
+                }
+            }
+            Message::DismissUpdateBanner => {
+                if let UpdateUiState::Available { dismissed, .. } = &mut self.update_state {
+                    *dismissed = true;
+                } else if matches!(self.update_state, UpdateUiState::Failed { .. }) {
+                    self.update_state = UpdateUiState::Idle;
+                }
+            }
+
             Message::ToggleMiniRadarMode => {
                 self.mini_radar_mode = !self.mini_radar_mode;
                 let size = if self.mini_radar_mode {
@@ -911,7 +1353,7 @@ impl AppState {
             }
             Message::DismissOverlays => {
                 self.settings_open = false;
-                self.logo_shelf_open = false;
+                self.add_bill_modal = None;
                 self.recording_hotkey = false;
             }
             Message::ScreenshotWaitDone => {
@@ -941,6 +1383,11 @@ impl AppState {
                     runner.step += 1;
                     let mut extra_resize: Option<Task<Message>> = None;
                     let mut wait_ms = 240u64;
+                    let default_due = default_due_date_for_selection(
+                        self.cal_year,
+                        self.cal_month,
+                        self.selected_day,
+                    );
                     match runner.step {
                         1 => {
                             let obs = GlassPresetId::SmokedObsidian;
@@ -973,27 +1420,62 @@ impl AppState {
                             self.radar_sweep_spring.snap_immediate(0.0);
                             self.settings_open = true;
                             self.settings_tab = SettingsTab::General;
-                            self.logo_shelf_open = false;
+                            self.settings_advanced_open = false;
+                            self.add_bill_modal = None;
                         }
                         5 => {
                             self.settings.glass_accent = GlassAccentId::Coral;
                             self.settings_open = true;
                             self.settings_tab = SettingsTab::AppearanceAndGlass;
-                            self.logo_shelf_open = false;
+                            self.add_bill_modal = None;
                         }
                         6 => {
                             self.settings.glass_accent = GlassAccentId::LiquidGlass;
                             self.settings_open = true;
                             self.settings_tab = SettingsTab::BackupAndData;
-                            self.logo_shelf_open = false;
+                            self.add_bill_modal = None;
                         }
                         7 => {
                             self.settings_open = false;
-                            self.logo_shelf_open = true;
+                            self.add_bill_modal = Some(AddBillModalState::new(
+                                self.settings.synced.home_currency,
+                                default_due,
+                            ));
                         }
                         8 => {
+                            let mut modal = AddBillModalState::new(
+                                self.settings.synced.home_currency,
+                                default_due,
+                            );
+                            modal.select_provider(
+                                "netflix",
+                                &self.catalog,
+                                self.settings.synced.home_currency,
+                                &self.fx,
+                                default_due,
+                            );
+                            self.add_bill_modal = Some(modal);
+                        }
+                        9 => {
+                            let mut modal = AddBillModalState::new(
+                                self.settings.synced.home_currency,
+                                default_due,
+                            );
+                            modal.start_custom(self.settings.synced.home_currency, default_due);
+                            modal.draft.name = "City Electric Bill".to_string();
+                            modal.draft.price_input = "84.50".to_string();
+                            modal.draft.category =
+                                subradar_core::domain::subscription::ServiceCategory::Utilities;
+                            modal.draft.schedule_preset = SchedulePreset::Custom;
+                            modal.draft.custom_every_input = "14".to_string();
+                            modal.draft.custom_unit =
+                                subradar_core::domain::subscription::CustomIntervalUnit::Days;
+                            modal.step = AddBillStep::Form { from_slug: None };
+                            self.add_bill_modal = Some(modal);
+                        }
+                        10 => {
                             self.settings_open = false;
-                            self.logo_shelf_open = false;
+                            self.add_bill_modal = None;
                             self.mini_radar_mode = true;
                             self.viewport_size = [400.0, 480.0];
                             extra_resize = Some(
@@ -1051,7 +1533,7 @@ impl AppState {
             self.settings.glass_uniforms.corner_radius.clamp(0.0, 28.0),
             self.radar_sweep_spring.value,
             time_sec,
-            self.settings.ascii_mode,
+            false,
             self.settings.radar_backdrop,
             true,
             tier.as_u32(),
@@ -1113,6 +1595,7 @@ impl AppState {
             &theme,
             &self.settings,
             &self.subs,
+            &self.catalog,
             &self.fx,
             self.cal_year,
             self.cal_month,
@@ -1122,9 +1605,12 @@ impl AppState {
             self.reduced_motion,
         );
 
-        let main_ui = iced::widget::column![titlebar, cockpit]
-            .width(Length::Fill)
-            .height(Length::Fill);
+        let mut main_col = iced::widget::column![titlebar];
+        if let Some(banner) = view_update_banner(&theme, &self.update_state) {
+            main_col = main_col.push(banner);
+        }
+        main_col = main_col.push(cockpit);
+        let main_ui = main_col.width(Length::Fill).height(Length::Fill);
 
         let mut layers: Vec<Element<'_, Message>> = vec![backdrop, main_ui.into()];
 
@@ -1133,7 +1619,7 @@ impl AppState {
             let pill = container(crate::ui::glass_card(
                 &theme,
                 text(format!(
-                    "Quick-Add: {} · {} · Press Enter to save",
+                    "Quick Add: {} - {} (Press Enter to save)",
                     preview.name, price
                 ))
                 .size(theme.scale_font(14.0))
@@ -1170,11 +1656,13 @@ impl AppState {
             );
         }
 
-        if self.logo_shelf_open {
-            layers.push(view_logo_shelf(
+        if let Some(modal) = &self.add_bill_modal {
+            layers.push(view_add_bill_modal(
                 &theme,
-                &self.logo_shelf_search,
-                self.logo_shelf_cat,
+                modal,
+                &self.catalog,
+                self.settings.synced.home_currency,
+                &self.fx,
                 self.reduced_motion,
             ));
         }
@@ -1184,7 +1672,7 @@ impl AppState {
                 &theme,
                 &self.settings,
                 self.settings_tab,
-                tier,
+                self.settings_advanced_open,
                 &self.currency_search,
                 &self.hourly_rate_input,
                 &self.quiet_start_input,
@@ -1193,6 +1681,9 @@ impl AppState {
                 self.hotkey.conflict_banner.as_deref(),
                 self.reduced_motion,
                 &self.fx_staleness,
+                &self.catalog,
+                &self.catalog_refresh_state,
+                &self.update_state,
             ));
         }
 
@@ -1203,7 +1694,7 @@ impl AppState {
                 | GuidedTutorialStep::Step3TrialBombAndCancelUrl
                 | GuidedTutorialStep::Step4GlassTunerAndHotkey
         ) && !self.settings_open
-            && !self.logo_shelf_open
+            && self.add_bill_modal.is_none()
         {
             layers.push(view_tutorial_overlay(
                 &theme,
@@ -1302,7 +1793,9 @@ pub(crate) fn apply_sync_outcome_to_repo(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use subradar_core::domain::ids::{HexColor, MinorUnitAmount};
     use subradar_core::domain::settings::{AlertSchedule, HoursOfWorkConfig, ThemeMode};
+    use subradar_core::domain::subscription::{BillingCycle, ServiceCategory};
 
     #[test]
     fn apply_sync_outcome_persists_subscriptions_and_settings() {

@@ -18,6 +18,7 @@ impl EffectiveQualityTier {
         }
     }
 
+    #[allow(dead_code)]
     pub fn label(self) -> &'static str {
         match self {
             Self::Tier1Full => "Tier 1 (Full Liquid Glass)",
@@ -56,6 +57,7 @@ impl QualityLadder {
         ladder
     }
 
+    #[allow(dead_code)]
     pub fn set_override(&mut self, mode: QualityTierOverride) {
         self.override_mode = mode;
         self.frame_times_ms.clear();

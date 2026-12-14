@@ -153,7 +153,7 @@ pub fn run_due_toast_checks(
                     let price = format_minor_amount(*post_trial_amount_minor, sub.currency_code);
                     (
                         atype,
-                        format!("Trial Bomb: {} ({hours_remaining}h left)", sub.name),
+                        format!("Free Trial Ending: {} ({hours_remaining}h left)", sub.name),
                         format!(
                             "Renews at {price} on {}. Click to cancel.",
                             due_date.format_iso()

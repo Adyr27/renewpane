@@ -1,11 +1,12 @@
+pub mod add_bill;
 pub mod cockpit;
 pub mod glass_frame;
 pub mod gliding_capsule;
-pub mod logo_shelf;
 pub mod mini_radar;
 pub mod settings;
 pub mod titlebar;
 pub mod tutorial;
+pub mod update_banner;
 
 use std::collections::HashMap;
 use std::sync::OnceLock;
@@ -226,27 +227,6 @@ pub fn panel_container<'a>(
         (GlassElevation::Card, None)
     };
     glass_card(theme, content, padding, radius, elevation, accent)
-}
-
-pub fn ascii_divider<'a>(
-    theme: &ResolvedTheme,
-    label: &str,
-    ascii_mode: bool,
-) -> Element<'a, Message> {
-    let sz = theme.scale_font(13.0);
-    if ascii_mode {
-        text(format!("// {label}"))
-            .size(sz)
-            .font(font_medium())
-            .color(theme.muted_ink)
-            .into()
-    } else {
-        text(label.to_string())
-            .size(sz)
-            .font(font_semibold())
-            .color(theme.muted_ink)
-            .into()
-    }
 }
 
 pub fn slim_vertical_direction() -> scrollable::Direction {

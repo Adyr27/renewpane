@@ -12,7 +12,7 @@ use subradar_core::fx::convert::{convert_minor_amount, format_minor_amount, FxRa
 
 use crate::glass::uniforms::GlassElevation;
 use crate::message::Message;
-use crate::theme::palette::{AMBER, CRIMSON, GRAPHITE, PAPER};
+use crate::theme::palette::{AMBER, CRIMSON, GRAPHITE, GRAPHITE_950, PAPER, SAGE};
 use crate::theme::presets::ResolvedTheme;
 use crate::ui::{
     brand_icon_widget, derive_monogram, eclipse_fold_svg, font_medium, font_semibold, glass_card,
@@ -57,7 +57,7 @@ pub fn view_mini_radar<'a>(
             .font(font_semibold())
             .color(theme.primary_ink),
         button(
-            text("Open Cockpit")
+            text("Full View")
                 .size(theme.scale_font(14.0))
                 .font(font_medium())
                 .color(theme.accent_text())
@@ -69,7 +69,7 @@ pub fn view_mini_radar<'a>(
     .spacing(8)
     .align_y(Alignment::Center);
 
-    let quick = text_input("Quick add: Adobe 7d trial...", quick_input)
+    let quick = text_input("Quick add: Netflix 15.99 monthly...", quick_input)
         .on_input(Message::QuickInputChanged)
         .on_submit(Message::QuickInputSubmit)
         .size(theme.scale_font(15.0))
@@ -98,7 +98,14 @@ pub fn view_mini_radar<'a>(
             } else {
                 format!("in {}d", occ.days_away)
             };
-            let when_badge: Element<'a, Message> = if occ.days_away <= 1 {
+            let is_auto_renew_trial = matches!(
+                occ.subscription.cycle,
+                BillingCycle::Trial {
+                    auto_renews: true,
+                    ..
+                }
+            );
+            let when_badge: Element<'a, Message> = if is_auto_renew_trial && occ.days_away <= 2 {
                 container(
                     text(when)
                         .size(theme.scale_font(13.0))
@@ -138,24 +145,42 @@ pub fn view_mini_radar<'a>(
                     .color(theme.muted_ink)
                     .into()
             };
-            let price_text = text(format_minor_amount(converted, home))
-                .size(theme.scale_font(13.0))
-                .font(font_medium())
-                .color(theme.primary_ink);
+            let price_text = if matches!(
+                occ.subscription.cycle,
+                BillingCycle::Trial {
+                    auto_renews: false,
+                    ..
+                }
+            ) {
+                text("Free (stops)")
+                    .size(theme.scale_font(13.0))
+                    .font(font_medium())
+                    .color(theme.muted_ink)
+            } else {
+                text(format_minor_amount(converted, home))
+                    .size(theme.scale_font(13.0))
+                    .font(font_medium())
+                    .color(theme.primary_ink)
+            };
             let mut meta_row = row![when_badge, price_text]
                 .spacing(8)
                 .align_y(Alignment::Center);
-            if matches!(occ.subscription.cycle, BillingCycle::Trial { .. }) {
+            if let BillingCycle::Trial { auto_renews, .. } = occ.subscription.cycle {
+                let (bg, fg, label) = if auto_renews {
+                    (CRIMSON, PAPER, "Free Trial")
+                } else {
+                    (SAGE, GRAPHITE_950, "Free Trial (stops)")
+                };
                 meta_row = meta_row.push(
                     container(
-                        text("Trial")
+                        text(label)
                             .size(theme.scale_font(13.0))
                             .font(font_semibold())
-                            .color(PAPER),
+                            .color(fg),
                     )
                     .padding([2, 6])
-                    .style(|_| container::Style {
-                        background: Some(CRIMSON.into()),
+                    .style(move |_| container::Style {
+                        background: Some(bg.into()),
                         border: Border {
                             radius: 5.0.into(),
                             ..Default::default()

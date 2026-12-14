@@ -1,12 +1,18 @@
+use std::path::PathBuf;
+
 use iced::keyboard;
 use iced::Point;
-use subradar_core::domain::ids::SubscriptionId;
+use subradar_core::domain::ids::{HexColor, SubscriptionId};
 use subradar_core::domain::settings::{
-    AppCloseBehavior, GlassAccentId, GlassPresetId, QualityTierOverride, SyncedUserSettings,
-    TextScale,
+    AppCloseBehavior, GlassAccentId, GlassPresetId, SyncedUserSettings, TextScale,
 };
-use subradar_core::domain::subscription::{ServiceCategory, Subscription};
+use subradar_core::domain::subscription::{
+    CustomIntervalUnit, RecurringCycleKind, ServiceCategory, Subscription,
+};
 use subradar_core::fx::convert::FxRateSnapshot;
+use subradar_core::net::updater::{SemVer, UpdateCheckOutcome};
+
+use crate::ui::add_bill::{AddBillCategoryFilter, SchedulePreset, TrialEndMode};
 
 #[allow(dead_code)]
 #[derive(Debug, Clone)]
@@ -35,12 +41,12 @@ pub enum Message {
     PlatformPollTick,
     ToastCheckTick,
 
-    // Quick-Type bar
+    // Quick-Add top bar (Ctrl+K)
     QuickInputChanged(String),
     QuickInputSubmit,
     FocusQuickInput,
 
-    // Split Cockpit & Subscriptions
+    // Main Cockpit & Bills
     ToggleHoursMode,
     PrevMonth,
     NextMonth,
@@ -54,39 +60,67 @@ pub enum Message {
     DeleteSubscription(SubscriptionId),
     ToggleShowAllRadar,
 
-    // Services Drawer (67 services)
-    ToggleLogoShelf,
-    LogoShelfSearchChanged(String),
-    LogoShelfCategorySelected(Option<ServiceCategory>),
-    AddFromCatalog(String),
+    // Unified "+ Add Bill" Modal
+    OpenAddBillModal,
+    OpenEditBillModal(SubscriptionId),
+    CloseAddBillModal,
+    AddBillSearchChanged(String),
+    AddBillCategorySelected(AddBillCategoryFilter),
+    AddBillStartCustom,
+    AddBillStartCustomWithName(String),
+    AddBillApplyTemplate(&'static str),
+    AddBillSelectProvider(String),
+    AddBillSelectPlan {
+        slug: String,
+        plan_id: String,
+    },
+    AddBillCustomForProvider(String),
+    AddBillBack,
+    AddBillNameChanged(String),
+    AddBillPriceChanged(String),
+    AddBillToggleCurrencyPicker,
+    AddBillCurrencySearchChanged(String),
+    AddBillSelectCurrency(String),
+    AddBillSelectCategory(ServiceCategory),
+    AddBillSelectSchedule(SchedulePreset),
+    AddBillCustomEveryChanged(String),
+    AddBillCustomUnitSelected(CustomIntervalUnit),
+    AddBillDueDateChanged(String),
+    AddBillToggleTrial(bool),
+    AddBillSelectTrialEndMode(TrialEndMode),
+    AddBillTrialDaysChanged(String),
+    AddBillTrialEndDateChanged(String),
+    AddBillToggleTrialAutoRenews(bool),
+    AddBillSelectPostTrialCycle(RecurringCycleKind),
+    AddBillSelectColor(HexColor),
+    AddBillCancelUrlChanged(String),
+    AddBillNotesChanged(String),
+    AddBillSubmit,
 
-    // Glass & Appearance (wired in Settings)
+    // Glass & Appearance (Settings)
     SelectSettingsTab(SettingsTab),
     SelectPreset(GlassPresetId),
     SelectAccent(GlassAccentId),
     ToggleRadarBackdrop(bool),
     SetTextScale(TextScale),
-    SetQualityTier(QualityTierOverride),
-    ToggleAsciiMode(bool),
     SetSmokeAlpha(f32),
     SetBlurPx(f32),
     SetCornerRadius(f32),
     SetRimIntensity(f32),
     SetIor(f32),
-    SetDispersion(f32),
-    SetGrainAmount(f32),
-    SetLightAngle(f32),
     ToggleCursorTrack(bool),
     ResetActivePreset,
 
-    // Tutorial (4-step interactive)
+    // Welcome Guide
     TutorialNext,
     TutorialBack,
     TutorialSkip,
     ReplayTutorial,
 
-    // Settings & Windows Integration
+    // Simplified Settings & Windows Integration
     ToggleSettings,
+    ToggleSettingsAdvanced,
+    ToggleAutoCheckUpdates(bool),
     CurrencySearchChanged(String),
     SelectHomeCurrency(String),
     HourlyRateInputChanged(String),
@@ -102,14 +136,30 @@ pub enum Message {
     CancelHotkeyRecord,
     KeyEvent(keyboard::Event),
 
-    // Import / Export / FX
+    // Import / Export / Catalog & FX Refresh
     ImportWebJson,
     ExportBackupJson,
     ExportIcsCalendar,
-    RefreshFx,
     FxRefreshed(Result<FxRateSnapshot, String>),
+    CatalogRefreshed(Result<String, String>),
+    RefreshCatalogAndRates,
 
-    // Mini-Radar & Global Dismiss
+    // In-App Auto-Updater
+    CheckForUpdatesBackground,
+    CheckForUpdatesManual,
+    UpdateCheckFinished {
+        manual: bool,
+        result: Result<UpdateCheckOutcome, String>,
+    },
+    StartUpdateDownload,
+    UpdateDownloadFinished {
+        version: SemVer,
+        staged_path: PathBuf,
+        result: Result<(), String>,
+    },
+    DismissUpdateBanner,
+
+    // Quick View & Global Dismiss
     ToggleMiniRadarMode,
     DismissOverlays,
 

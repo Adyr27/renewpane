@@ -119,6 +119,9 @@ fn main() -> iced::Result {
     }
 
     let screenshot_dir = parse_screenshot_suite_arg();
+    if screenshot_dir.is_none() {
+        crate::platform::updater::spawn_old_exe_cleanup_on_boot();
+    }
 
     iced::application("SubRadar", AppState::update, AppState::view)
         .style(AppState::appearance)
