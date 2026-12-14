@@ -76,11 +76,11 @@ pub fn view_update_banner<'a>(
                     text("Update & Restart")
                         .size(theme.scale_font(14.0))
                         .font(font_semibold())
-                        .color(theme.accent_text())
+                        .color(theme.primary_cta_text())
                 )
                 .height(Length::Fixed(38.0))
                 .padding([7, 16])
-                .style(theme.active_pill_style(ctrl_r))
+                .style(theme.primary_cta_style(ctrl_r))
                 .on_press(Message::StartUpdateDownload),
             ]
             .spacing(10)

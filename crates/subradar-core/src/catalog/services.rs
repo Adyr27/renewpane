@@ -495,6 +495,32 @@ impl CatalogRegistry {
             .unwrap_or(&svc.plans[0])
     }
 
+    pub fn has_local_price(svc: &CatalogService, home_currency: IsoCurrencyCode) -> bool {
+        let code = home_currency.as_str();
+        svc.plans
+            .iter()
+            .any(|p| p.regional_prices.contains_key(code) || p.default_currency == code)
+    }
+
+    pub fn primary_plan_for_currency(
+        svc: &CatalogService,
+        home_currency: IsoCurrencyCode,
+    ) -> &CatalogPlan {
+        let code = home_currency.as_str();
+        let is_local =
+            |p: &&CatalogPlan| p.regional_prices.contains_key(code) || p.default_currency == code;
+        svc.plans
+            .iter()
+            .find(|p| p.popular && is_local(p))
+            .or_else(|| {
+                svc.plans
+                    .iter()
+                    .find(|p| p.cycle == RecurringCycleKind::Monthly && is_local(p))
+            })
+            .or_else(|| svc.plans.iter().find(|p| is_local(p)))
+            .unwrap_or_else(|| Self::primary_plan(svc))
+    }
+
     pub fn search(&self, query: &str, filter: CatalogCategoryFilter) -> Vec<&CatalogService> {
         let q = query.trim().to_ascii_lowercase();
         self.services

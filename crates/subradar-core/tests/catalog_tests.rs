@@ -315,4 +315,14 @@ fn catalog_search_and_primary_plan_work_across_aliases_and_categories() {
     let netflix = reg.find_by_slug("netflix").unwrap();
     let primary = CatalogRegistry::primary_plan(netflix);
     assert!(primary.popular);
+
+    let disney = reg.find_by_slug("disney-plus").unwrap();
+    let fx = FxRateSnapshot::bundled();
+    let disney_usd = CatalogRegistry::primary_plan_for_currency(disney, curr("USD"));
+    let resolved_usd = disney_usd.resolve_price(curr("USD"), &fx);
+    assert_eq!(resolved_usd.source, PriceResolutionSource::LocalRegional);
+    assert_eq!(
+        resolved_usd.amount_minor,
+        MinorUnitAmount::new(999).unwrap()
+    );
 }

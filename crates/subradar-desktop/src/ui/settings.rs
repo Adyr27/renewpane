@@ -1,6 +1,7 @@
 use iced::border::Radius;
 use iced::widget::{
-    button, column, container, row, scrollable, slider, stack, text, text_input, toggler, Space,
+    button, column, container, pick_list, row, scrollable, slider, stack, text, text_input,
+    toggler, Space,
 };
 use iced::{Alignment, Border, Element, Length, Padding};
 use subradar_core::catalog::services::{CatalogRegistry, CatalogSource};
@@ -17,10 +18,71 @@ use crate::theme::presets::ResolvedTheme;
 use crate::ui::gliding_capsule::{gliding_item_button_style, GlidingCapsuleGroup};
 use crate::ui::update_banner::UpdateUiState;
 use crate::ui::{
-    eclipse_fold_svg, font_medium, font_semibold, glass_card, glass_text_input_style,
-    pill_button_style, segmented_well_style, slider_style, slim_scrollable_style,
-    slim_vertical_direction, toggler_style,
+    chevron_svg, eclipse_fold_svg, font_medium, font_semibold, glass_card,
+    glass_pick_list_menu_style, glass_pick_list_style, glass_text_input_style, pill_button_style,
+    segmented_well_style, slider_style, slim_scrollable_style, slim_vertical_direction,
+    toggler_style, ChevronDir,
 };
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct QuietTimeOption {
+    pub hhmm: Option<String>,
+    pub label: String,
+}
+
+impl std::fmt::Display for QuietTimeOption {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(&self.label)
+    }
+}
+
+pub fn format_hhmm_to_12h(raw: &str) -> Option<String> {
+    let trimmed = raw.trim();
+    let (h_str, m_str) = trimmed.split_once(':')?;
+    let h: u32 = h_str.parse().ok()?;
+    let m: u32 = m_str.parse().ok()?;
+    if h > 23 || m > 59 {
+        return None;
+    }
+    let period = if h < 12 { "AM" } else { "PM" };
+    let h12 = match h % 12 {
+        0 => 12,
+        v => v,
+    };
+    Some(format!("{h12}:{m:02} {period}"))
+}
+
+fn build_quiet_time_options(current: Option<&str>) -> (Vec<QuietTimeOption>, QuietTimeOption) {
+    let mut opts = Vec::with_capacity(26);
+    opts.push(QuietTimeOption {
+        hhmm: None,
+        label: "Off".to_string(),
+    });
+    for hour in 0..24u32 {
+        let hhmm = format!("{hour:02}:00");
+        let label = format_hhmm_to_12h(&hhmm).unwrap_or_else(|| hhmm.clone());
+        opts.push(QuietTimeOption {
+            hhmm: Some(hhmm),
+            label,
+        });
+    }
+    let selected = match current.and_then(|c| {
+        let trimmed = c.trim();
+        format_hhmm_to_12h(trimmed).map(|label| QuietTimeOption {
+            hhmm: Some(trimmed.to_string()),
+            label,
+        })
+    }) {
+        Some(sel) => {
+            if !opts.iter().any(|o| o.hhmm == sel.hhmm) {
+                opts.push(sel.clone());
+            }
+            sel
+        }
+        None => opts[0].clone(),
+    };
+    (opts, selected)
+}
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum CatalogRefreshUiState {
@@ -39,8 +101,6 @@ pub fn view_settings<'a>(
     settings_advanced_open: bool,
     currency_search: &'a str,
     hourly_rate_input: &'a str,
-    quiet_start_input: &'a str,
-    quiet_end_input: &'a str,
     recording_hotkey: bool,
     hotkey_conflict: Option<&'a str>,
     reduced_motion: bool,
@@ -187,8 +247,6 @@ pub fn view_settings<'a>(
             settings_advanced_open,
             currency_search,
             hourly_rate_input,
-            quiet_start_input,
-            quiet_end_input,
             recording_hotkey,
             hotkey_conflict,
             reduced_motion,
@@ -267,8 +325,6 @@ fn view_general_tab<'a>(
     settings_advanced_open: bool,
     currency_search: &'a str,
     hourly_rate_input: &'a str,
-    quiet_start_input: &'a str,
-    quiet_end_input: &'a str,
     recording_hotkey: bool,
     hotkey_conflict: Option<&'a str>,
     reduced_motion: bool,
@@ -435,6 +491,39 @@ fn view_general_tab<'a>(
         check_now_btn.on_press(Message::CheckForUpdatesManual)
     };
 
+    let (quiet_start_opts, quiet_start_sel) =
+        build_quiet_time_options(settings.quiet_hours_start.as_deref());
+    let (quiet_end_opts, quiet_end_sel) =
+        build_quiet_time_options(settings.quiet_hours_end.as_deref());
+
+    let quiet_row = row![
+        text("Quiet Hours (No Alerts Between)")
+            .size(theme.scale_font(16.0))
+            .color(theme.primary_ink),
+        Space::with_width(Length::Fill),
+        pick_list(quiet_start_opts, Some(quiet_start_sel), |opt| {
+            Message::QuietStartPicked(opt.hhmm)
+        })
+        .text_size(theme.scale_font(14.0))
+        .padding([7, 12])
+        .width(Length::Fixed(118.0))
+        .style(glass_pick_list_style(theme))
+        .menu_style(glass_pick_list_menu_style(theme)),
+        text("to")
+            .size(theme.scale_font(14.0))
+            .color(theme.muted_ink),
+        pick_list(quiet_end_opts, Some(quiet_end_sel), |opt| {
+            Message::QuietEndPicked(opt.hhmm)
+        })
+        .text_size(theme.scale_font(14.0))
+        .padding([7, 12])
+        .width(Length::Fixed(118.0))
+        .style(glass_pick_list_style(theme))
+        .menu_style(glass_pick_list_menu_style(theme)),
+    ]
+    .spacing(8)
+    .align_y(Alignment::Center);
+
     let everyday_section = column![
         section_heading(theme, "Display, Updates & Alerts"),
         row![
@@ -475,39 +564,7 @@ fn view_general_tab<'a>(
                 .on_toggle(Message::ToggleAutoCheckUpdates),
         ]
         .align_y(Alignment::Center),
-        row![
-            text("Quiet Hours (No Alerts Between)")
-                .size(theme.scale_font(16.0))
-                .color(theme.primary_ink),
-            Space::with_width(Length::Fill),
-            text_input("22:00", quiet_start_input)
-                .on_input(Message::QuietStartChanged)
-                .size(theme.scale_font(14.0))
-                .padding([8, 10])
-                .width(Length::Fixed(80.0))
-                .style(glass_text_input_style(theme)),
-            text("to")
-                .size(theme.scale_font(14.0))
-                .color(theme.muted_ink),
-            text_input("08:00", quiet_end_input)
-                .on_input(Message::QuietEndChanged)
-                .size(theme.scale_font(14.0))
-                .padding([8, 10])
-                .width(Length::Fixed(80.0))
-                .style(glass_text_input_style(theme)),
-            button(
-                text("Save")
-                    .size(theme.scale_font(14.0))
-                    .font(font_medium())
-                    .color(theme.accent_text())
-            )
-            .height(Length::Fixed(40.0))
-            .padding([8, 16])
-            .style(theme.active_pill_style(ctrl_r))
-            .on_press(Message::ApplyQuietHours),
-        ]
-        .spacing(8)
-        .align_y(Alignment::Center),
+        quiet_row,
         row![
             text("Reduced Motion")
                 .size(theme.scale_font(16.0))
@@ -546,14 +603,20 @@ fn view_general_tab<'a>(
     // Collapsed Advanced Section
     let adv_toggle_btn = button(
         row![
-            text(if settings_advanced_open {
-                "v Advanced"
-            } else {
-                "> Advanced"
-            })
-            .size(theme.scale_font(15.0))
-            .font(font_semibold())
-            .color(theme.primary_ink),
+            chevron_svg(
+                if settings_advanced_open {
+                    ChevronDir::Down
+                } else {
+                    ChevronDir::Right
+                },
+                theme.primary_ink,
+                12.0,
+            ),
+            Space::with_width(6),
+            text("Advanced")
+                .size(theme.scale_font(15.0))
+                .font(font_semibold())
+                .color(theme.primary_ink),
             Space::with_width(Length::Fill),
             text("Keyboard shortcut, close button, hours of work")
                 .size(theme.scale_font(13.0))
@@ -951,7 +1014,7 @@ fn view_appearance_tab<'a>(
                     .align_x(iced::alignment::Horizontal::Center),
             )
             .width(Length::Fill)
-            .padding([8, 6])
+            .padding([6, 6])
             .style(gliding_item_button_style(
                 if active {
                     theme.accent_text()
@@ -1015,7 +1078,7 @@ fn view_appearance_tab<'a>(
                 .center_x(Length::Fill),
             )
             .width(Length::Fill)
-            .padding([8, 4])
+            .padding([6, 4])
             .style(gliding_item_button_style(
                 if active {
                     theme.accent_text()
@@ -1061,13 +1124,15 @@ fn view_appearance_tab<'a>(
                 .style(slider_style(theme))
                 .width(Length::Fill),
         ]
-        .spacing(2)
+        .spacing(1)
     };
+
+    let depth_pct = ((cfg.ior - 1.0) / 0.55 * 100.0).clamp(0.0, 100.0).round();
 
     column![
         preview_showcase,
-        column![section_heading(theme, "Surface Theme"), preset_group].spacing(6),
-        column![section_heading(theme, "Glass Accent"), accent_group].spacing(6),
+        column![section_heading(theme, "Surface Theme"), preset_group].spacing(4),
+        column![section_heading(theme, "Glass Accent"), accent_group].spacing(4),
         column![
             section_heading(theme, "Backdrop & Highlight"),
             row![
@@ -1093,7 +1158,7 @@ fn view_appearance_tab<'a>(
             ]
             .align_y(Alignment::Center),
         ]
-        .spacing(8),
+        .spacing(5),
         column![
             section_heading(theme, "Glass Material"),
             slider_row(
@@ -1130,14 +1195,14 @@ fn view_appearance_tab<'a>(
             ),
             slider_row(
                 "Glass Depth",
-                format!("{:.2}", cfg.ior),
+                format!("{depth_pct:.0}%"),
                 1.00..=1.55,
                 cfg.ior,
                 0.01,
                 Message::SetIor,
             ),
         ]
-        .spacing(8),
+        .spacing(3),
         row![
             Space::with_width(Length::Fill),
             button(
@@ -1146,8 +1211,8 @@ fn view_appearance_tab<'a>(
                     .font(font_medium())
                     .color(theme.primary_ink)
             )
-            .height(Length::Fixed(40.0))
-            .padding([8, 16])
+            .height(Length::Fixed(36.0))
+            .padding([6, 14])
             .style(pill_button_style(
                 theme.recessed_well,
                 theme.primary_ink,
@@ -1156,7 +1221,7 @@ fn view_appearance_tab<'a>(
             .on_press(Message::ResetActivePreset),
         ],
     ]
-    .spacing(12)
+    .spacing(6)
     .into()
 }
 
@@ -1308,7 +1373,7 @@ fn view_backup_tab<'a>(
             section_heading(theme, "Privacy & Catalog"),
             row![
                 column![
-                    text("Offline Mode (Strict Offline Mode)")
+                    text("Offline Mode")
                         .size(theme.scale_font(16.0))
                         .font(font_medium())
                         .color(theme.primary_ink),
@@ -1386,5 +1451,15 @@ mod tests {
         };
         let hidden = crate::ui::update_banner::view_update_banner(&theme, &avail_hidden);
         assert!(hidden.is_none());
+    }
+
+    #[test]
+    fn quiet_hours_12h_formatting_converts_24h_cleanly() {
+        assert_eq!(format_hhmm_to_12h("22:00").as_deref(), Some("10:00 PM"));
+        assert_eq!(format_hhmm_to_12h("08:00").as_deref(), Some("8:00 AM"));
+        assert_eq!(format_hhmm_to_12h("00:00").as_deref(), Some("12:00 AM"));
+        assert_eq!(format_hhmm_to_12h("12:00").as_deref(), Some("12:00 PM"));
+        assert_eq!(format_hhmm_to_12h("13:30").as_deref(), Some("1:30 PM"));
+        assert!(format_hhmm_to_12h("25:00").is_none());
     }
 }

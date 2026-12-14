@@ -166,8 +166,10 @@ pub fn run_due_toast_checks(
                 let price = format_minor_amount(sub.amount_minor, sub.currency_code);
                 let when = if days_away == 0 {
                     "today".to_string()
+                } else if days_away == 1 {
+                    "tomorrow".to_string()
                 } else {
-                    format!("in {days_away}d")
+                    format!("in {days_away} days")
                 };
                 (
                     AlertType::Renewal3d,

@@ -73,7 +73,7 @@ pub fn view_tutorial_overlay<'a>(
         GuidedTutorialStep::Step4GlassTunerAndHotkey => (
             "STEP 4 OF 4",
             "Look, feel, and quick view",
-            "Open Settings -> Appearance & Glass to tune transparency and themes live. Press your shortcut anytime to open Quick View.",
+            "Open Settings → Appearance & Glass to tune transparency and themes live. Press your shortcut anytime to open Quick View.",
             "Start Using SubRadar",
             false,
             true,

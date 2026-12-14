@@ -11,7 +11,9 @@ use subradar_core::domain::subscription::{
 };
 use subradar_core::fx::convert::{FxRateSnapshot, FxSource};
 use subradar_core::net::fx_client::parse_open_er_api_response;
-use subradar_core::net::guard::{NetworkError, NetworkGuard};
+use subradar_core::net::guard::{
+    validate_allowlisted_https_url, NetworkError, NetworkGuard, GITHUB_ALLOWLIST_HOSTS,
+};
 use subradar_core::net::supabase::{SupabaseSession, SupabaseSyncClient};
 use subradar_core::ports::{CredentialStore, InMemoryCredentialStore};
 use subradar_core::storage::migrations::LATEST_SCHEMA_VERSION;
@@ -181,6 +183,37 @@ fn network_guard_blocks_strict_offline_mode_and_parses_fx() {
     assert!(matches!(
         parse_open_er_api_response(bad_json, ts("2026-12-13T12:00:00Z")),
         Err(NetworkError::InvalidResponse(_))
+    ));
+}
+
+#[test]
+fn validate_allowlisted_https_url_rejects_non_default_ports() {
+    assert!(validate_allowlisted_https_url(
+        "https://github.com/Adyr27/subradar/releases/latest",
+        GITHUB_ALLOWLIST_HOSTS
+    )
+    .is_ok());
+
+    assert!(validate_allowlisted_https_url(
+        "https://github.com:443/Adyr27/subradar/releases/latest",
+        GITHUB_ALLOWLIST_HOSTS
+    )
+    .is_ok());
+
+    assert!(matches!(
+        validate_allowlisted_https_url(
+            "https://github.com:8443/Adyr27/subradar/releases/latest",
+            GITHUB_ALLOWLIST_HOSTS
+        ),
+        Err(NetworkError::DisallowedUrl(_))
+    ));
+
+    assert!(matches!(
+        validate_allowlisted_https_url(
+            "https://api.github.com:8080/repos/Adyr27/subradar",
+            GITHUB_ALLOWLIST_HOSTS
+        ),
+        Err(NetworkError::DisallowedUrl(_))
     ));
 }
 

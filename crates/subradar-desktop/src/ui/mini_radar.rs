@@ -95,56 +95,12 @@ pub fn view_mini_radar<'a>(
             .unwrap_or(occ.amount_due_minor);
             let when = if occ.days_away == 0 {
                 "Today".to_string()
+            } else if occ.days_away == 1 {
+                "Tomorrow".to_string()
             } else {
-                format!("in {}d", occ.days_away)
+                format!("in {} days", occ.days_away)
             };
-            let is_auto_renew_trial = matches!(
-                occ.subscription.cycle,
-                BillingCycle::Trial {
-                    auto_renews: true,
-                    ..
-                }
-            );
-            let when_badge: Element<'a, Message> = if is_auto_renew_trial && occ.days_away <= 2 {
-                container(
-                    text(when)
-                        .size(theme.scale_font(13.0))
-                        .font(font_semibold())
-                        .color(PAPER),
-                )
-                .padding([2, 7])
-                .style(|_| container::Style {
-                    background: Some(CRIMSON.into()),
-                    border: Border {
-                        radius: 5.0.into(),
-                        ..Default::default()
-                    },
-                    ..Default::default()
-                })
-                .into()
-            } else if occ.days_away <= 3 {
-                container(
-                    text(when)
-                        .size(theme.scale_font(13.0))
-                        .font(font_semibold())
-                        .color(GRAPHITE),
-                )
-                .padding([2, 7])
-                .style(|_| container::Style {
-                    background: Some(AMBER.into()),
-                    border: Border {
-                        radius: 5.0.into(),
-                        ..Default::default()
-                    },
-                    ..Default::default()
-                })
-                .into()
-            } else {
-                text(when)
-                    .size(theme.scale_font(13.0))
-                    .color(theme.muted_ink)
-                    .into()
-            };
+            let is_trial = matches!(occ.subscription.cycle, BillingCycle::Trial { .. });
             let price_text = if matches!(
                 occ.subscription.cycle,
                 BillingCycle::Trial {
@@ -162,33 +118,66 @@ pub fn view_mini_radar<'a>(
                     .font(font_medium())
                     .color(theme.primary_ink)
             };
-            let mut meta_row = row![when_badge, price_text]
-                .spacing(8)
-                .align_y(Alignment::Center);
+            let mut meta_row = row![].spacing(8).align_y(Alignment::Center);
             if let BillingCycle::Trial { auto_renews, .. } = occ.subscription.cycle {
                 let (bg, fg, label) = if auto_renews {
-                    (CRIMSON, PAPER, "Free Trial")
+                    let badge_txt = if occ.days_away == 0 {
+                        "Free Trial (Today)".to_string()
+                    } else if occ.days_away == 1 {
+                        "Free Trial (Tomorrow)".to_string()
+                    } else {
+                        format!("Free Trial ({}d)", occ.days_away)
+                    };
+                    (CRIMSON, PAPER, badge_txt)
                 } else {
-                    (SAGE, GRAPHITE_950, "Free Trial (stops)")
+                    (SAGE, GRAPHITE_950, format!("Free Trial ({when})"))
                 };
-                meta_row = meta_row.push(
+                meta_row = meta_row
+                    .push(
+                        container(
+                            text(label)
+                                .size(theme.scale_font(13.0))
+                                .font(font_semibold())
+                                .color(fg),
+                        )
+                        .padding([2, 7])
+                        .style(move |_| container::Style {
+                            background: Some(bg.into()),
+                            border: Border {
+                                radius: 5.0.into(),
+                                ..Default::default()
+                            },
+                            ..Default::default()
+                        }),
+                    )
+                    .push(price_text);
+            } else {
+                let when_badge: Element<'a, Message> = if occ.days_away <= 3 {
                     container(
-                        text(label)
+                        text(when)
                             .size(theme.scale_font(13.0))
                             .font(font_semibold())
-                            .color(fg),
+                            .color(GRAPHITE),
                     )
-                    .padding([2, 6])
-                    .style(move |_| container::Style {
-                        background: Some(bg.into()),
+                    .padding([2, 7])
+                    .style(|_| container::Style {
+                        background: Some(AMBER.into()),
                         border: Border {
                             radius: 5.0.into(),
                             ..Default::default()
                         },
                         ..Default::default()
-                    }),
-                );
+                    })
+                    .into()
+                } else {
+                    text(when)
+                        .size(theme.scale_font(13.0))
+                        .color(theme.muted_ink)
+                        .into()
+                };
+                meta_row = meta_row.push(when_badge).push(price_text);
             }
+            let _ = is_trial;
             let mono = derive_monogram(&occ.subscription.name);
             let mut r = row![
                 brand_icon_widget(
@@ -214,7 +203,7 @@ pub fn view_mini_radar<'a>(
             if let Some(url) = &occ.subscription.cancel_url {
                 r = r.push(
                     button(
-                        text("Cancel")
+                        text("Cancel Page")
                             .size(theme.scale_font(13.0))
                             .font(font_medium())
                             .color(theme.primary_ink),

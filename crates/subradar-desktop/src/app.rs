@@ -55,8 +55,8 @@ use crate::screenshot_suite::{
 };
 use crate::theme::presets::ResolvedTheme;
 use crate::ui::add_bill::{
-    default_due_date_for_selection, view_add_bill_modal, AddBillModalState, AddBillStep,
-    SchedulePreset,
+    default_due_date_for_selection, update_iso_date_part, view_add_bill_modal, AddBillModalState,
+    AddBillStep, SchedulePreset,
 };
 use crate::ui::cockpit::view_cockpit;
 use crate::ui::mini_radar::view_mini_radar;
@@ -97,11 +97,10 @@ pub struct AppState {
     settings_advanced_open: bool,
     mini_radar_mode: bool,
     show_all_radar: bool,
+    expanded_sub_menu: Option<SubscriptionId>,
 
     currency_search: String,
     hourly_rate_input: String,
-    quiet_start_input: String,
-    quiet_end_input: String,
     recording_hotkey: bool,
 
     update_state: UpdateUiState,
@@ -191,9 +190,6 @@ impl AppState {
             .map(|r| format!("{:.2}", r.get() as f64 / 100.0))
             .unwrap_or_default();
 
-        let quiet_start_input = settings.quiet_hours_start.clone().unwrap_or_default();
-        let quiet_end_input = settings.quiet_hours_end.clone().unwrap_or_default();
-
         if !is_screenshot_mode {
             let _ = run_due_toast_checks(
                 &repo,
@@ -238,10 +234,9 @@ impl AppState {
             settings_advanced_open: false,
             mini_radar_mode: false,
             show_all_radar: false,
+            expanded_sub_menu: None,
             currency_search: String::new(),
             hourly_rate_input,
-            quiet_start_input,
-            quiet_end_input,
             recording_hotkey: false,
             update_state: UpdateUiState::Idle,
             last_defused_backup: None,
@@ -268,6 +263,19 @@ impl AppState {
     fn persist_settings(&mut self) {
         self.settings.synced.updated_at = IsoTimestamp::from_utc(Utc::now());
         let _ = self.repo.save_user_settings(&self.settings);
+    }
+
+    fn set_strict_offline(&mut self, on: bool) {
+        self.settings.strict_offline = on;
+        self.tray.set_strict_offline(on);
+        self.fx_staleness = derive_fx_staleness(&self.fx, Utc::now(), on);
+        if on {
+            self.catalog_refresh_state = CatalogRefreshUiState::BlockedOffline;
+            self.update_state = UpdateUiState::Idle;
+        } else {
+            self.catalog_refresh_state = CatalogRefreshUiState::Idle;
+        }
+        self.persist_settings();
     }
 
     fn trigger_radar_sweep(&mut self) {
@@ -457,14 +465,8 @@ impl AppState {
                             ]);
                         }
                         TrayAction::ToggleStrictOffline => {
-                            self.settings.strict_offline = !self.settings.strict_offline;
-                            self.tray.set_strict_offline(self.settings.strict_offline);
-                            self.fx_staleness = derive_fx_staleness(
-                                &self.fx,
-                                Utc::now(),
-                                self.settings.strict_offline,
-                            );
-                            self.persist_settings();
+                            let next = !self.settings.strict_offline;
+                            self.set_strict_offline(next);
                         }
                         TrayAction::Quit => return iced::exit(),
                     }
@@ -597,6 +599,7 @@ impl AppState {
                     let _ = self.repo.upsert_subscription(&updated);
                     self.reload_subs();
                 }
+                self.expanded_sub_menu = None;
             }
             Message::MarkCancelled(id) => {
                 if let Some(sub) = self.subs.iter().find(|s| s.id == id).cloned() {
@@ -605,6 +608,7 @@ impl AppState {
                     let _ = self.repo.upsert_subscription(&updated);
                     self.reload_subs();
                 }
+                self.expanded_sub_menu = None;
             }
             Message::TogglePause(id) => {
                 if let Some(mut sub) = self.subs.iter().find(|s| s.id == id).cloned() {
@@ -617,12 +621,21 @@ impl AppState {
                     let _ = self.repo.upsert_subscription(&sub);
                     self.reload_subs();
                 }
+                self.expanded_sub_menu = None;
             }
             Message::DeleteSubscription(id) => {
                 let _ = self
                     .repo
                     .soft_delete_subscription(id, IsoTimestamp::from_utc(Utc::now()));
                 self.reload_subs();
+                self.expanded_sub_menu = None;
+            }
+            Message::ToggleSubMoreMenu(id) => {
+                if self.expanded_sub_menu == Some(id) {
+                    self.expanded_sub_menu = None;
+                } else {
+                    self.expanded_sub_menu = Some(id);
+                }
             }
             Message::ToggleShowAllRadar => {
                 self.show_all_radar = !self.show_all_radar;
@@ -798,9 +811,24 @@ impl AppState {
                     modal.draft.validation_error = None;
                 }
             }
-            Message::AddBillDueDateChanged(v) => {
+            Message::AddBillDueDateYear(y) => {
                 if let Some(modal) = &mut self.add_bill_modal {
-                    modal.draft.due_date_input = v;
+                    modal.draft.due_date_input =
+                        update_iso_date_part(&modal.draft.due_date_input, Some(y), None, None);
+                    modal.draft.validation_error = None;
+                }
+            }
+            Message::AddBillDueDateMonth(m) => {
+                if let Some(modal) = &mut self.add_bill_modal {
+                    modal.draft.due_date_input =
+                        update_iso_date_part(&modal.draft.due_date_input, None, Some(m), None);
+                    modal.draft.validation_error = None;
+                }
+            }
+            Message::AddBillDueDateDay(d) => {
+                if let Some(modal) = &mut self.add_bill_modal {
+                    modal.draft.due_date_input =
+                        update_iso_date_part(&modal.draft.due_date_input, None, None, Some(d));
                     modal.draft.validation_error = None;
                 }
             }
@@ -822,9 +850,36 @@ impl AppState {
                     modal.draft.validation_error = None;
                 }
             }
-            Message::AddBillTrialEndDateChanged(v) => {
+            Message::AddBillTrialEndYear(y) => {
                 if let Some(modal) = &mut self.add_bill_modal {
-                    modal.draft.trial_end_date_input = v;
+                    modal.draft.trial_end_date_input = update_iso_date_part(
+                        &modal.draft.trial_end_date_input,
+                        Some(y),
+                        None,
+                        None,
+                    );
+                    modal.draft.validation_error = None;
+                }
+            }
+            Message::AddBillTrialEndMonth(m) => {
+                if let Some(modal) = &mut self.add_bill_modal {
+                    modal.draft.trial_end_date_input = update_iso_date_part(
+                        &modal.draft.trial_end_date_input,
+                        None,
+                        Some(m),
+                        None,
+                    );
+                    modal.draft.validation_error = None;
+                }
+            }
+            Message::AddBillTrialEndDay(d) => {
+                if let Some(modal) = &mut self.add_bill_modal {
+                    modal.draft.trial_end_date_input = update_iso_date_part(
+                        &modal.draft.trial_end_date_input,
+                        None,
+                        None,
+                        Some(d),
+                    );
                     modal.draft.validation_error = None;
                 }
             }
@@ -1004,16 +1059,7 @@ impl AppState {
                 }
             }
             Message::ToggleStrictOffline(on) => {
-                self.settings.strict_offline = on;
-                self.tray.set_strict_offline(on);
-                self.fx_staleness = derive_fx_staleness(&self.fx, Utc::now(), on);
-                if on {
-                    self.catalog_refresh_state = CatalogRefreshUiState::BlockedOffline;
-                    self.update_state = UpdateUiState::Idle;
-                } else {
-                    self.catalog_refresh_state = CatalogRefreshUiState::Idle;
-                }
-                self.persist_settings();
+                self.set_strict_offline(on);
             }
             Message::ToggleReducedMotion(on) => {
                 self.reduced_motion = on;
@@ -1021,25 +1067,34 @@ impl AppState {
                 self.cursor_x.reduced_motion = on;
                 self.cursor_y.reduced_motion = on;
             }
-            Message::QuietStartChanged(s) => {
-                self.quiet_start_input = s;
+            Message::QuietStartPicked(hhmm) => {
+                match hhmm {
+                    None => {
+                        self.settings.quiet_hours_start = None;
+                        self.settings.quiet_hours_end = None;
+                    }
+                    Some(v) => {
+                        self.settings.quiet_hours_start = Some(v);
+                        if self.settings.quiet_hours_end.is_none() {
+                            self.settings.quiet_hours_end = Some("08:00".to_string());
+                        }
+                    }
+                }
+                self.persist_settings();
             }
-            Message::QuietEndChanged(s) => {
-                self.quiet_end_input = s;
-            }
-            Message::ApplyQuietHours => {
-                let start = self.quiet_start_input.trim();
-                let end = self.quiet_end_input.trim();
-                self.settings.quiet_hours_start = if start.is_empty() {
-                    None
-                } else {
-                    Some(start.to_string())
-                };
-                self.settings.quiet_hours_end = if end.is_empty() {
-                    None
-                } else {
-                    Some(end.to_string())
-                };
+            Message::QuietEndPicked(hhmm) => {
+                match hhmm {
+                    None => {
+                        self.settings.quiet_hours_start = None;
+                        self.settings.quiet_hours_end = None;
+                    }
+                    Some(v) => {
+                        self.settings.quiet_hours_end = Some(v);
+                        if self.settings.quiet_hours_start.is_none() {
+                            self.settings.quiet_hours_start = Some("22:00".to_string());
+                        }
+                    }
+                }
                 self.persist_settings();
             }
             Message::StartHotkeyRecord => {
@@ -1417,6 +1472,8 @@ impl AppState {
                             self.settings.glass_uniforms = (&lg.spec()).into();
                             self.settings.glass_accent = GlassAccentId::LiquidGlass;
                             self.settings.radar_backdrop = false;
+                            self.settings.quiet_hours_start = Some("22:00".to_string());
+                            self.settings.quiet_hours_end = Some("08:00".to_string());
                             self.radar_sweep_spring.snap_immediate(0.0);
                             self.settings_open = true;
                             self.settings_tab = SettingsTab::General;
@@ -1602,6 +1659,7 @@ impl AppState {
             self.selected_day,
             self.show_all_radar,
             self.last_defused_backup.is_some(),
+            self.expanded_sub_menu,
             self.reduced_motion,
         );
 
@@ -1675,8 +1733,6 @@ impl AppState {
                 self.settings_advanced_open,
                 &self.currency_search,
                 &self.hourly_rate_input,
-                &self.quiet_start_input,
-                &self.quiet_end_input,
                 self.recording_hotkey,
                 self.hotkey.conflict_banner.as_deref(),
                 self.reduced_motion,
@@ -1850,5 +1906,30 @@ mod tests {
 
         let stored_settings = repo.load_user_settings().unwrap().unwrap();
         assert_eq!(stored_settings.synced, merged_settings);
+    }
+
+    #[test]
+    fn set_strict_offline_clears_update_and_catalog_ui_state() {
+        let (mut state, _) = AppState::boot_with_screenshot_dir(Some(
+            std::env::temp_dir().join("subradar_strict_offline_test"),
+        ));
+        state.update_state = UpdateUiState::Failed {
+            message: "Network error".to_string(),
+            release_url: None,
+            manual: true,
+        };
+        state.catalog_refresh_state = CatalogRefreshUiState::Refreshed { count: 87 };
+
+        state.set_strict_offline(true);
+        assert!(state.settings.strict_offline);
+        assert_eq!(state.update_state, UpdateUiState::Idle);
+        assert_eq!(
+            state.catalog_refresh_state,
+            CatalogRefreshUiState::BlockedOffline
+        );
+
+        state.set_strict_offline(false);
+        assert!(!state.settings.strict_offline);
+        assert_eq!(state.catalog_refresh_state, CatalogRefreshUiState::Idle);
     }
 }

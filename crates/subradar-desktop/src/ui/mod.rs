@@ -9,9 +9,11 @@ pub mod tutorial;
 pub mod update_banner;
 
 use std::collections::HashMap;
-use std::sync::OnceLock;
+use std::sync::{Mutex, OnceLock};
 
-use iced::widget::{container, scrollable, shader, slider, svg, text, text_input, toggler};
+use iced::widget::{
+    container, overlay, pick_list, scrollable, shader, slider, svg, text, text_input, toggler,
+};
 use iced::{Border, Color, Element, Font, Length, Padding};
 use subradar_core::catalog::brand_icons::BRAND_ICONS;
 use subradar_core::catalog::eclipse_fold::{ECLIPSE_FOLD_SVG_DARK, ECLIPSE_FOLD_SVG_LIGHT};
@@ -27,6 +29,45 @@ use crate::ui::glass_frame::GlassFrame;
 static ECLIPSE_LIGHT_HANDLE: OnceLock<svg::Handle> = OnceLock::new();
 static ECLIPSE_DARK_HANDLE: OnceLock<svg::Handle> = OnceLock::new();
 static BRAND_ICON_CACHE: OnceLock<HashMap<(&'static str, bool), svg::Handle>> = OnceLock::new();
+type ChevronCache = OnceLock<Mutex<HashMap<(u8, u8, u8, u8), svg::Handle>>>;
+static CHEVRON_CACHE: ChevronCache = OnceLock::new();
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[repr(u8)]
+pub enum ChevronDir {
+    Down = 0,
+    Up = 1,
+    Right = 2,
+}
+
+pub fn chevron_svg<'a>(dir: ChevronDir, color: Color, size: f32) -> svg::Svg<'a> {
+    let r = (color.r * 255.0).round().clamp(0.0, 255.0) as u8;
+    let g = (color.g * 255.0).round().clamp(0.0, 255.0) as u8;
+    let b = (color.b * 255.0).round().clamp(0.0, 255.0) as u8;
+    let key = (dir as u8, r, g, b);
+    let cache = CHEVRON_CACHE.get_or_init(|| Mutex::new(HashMap::new()));
+    let handle = {
+        let mut guard = cache.lock().expect("chevron cache");
+        guard
+            .entry(key)
+            .or_insert_with(|| {
+                let hex = format!("#{r:02X}{g:02X}{b:02X}");
+                let points = match dir {
+                    ChevronDir::Down => "2.5,4 6,7.5 9.5,4",
+                    ChevronDir::Up => "2.5,8 6,4.5 9.5,8",
+                    ChevronDir::Right => "4,2.5 7.5,6 4,9.5",
+                };
+                let raw = format!(
+                    r##"<svg viewBox="0 0 12 12" fill="none" xmlns="http://www.w3.org/2000/svg"><polyline points="{points}" stroke="{hex}" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>"##
+                );
+                svg::Handle::from_memory(raw.into_bytes())
+            })
+            .clone()
+    };
+    svg::Svg::new(handle)
+        .width(Length::Fixed(size))
+        .height(Length::Fixed(size))
+}
 
 pub fn font_semibold() -> Font {
     Font {
@@ -366,11 +407,17 @@ pub fn segmented_well_style(
     theme: &ResolvedTheme,
     radius: f32,
 ) -> impl Fn(&iced::Theme) -> container::Style {
-    let bg = with_alpha(
-        theme.recessed_well,
-        if theme.spec.is_light { 0.72 } else { 0.65 },
-    );
-    let border_col = theme.hairline;
+    let (bg, border_col) = if theme.spec.is_light {
+        (
+            with_alpha(hex_to_color("#E2DDD2"), 0.92),
+            with_alpha(GRAPHITE, 0.18),
+        )
+    } else {
+        (
+            with_alpha(theme.recessed_well, 0.72),
+            with_alpha(PAPER, 0.12),
+        )
+    };
     move |_| container::Style {
         background: Some(bg.into()),
         border: Border {
@@ -379,6 +426,78 @@ pub fn segmented_well_style(
             radius: radius.into(),
         },
         ..Default::default()
+    }
+}
+
+pub fn glass_pick_list_style(
+    theme: &ResolvedTheme,
+) -> impl Fn(&iced::Theme, pick_list::Status) -> pick_list::Style {
+    let bg_idle = if theme.spec.is_light {
+        with_alpha(hex_to_color("#EAE5DB"), 0.90)
+    } else {
+        with_alpha(theme.recessed_well, 0.85)
+    };
+    let bg_hover = if theme.spec.is_light {
+        hex_to_color("#E4DFD4")
+    } else {
+        theme.recessed_well
+    };
+    let border_idle = if theme.spec.is_light {
+        with_alpha(GRAPHITE, 0.20)
+    } else {
+        with_alpha(PAPER, 0.14)
+    };
+    let border_open = theme.accent_border();
+    let text_color = theme.primary_ink;
+    let placeholder_color = theme.muted_ink;
+    let rad = theme.control_radius();
+    move |_, status| {
+        let (bg, border_color) = match status {
+            pick_list::Status::Opened => (bg_hover, border_open),
+            pick_list::Status::Hovered => (bg_hover, border_idle),
+            pick_list::Status::Active => (bg_idle, border_idle),
+        };
+        pick_list::Style {
+            text_color,
+            placeholder_color,
+            handle_color: text_color,
+            background: bg.into(),
+            border: Border {
+                color: border_color,
+                width: 1.0,
+                radius: rad.into(),
+            },
+        }
+    }
+}
+
+pub fn glass_pick_list_menu_style(
+    theme: &ResolvedTheme,
+) -> impl Fn(&iced::Theme) -> overlay::menu::Style {
+    let bg = if theme.spec.is_light {
+        PAPER
+    } else {
+        hex_to_color("#262523")
+    };
+    let border_col = if theme.spec.is_light {
+        with_alpha(GRAPHITE, 0.24)
+    } else {
+        with_alpha(PAPER, 0.20)
+    };
+    let text_color = theme.primary_ink;
+    let selected_background = theme.accent_color();
+    let selected_text_color = theme.accent_text();
+    let rad = theme.control_radius();
+    move |_| overlay::menu::Style {
+        background: bg.into(),
+        border: Border {
+            color: border_col,
+            width: 1.0,
+            radius: rad.into(),
+        },
+        text_color,
+        selected_text_color,
+        selected_background: selected_background.into(),
     }
 }
 
@@ -401,7 +520,7 @@ pub fn pill_button_style(
             background: Some(adj.into()),
             text_color: text_col,
             border: Border {
-                color: with_alpha(GRAPHITE, 0.12),
+                color: with_alpha(SLATE, 0.28),
                 width: 1.0,
                 radius: radius.into(),
             },

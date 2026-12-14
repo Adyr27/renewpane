@@ -1,10 +1,12 @@
 use chrono::{Datelike, Duration, Utc};
-use iced::widget::{button, column, container, row, scrollable, text, text_input, toggler, Space};
+use iced::widget::{
+    button, column, container, pick_list, row, scrollable, text, text_input, toggler, Space,
+};
 use iced::{Alignment, Border, Element, Length, Padding};
 use subradar_core::catalog::services::{
-    CatalogPlan, CatalogRegistry, CatalogService, PriceResolutionSource,
+    CatalogPlan, CatalogRegistry, CatalogService, PriceResolutionSource, ServiceRegion,
 };
-use subradar_core::domain::billing_math::{add_days, days_between};
+use subradar_core::domain::billing_math::{add_days, days_between, days_in_month};
 use subradar_core::domain::ids::{
     HexColor, IsoCurrencyCode, IsoDate, IsoTimestamp, MinorUnitAmount, SafeHttpUrl, ServiceSlug,
     SubscriptionId,
@@ -22,12 +24,128 @@ use crate::glass::uniforms::GlassElevation;
 use crate::message::Message;
 use crate::theme::palette::{hex_to_color, with_alpha, CRIMSON, GRAPHITE_950, PAPER, SAGE};
 use crate::theme::presets::ResolvedTheme;
-use crate::ui::gliding_capsule::{gliding_item_button_style, GlidingCapsuleGroup};
 use crate::ui::{
-    brand_icon_widget, font_medium, font_semibold, glass_card, glass_text_input_style,
-    pill_button_style, segmented_well_style, slim_scrollable_style, slim_vertical_direction,
-    toggler_style,
+    brand_icon_widget, chevron_svg, font_medium, font_semibold, glass_card,
+    glass_pick_list_menu_style, glass_pick_list_style, glass_text_input_style, pill_button_style,
+    segmented_well_style, slim_scrollable_style, slim_vertical_direction, toggler_style,
+    ChevronDir,
 };
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+struct CategoryOption(ServiceCategory);
+
+impl std::fmt::Display for CategoryOption {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(self.0.display_label())
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+struct MonthOption(u32);
+
+impl std::fmt::Display for MonthOption {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let name = match self.0 {
+            1 => "Jan",
+            2 => "Feb",
+            3 => "Mar",
+            4 => "Apr",
+            5 => "May",
+            6 => "Jun",
+            7 => "Jul",
+            8 => "Aug",
+            9 => "Sep",
+            10 => "Oct",
+            11 => "Nov",
+            12 => "Dec",
+            _ => "Jan",
+        };
+        f.write_str(name)
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+struct DayOption(u32);
+
+impl std::fmt::Display for DayOption {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "{}", self.0)
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+struct YearOption(i32);
+
+impl std::fmt::Display for YearOption {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "{}", self.0)
+    }
+}
+
+pub fn update_iso_date_part(
+    raw: &str,
+    new_year: Option<i32>,
+    new_month: Option<u32>,
+    new_day: Option<u32>,
+) -> String {
+    let fallback = Utc::now().date_naive();
+    let parsed = IsoDate::parse(raw.trim())
+        .map(|d| d.as_naive())
+        .unwrap_or(fallback);
+    let y = new_year.unwrap_or_else(|| parsed.year());
+    let m = new_month.unwrap_or_else(|| parsed.month()).clamp(1, 12);
+    let max_d = days_in_month(y, m);
+    let d = new_day.unwrap_or_else(|| parsed.day()).clamp(1, max_d);
+    format!("{y:04}-{m:02}-{d:02}")
+}
+
+fn build_date_picker_row<'a>(
+    theme: &ResolvedTheme,
+    iso_str: &str,
+    on_month: fn(u32) -> Message,
+    on_day: fn(u32) -> Message,
+    on_year: fn(i32) -> Message,
+) -> Element<'a, Message> {
+    let fallback = Utc::now().date_naive();
+    let naive = IsoDate::parse(iso_str.trim())
+        .map(|d| d.as_naive())
+        .unwrap_or(fallback);
+    let cur_y = naive.year();
+    let cur_m = naive.month();
+    let max_d = days_in_month(cur_y, cur_m);
+    let cur_d = naive.day().clamp(1, max_d);
+
+    let months: Vec<MonthOption> = (1..=12).map(MonthOption).collect();
+    let days: Vec<DayOption> = (1..=max_d).map(DayOption).collect();
+    let base_y = fallback.year();
+    let min_y = (base_y - 1).min(cur_y);
+    let max_y = (base_y + 5).max(cur_y);
+    let years: Vec<YearOption> = (min_y..=max_y).map(YearOption).collect();
+
+    row![
+        pick_list(months, Some(MonthOption(cur_m)), move |opt| on_month(opt.0))
+            .text_size(theme.scale_font(14.0))
+            .padding([7, 10])
+            .width(Length::Fixed(84.0))
+            .style(glass_pick_list_style(theme))
+            .menu_style(glass_pick_list_menu_style(theme)),
+        pick_list(days, Some(DayOption(cur_d)), move |opt| on_day(opt.0))
+            .text_size(theme.scale_font(14.0))
+            .padding([7, 10])
+            .width(Length::Fixed(72.0))
+            .style(glass_pick_list_style(theme))
+            .menu_style(glass_pick_list_menu_style(theme)),
+        pick_list(years, Some(YearOption(cur_y)), move |opt| on_year(opt.0))
+            .text_size(theme.scale_font(14.0))
+            .padding([7, 10])
+            .width(Length::Fixed(92.0))
+            .style(glass_pick_list_style(theme))
+            .menu_style(glass_pick_list_menu_style(theme)),
+    ]
+    .spacing(8)
+    .align_y(Alignment::Center)
+    .into()
+}
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum AddBillCategoryFilter {
@@ -774,7 +892,7 @@ fn view_browse_step<'a>(
     catalog: &'a CatalogRegistry,
     home_currency: IsoCurrencyCode,
     fx: &FxRateSnapshot,
-    reduced_motion: bool,
+    _reduced_motion: bool,
 ) -> Element<'a, Message> {
     let ctrl_r = theme.control_radius();
     let well_r = theme.well_radius();
@@ -817,24 +935,24 @@ fn view_browse_step<'a>(
                 text("+ Add your own bill or trial")
                     .size(theme.scale_font(16.0))
                     .font(font_semibold())
-                    .color(theme.accent_text()),
+                    .color(theme.primary_cta_text()),
                 text("Rent, electricity, water, insurance, gym, or anything else")
                     .size(theme.scale_font(14.0))
-                    .color(with_alpha(theme.accent_text(), 0.86)),
+                    .color(with_alpha(theme.primary_cta_text(), 0.86)),
             ]
             .spacing(2),
             Space::with_width(Length::Fill),
-            text("Create custom ->")
+            text("Create custom →")
                 .size(theme.scale_font(15.0))
                 .font(font_semibold())
-                .color(theme.accent_text()),
+                .color(theme.primary_cta_text()),
         ]
         .align_y(Alignment::Center)
         .width(Length::Fill),
     )
     .width(Length::Fill)
     .padding([12, 18])
-    .style(theme.active_pill_style(well_r))
+    .style(theme.primary_cta_style(well_r))
     .on_press(Message::AddBillStartCustom);
 
     let search_input = text_input(
@@ -846,9 +964,8 @@ fn view_browse_step<'a>(
     .padding([10, 14])
     .style(glass_text_input_style(theme));
 
-    let make_filter_row = |items: &[AddBillCategoryFilter]| -> Element<'a, Message> {
-        let active_idx = items.iter().position(|c| *c == state.category_filter);
-        let mut r = row![].spacing(4);
+    let make_chip_row = |items: &[AddBillCategoryFilter]| -> Element<'a, Message> {
+        let mut r = row![].spacing(6);
         for &cat in items {
             let active = state.category_filter == cat;
             let btn = button(
@@ -863,38 +980,29 @@ fn view_browse_step<'a>(
                     .align_x(iced::alignment::Horizontal::Center),
             )
             .width(Length::Fill)
-            .padding([8, 4])
-            .style(gliding_item_button_style(
-                if active {
-                    theme.accent_text()
-                } else {
-                    theme.muted_ink
-                },
-                theme.primary_ink,
-            ))
-            .on_press(Message::AddBillCategorySelected(cat));
-            r = r.push(btn);
+            .padding([7, 8]);
+            let btn = if active {
+                btn.style(theme.active_pill_style(ctrl_r))
+            } else {
+                btn.style(pill_button_style(
+                    theme.recessed_well,
+                    theme.primary_ink,
+                    ctrl_r,
+                ))
+            };
+            r = r.push(btn.on_press(Message::AddBillCategorySelected(cat)));
         }
-        container(
-            GlidingCapsuleGroup::new(r, theme.capsule_style(ctrl_r))
-                .active(active_idx)
-                .capsule_radius(Some(ctrl_r))
-                .reduced_motion(reduced_motion),
-        )
-        .width(Length::Fill)
-        .padding(4)
-        .style(segmented_well_style(theme, well_r))
-        .into()
+        r.into()
     };
 
     let cat_filters = column![
-        make_filter_row(&AddBillCategoryFilter::ROW_ONE),
-        make_filter_row(&AddBillCategoryFilter::ROW_TWO),
+        make_chip_row(&AddBillCategoryFilter::ROW_ONE),
+        make_chip_row(&AddBillCategoryFilter::ROW_TWO),
     ]
     .spacing(6);
 
     let q = state.search_query.trim().to_ascii_lowercase();
-    let filtered: Vec<&CatalogService> = catalog
+    let mut filtered: Vec<&CatalogService> = catalog
         .services()
         .iter()
         .filter(|svc| {
@@ -912,6 +1020,20 @@ fn view_browse_step<'a>(
                     .any(|a| a.to_ascii_lowercase().contains(&q))
         })
         .collect();
+
+    if q.is_empty() {
+        let is_ph = home_currency.as_str() == "PHP";
+        filtered.sort_by_key(|svc| {
+            let has_local = CatalogRegistry::has_local_price(svc, home_currency);
+            let is_global = svc.region == ServiceRegion::Global;
+            match (has_local, is_global || is_ph) {
+                (true, true) => 0u8,
+                (true, false) => 1,
+                (false, true) => 2,
+                (false, false) => 3,
+            }
+        });
+    }
 
     let card_h = (64.0 * theme.text_scale.factor()).ceil();
     let mut grid = column![].spacing(8);
@@ -958,17 +1080,17 @@ fn view_browse_step<'a>(
         for chunk in filtered.chunks(3) {
             let mut r = row![].spacing(8);
             for svc in chunk {
-                let primary = CatalogRegistry::primary_plan(svc);
+                let primary = CatalogRegistry::primary_plan_for_currency(svc, home_currency);
                 let resolved = primary.resolve_price(home_currency, fx);
                 let price_label = format!(
                     "{} {}",
                     format_minor_amount(resolved.amount_minor, resolved.currency),
                     cycle_suffix(primary.cycle)
                 );
-                let plans_badge = if svc.plans.len() > 1 {
-                    format!("{} plans", svc.plans.len())
+                let (plans_badge, badge_color) = if svc.plans.len() > 1 {
+                    (format!("{} plans ›", svc.plans.len()), theme.muted_ink)
                 } else {
-                    "+ Add".to_string()
+                    ("+ Add".to_string(), theme.primary_ink)
                 };
 
                 let card_btn = button(
@@ -994,7 +1116,7 @@ fn view_browse_step<'a>(
                         text(plans_badge)
                             .size(theme.scale_font(13.0))
                             .font(font_medium())
-                            .color(theme.muted_ink),
+                            .color(badge_color),
                     ]
                     .spacing(10)
                     .align_y(Alignment::Center),
@@ -1066,7 +1188,7 @@ fn view_pick_plan_step<'a>(
 
     let header = row![
         button(
-            text("<- Back")
+            text("← Back")
                 .size(theme.scale_font(15.0))
                 .font(font_medium())
                 .color(theme.primary_ink)
@@ -1119,9 +1241,39 @@ fn view_pick_plan_step<'a>(
     .spacing(8)
     .align_y(Alignment::Center);
 
+    let home_code = home_currency.as_str();
+    let has_local_plan = svc
+        .plans
+        .iter()
+        .any(|p| p.regional_prices.contains_key(home_code) || p.default_currency == home_code);
+
+    let mut display_plans: Vec<(
+        &CatalogPlan,
+        subradar_core::catalog::services::ResolvedPlanPrice,
+    )> = svc
+        .plans
+        .iter()
+        .filter(|p| {
+            !has_local_plan
+                || p.regional_prices.contains_key(home_code)
+                || p.default_currency == home_code
+        })
+        .map(|p| (p, p.resolve_price(home_currency, fx)))
+        .collect();
+
+    display_plans.sort_by_key(|(p, resolved)| {
+        let cycle_rank = match p.cycle {
+            RecurringCycleKind::Weekly => 0u8,
+            RecurringCycleKind::Monthly => 1,
+            RecurringCycleKind::Quarterly => 2,
+            RecurringCycleKind::Yearly => 3,
+        };
+        (cycle_rank, resolved.amount_minor.get())
+    });
+
+    let plan_count = display_plans.len();
     let mut plan_list = column![].spacing(10);
-    for plan in &svc.plans {
-        let resolved = plan.resolve_price(home_currency, fx);
+    for (plan, resolved) in display_plans {
         let formatted_price = format_minor_amount(resolved.amount_minor, resolved.currency);
         let subtitle = match resolved.source {
             PriceResolutionSource::LocalRegional => {
@@ -1206,7 +1358,7 @@ fn view_pick_plan_step<'a>(
                     .font(font_semibold())
                     .color(theme.primary_ink),
                 Space::with_width(8),
-                text("Select ->")
+                text("Select →")
                     .size(theme.scale_font(15.0))
                     .font(font_medium())
                     .color(theme.primary_ink),
@@ -1237,7 +1389,7 @@ fn view_pick_plan_step<'a>(
                 .font(font_medium())
                 .color(theme.primary_ink),
             Space::with_width(Length::Fill),
-            text("Customize ->")
+            text("Customize →")
                 .size(theme.scale_font(15.0))
                 .font(font_medium())
                 .color(theme.muted_ink),
@@ -1255,6 +1407,8 @@ fn view_pick_plan_step<'a>(
     ))
     .on_press(Message::AddBillCustomForProvider(svc.slug.clone()));
 
+    let scroll_h = (plan_count as f32 * 76.0 + 4.0).clamp(150.0, 410.0);
+
     column![
         header,
         scrollable(
@@ -1269,7 +1423,7 @@ fn view_pick_plan_step<'a>(
         )
         .direction(slim_vertical_direction())
         .style(slim_scrollable_style(theme))
-        .height(Length::Fixed(410.0)),
+        .height(Length::Fixed(scroll_h)),
         custom_for_provider_btn,
     ]
     .spacing(14)
@@ -1322,7 +1476,7 @@ fn view_form_step<'a>(
         "Add Your Own Bill or Free Trial".to_string()
     };
 
-    let back_label = if is_editing { "Cancel" } else { "<- Back" };
+    let back_label = if is_editing { "Cancel" } else { "← Back" };
     let header = row![
         button(
             text(back_label)
@@ -1401,7 +1555,7 @@ fn view_form_step<'a>(
     // 1. Name & Price + Currency row
     let curr_info = get_currency_info(draft.currency_code.as_str());
     let curr_btn_label = format!(
-        "{} {} v",
+        "{} {}",
         draft.currency_code.as_str(),
         curr_info.map(|c| c.symbol).unwrap_or("$")
     );
@@ -1437,10 +1591,23 @@ fn view_form_step<'a>(
                     .width(Length::Fill)
                     .style(glass_text_input_style(theme)),
                 button(
-                    text(curr_btn_label)
-                        .size(theme.scale_font(15.0))
-                        .font(font_semibold())
-                        .color(theme.primary_ink)
+                    row![
+                        text(curr_btn_label)
+                            .size(theme.scale_font(15.0))
+                            .font(font_semibold())
+                            .color(theme.primary_ink),
+                        chevron_svg(
+                            if draft.currency_picker_open {
+                                ChevronDir::Up
+                            } else {
+                                ChevronDir::Down
+                            },
+                            theme.primary_ink,
+                            12.0,
+                        ),
+                    ]
+                    .spacing(6)
+                    .align_y(Alignment::Center)
                 )
                 .height(Length::Fixed(44.0))
                 .padding([10, 14])
@@ -1521,44 +1688,30 @@ fn view_form_step<'a>(
         );
     }
 
-    // 2. Category (4 columns x 4 rows so every label fits cleanly with zero wrapping/clipping)
-    let mut cat_grid = column![text("Category")
-        .size(theme.scale_font(14.0))
-        .font(font_semibold())
-        .color(theme.muted_ink),]
-    .spacing(5);
-    for chunk in ServiceCategory::ALL.chunks(4) {
-        let mut r = row![].spacing(6);
-        for &cat in chunk {
-            let active = draft.category == cat;
-            let btn = button(
-                text(cat.display_label())
-                    .size(theme.scale_font(13.0))
-                    .font(if active {
-                        font_semibold()
-                    } else {
-                        font_medium()
-                    })
-                    .width(Length::Fill)
-                    .align_x(iced::alignment::Horizontal::Center),
-            )
-            .width(Length::Fill)
-            .height(Length::Fixed(36.0))
-            .padding([6, 6]);
-            let btn = if active {
-                btn.style(theme.active_pill_style(ctrl_r))
-            } else {
-                btn.style(pill_button_style(
-                    theme.recessed_well,
-                    theme.primary_ink,
-                    ctrl_r,
-                ))
-            };
-            r = r.push(btn.on_press(Message::AddBillSelectCategory(cat)));
-        }
-        cat_grid = cat_grid.push(r);
-    }
-    form = form.push(cat_grid);
+    // 2. Category dropdown + Calendar Color Swatches side-by-side (keeps Free Trial above the fold)
+    let category_options: Vec<CategoryOption> = ServiceCategory::ALL
+        .iter()
+        .copied()
+        .map(CategoryOption)
+        .collect();
+    let cat_picker = column![
+        text("Category")
+            .size(theme.scale_font(14.0))
+            .font(font_semibold())
+            .color(theme.muted_ink),
+        pick_list(
+            category_options,
+            Some(CategoryOption(draft.category)),
+            |opt| Message::AddBillSelectCategory(opt.0),
+        )
+        .text_size(theme.scale_font(14.0))
+        .padding([8, 12])
+        .width(Length::Fill)
+        .style(glass_pick_list_style(theme))
+        .menu_style(glass_pick_list_menu_style(theme)),
+    ]
+    .spacing(5)
+    .width(Length::FillPortion(3));
 
     // Color Swatches
     let swatches: [(&'static str, &'static str); 8] = [
@@ -1571,15 +1724,7 @@ fn view_form_step<'a>(
         ("#64748B", "Slate"),
         ("#C23B3B", "Crimson"),
     ];
-    let mut swatch_row = row![
-        text("Calendar Color")
-            .size(theme.scale_font(14.0))
-            .font(font_semibold())
-            .color(theme.muted_ink),
-        Space::with_width(8),
-    ]
-    .spacing(8)
-    .align_y(Alignment::Center);
+    let mut swatch_row = row![].spacing(8).align_y(Alignment::Center);
 
     for (hex_s, _label) in swatches {
         let hx = HexColor::parse(hex_s).expect("valid swatch hex");
@@ -1608,7 +1753,23 @@ fn view_form_step<'a>(
                 .on_press(Message::AddBillSelectColor(hx)),
         );
     }
-    form = form.push(swatch_row);
+    let color_col = column![
+        text("Calendar Color")
+            .size(theme.scale_font(14.0))
+            .font(font_semibold())
+            .color(theme.muted_ink),
+        container(swatch_row)
+            .height(Length::Fixed(38.0))
+            .align_y(Alignment::Center),
+    ]
+    .spacing(5)
+    .width(Length::FillPortion(5));
+
+    form = form.push(
+        row![cat_picker, color_col]
+            .spacing(14)
+            .align_y(Alignment::Start),
+    );
 
     // 3. Repeat Schedule & Exact Next Bill Date (shown right below color when not a trial)
     if !draft.is_trial {
@@ -1685,16 +1846,17 @@ fn view_form_step<'a>(
 
         sched_col = sched_col.push(
             row![
-                text("Next bill / start date (YYYY-MM-DD):")
+                text("Next Due Date")
                     .size(theme.scale_font(14.0))
                     .font(font_medium())
                     .color(theme.primary_ink),
-                text_input("2026-12-15", &draft.due_date_input)
-                    .on_input(Message::AddBillDueDateChanged)
-                    .size(theme.scale_font(15.0))
-                    .padding([7, 12])
-                    .width(Length::Fixed(160.0))
-                    .style(glass_text_input_style(theme)),
+                build_date_picker_row(
+                    theme,
+                    &draft.due_date_input,
+                    Message::AddBillDueDateMonth,
+                    Message::AddBillDueDateDay,
+                    Message::AddBillDueDateYear,
+                ),
             ]
             .spacing(12)
             .align_y(Alignment::Center),
@@ -1781,15 +1943,16 @@ fn view_form_step<'a>(
             .align_y(Alignment::Center)
             .into(),
             TrialEndMode::EndDate => row![
-                text("Trial ends on (YYYY-MM-DD):")
+                text("Trial Ends On")
                     .size(theme.scale_font(14.0))
                     .color(theme.primary_ink),
-                text_input("2026-12-22", &draft.trial_end_date_input)
-                    .on_input(Message::AddBillTrialEndDateChanged)
-                    .size(theme.scale_font(15.0))
-                    .padding([8, 12])
-                    .width(Length::Fixed(150.0))
-                    .style(glass_text_input_style(theme)),
+                build_date_picker_row(
+                    theme,
+                    &draft.trial_end_date_input,
+                    Message::AddBillTrialEndMonth,
+                    Message::AddBillTrialEndDay,
+                    Message::AddBillTrialEndYear,
+                ),
             ]
             .spacing(10)
             .align_y(Alignment::Center)
@@ -1926,20 +2089,6 @@ fn view_form_step<'a>(
     };
 
     let footer = row![
-        button(
-            text(back_label)
-                .size(theme.scale_font(15.0))
-                .font(font_medium())
-                .color(theme.primary_ink)
-        )
-        .height(Length::Fixed(44.0))
-        .padding([10, 18])
-        .style(pill_button_style(
-            theme.recessed_well,
-            theme.primary_ink,
-            ctrl_r
-        ))
-        .on_press(Message::AddBillBack),
         Space::with_width(Length::Fill),
         button(
             text(if is_editing {
@@ -1949,11 +2098,11 @@ fn view_form_step<'a>(
             })
             .size(theme.scale_font(16.0))
             .font(font_semibold())
-            .color(theme.accent_text())
+            .color(theme.primary_cta_text())
         )
         .height(Length::Fixed(46.0))
-        .padding([10, 26])
-        .style(theme.active_pill_style(ctrl_r))
+        .padding([10, 28])
+        .style(theme.primary_cta_style(ctrl_r))
         .on_press(Message::AddBillSubmit),
     ]
     .align_y(Alignment::Center);

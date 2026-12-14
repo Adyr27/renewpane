@@ -35,6 +35,9 @@ pub fn validate_allowlisted_https_url(
     if parsed.scheme() != "https" {
         return Err(NetworkError::DisallowedUrl(raw.to_string()));
     }
+    if parsed.port().is_some() {
+        return Err(NetworkError::DisallowedUrl(raw.to_string()));
+    }
     if !parsed.username().is_empty() || parsed.password().is_some() {
         return Err(NetworkError::DisallowedUrl(raw.to_string()));
     }

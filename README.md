@@ -134,7 +134,7 @@ You only need to do this once per version. All source code is right here in this
 
 ## Build from Source
 
-Requires Rust (`1.80+`) on Windows 10 or Windows 11.
+Requires Rust (`1.88+`) on Windows 10 or Windows 11.
 
 ```powershell
 git clone https://github.com/Adyr27/subradar.git

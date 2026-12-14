@@ -121,9 +121,10 @@
           "id": "ads-monthly",
           "label": "Standard with Ads",
           "cycle": "monthly",
-          "defaultCurrency": "EUR",
-          "defaultPriceMinor": 599,
+          "defaultCurrency": "USD",
+          "defaultPriceMinor": 999,
           "regionalPrices": {
+            "USD": 999,
             "PHP": 19900,
             "EUR": 599,
             "GBP": 699,

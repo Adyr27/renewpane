@@ -6,21 +6,22 @@ use subradar_core::domain::billing_math::{
     compute_committed_monthly_total_minor, compute_committed_yearly_total_minor, days_in_month,
     format_hours_of_work, get_next_7_days_radar, occurrences_in_month, to_hours_of_work, HoursUnit,
 };
-use subradar_core::domain::ids::{IsoDate, MinorUnitAmount};
-use subradar_core::domain::settings::UserSettings;
+use subradar_core::domain::ids::{IsoDate, MinorUnitAmount, SubscriptionId};
+use subradar_core::domain::settings::{GlassAccentId, UserSettings};
 use subradar_core::domain::subscription::{BillingCycle, Subscription, SubscriptionStatus};
 use subradar_core::domain::trial_fuse::{derive_trial_fuse, is_trial_bomb, TrialState};
 use subradar_core::fx::convert::{convert_minor_amount, format_minor_amount, FxRateSnapshot};
 
 use crate::message::Message;
 use crate::theme::palette::{
-    scale_alpha, with_alpha, AMBER, CRIMSON, GRAPHITE, GRAPHITE_950, PAPER, SAGE,
+    hex_to_color, scale_alpha, with_alpha, AMBER, CRIMSON, GRAPHITE, GRAPHITE_950, PAPER, SAGE,
 };
 use crate::theme::presets::ResolvedTheme;
 use crate::ui::gliding_capsule::{gliding_item_button_style, GlidingCapsuleGroup};
 use crate::ui::{
-    brand_icon_widget, derive_monogram, font_medium, font_semibold, panel_container,
+    brand_icon_widget, chevron_svg, derive_monogram, font_medium, font_semibold, panel_container,
     pill_button_style, segmented_well_style, slim_scrollable_style, slim_vertical_direction,
+    ChevronDir,
 };
 
 fn truncate_label(s: &str, max_chars: usize) -> String {
@@ -75,6 +76,7 @@ pub fn view_cockpit<'a>(
     selected_day: Option<u32>,
     show_all_radar: bool,
     undo_available: bool,
+    expanded_sub_menu: Option<SubscriptionId>,
     reduced_motion: bool,
 ) -> Element<'a, Message> {
     let now_utc = Utc::now();
@@ -220,11 +222,11 @@ pub fn view_cockpit<'a>(
                     text("+ Add Bill")
                         .size(theme.scale_font(15.0))
                         .font(font_semibold())
-                        .color(theme.accent_text())
+                        .color(theme.primary_cta_text())
                 )
                 .height(Length::Fixed(42.0))
                 .padding([9, 18])
-                .style(theme.active_pill_style(ctrl_r))
+                .style(theme.primary_cta_style(ctrl_r))
                 .on_press(Message::OpenAddBillModal),
             ]
             .spacing(6)
@@ -337,13 +339,25 @@ pub fn view_cockpit<'a>(
                 };
 
                 let day_badge: Element<'a, Message> = if is_today {
-                    let badge_bg = theme.accent_color();
-                    let badge_border = theme.accent_border();
+                    let is_neutral = theme.accent == GlassAccentId::LiquidGlass;
+                    let (badge_bg, badge_border, badge_fg) = if is_neutral {
+                        (
+                            theme.primary_cta_bg(),
+                            theme.primary_cta_border(),
+                            theme.primary_cta_text(),
+                        )
+                    } else {
+                        (
+                            theme.accent_color(),
+                            theme.accent_border(),
+                            theme.accent_text(),
+                        )
+                    };
                     container(
                         text(day_num.to_string())
                             .size(theme.scale_font(13.0))
                             .font(font_semibold())
-                            .color(theme.accent_text()),
+                            .color(badge_fg),
                     )
                     .width(Length::Fixed(24.0))
                     .height(Length::Fixed(24.0))
@@ -375,8 +389,16 @@ pub fn view_cockpit<'a>(
                 ]
                 .spacing(4);
 
-                let tile_bg = with_alpha(theme.recessed_well, 0.55);
-                let tile_hover = with_alpha(theme.recessed_well, 0.85);
+                let tile_bg = if theme.spec.is_light {
+                    with_alpha(hex_to_color("#EAE5DB"), 0.65)
+                } else {
+                    with_alpha(theme.recessed_well, 0.55)
+                };
+                let tile_hover = if theme.spec.is_light {
+                    with_alpha(hex_to_color("#E2DDD2"), 0.90)
+                } else {
+                    with_alpha(theme.recessed_well, 0.85)
+                };
                 let (tile_border_col, tile_border_w) = if is_selected {
                     (theme.accent_border(), 1.5)
                 } else if is_today {
@@ -765,7 +787,7 @@ pub fn view_cockpit<'a>(
             } else if occ.days_away == 1 {
                 "Tomorrow".to_string()
             } else {
-                format!("in {}d", occ.days_away)
+                format!("in {} days", occ.days_away)
             };
             let when_badge: Element<'a, Message> = if occ.days_away <= 3 {
                 container(
@@ -855,11 +877,11 @@ pub fn view_cockpit<'a>(
                         text("+ Add your first bill")
                             .size(theme.scale_font(15.0))
                             .font(font_semibold())
-                            .color(theme.accent_text())
+                            .color(theme.primary_cta_text())
                     )
                     .height(Length::Fixed(44.0))
                     .padding([10, 20])
-                    .style(theme.active_pill_style(ctrl_r))
+                    .style(theme.primary_cta_style(ctrl_r))
                     .on_press(Message::OpenAddBillModal),
                 ]
                 .spacing(10)
@@ -873,6 +895,7 @@ pub fn view_cockpit<'a>(
         for (idx, sub) in visible_subs.iter().take(20).enumerate() {
             let is_queued = matches!(sub.status, SubscriptionStatus::CancelQueued { .. });
             let is_paused = matches!(sub.status, SubscriptionStatus::Paused { .. });
+            let is_menu_open = expanded_sub_menu == Some(sub.id);
 
             let mut row_actions = row![].spacing(6).align_y(Alignment::Center);
             row_actions = row_actions.push(
@@ -883,7 +906,7 @@ pub fn view_cockpit<'a>(
                         .color(theme.primary_ink),
                 )
                 .height(Length::Fixed(34.0))
-                .padding([5, 10])
+                .padding([5, 12])
                 .style(pill_button_style(
                     theme.recessed_well,
                     theme.primary_ink,
@@ -895,13 +918,13 @@ pub fn view_cockpit<'a>(
             if let Some(url) = &sub.cancel_url {
                 row_actions = row_actions.push(
                     button(
-                        text("Open Cancel Page")
+                        text("Cancel Page")
                             .size(theme.scale_font(13.0))
                             .font(font_medium())
                             .color(theme.primary_ink),
                     )
                     .height(Length::Fixed(34.0))
-                    .padding([5, 10])
+                    .padding([5, 12])
                     .style(pill_button_style(
                         theme.recessed_well,
                         theme.primary_ink,
@@ -911,106 +934,149 @@ pub fn view_cockpit<'a>(
                 );
             }
 
-            if is_queued {
-                let done_bg = Color::from_rgb8(0x8C, 0xA8, 0x88);
-                row_actions = row_actions.push(
+            let more_fg = if is_menu_open {
+                theme.accent_text()
+            } else {
+                theme.muted_ink
+            };
+            let more_btn = button(
+                row![
+                    text("More")
+                        .size(theme.scale_font(13.0))
+                        .font(font_medium())
+                        .color(more_fg),
+                    chevron_svg(
+                        if is_menu_open {
+                            ChevronDir::Up
+                        } else {
+                            ChevronDir::Down
+                        },
+                        more_fg,
+                        11.0,
+                    ),
+                ]
+                .spacing(5)
+                .align_y(Alignment::Center),
+            )
+            .height(Length::Fixed(34.0))
+            .padding([5, 12]);
+            let more_btn = if is_menu_open {
+                more_btn.style(theme.active_pill_style(small_r))
+            } else {
+                more_btn.style(pill_button_style(
+                    theme.recessed_well,
+                    theme.muted_ink,
+                    small_r,
+                ))
+            };
+            row_actions = row_actions.push(more_btn.on_press(Message::ToggleSubMoreMenu(sub.id)));
+
+            let mut overflow_row: Option<Element<'a, Message>> = None;
+            if is_menu_open {
+                let mut secondary_actions = row![].spacing(6).align_y(Alignment::Center);
+                if is_queued {
+                    let done_bg = Color::from_rgb8(0x8C, 0xA8, 0x88);
+                    secondary_actions = secondary_actions.push(
+                        button(
+                            text("Mark Cancelled")
+                                .size(theme.scale_font(13.0))
+                                .font(font_semibold())
+                                .color(GRAPHITE_950),
+                        )
+                        .height(Length::Fixed(32.0))
+                        .padding([4, 10])
+                        .style(move |_, status| {
+                            let factor = match status {
+                                iced::widget::button::Status::Hovered => 0.92,
+                                iced::widget::button::Status::Pressed => 0.85,
+                                _ => 1.0,
+                            };
+                            let bg = Color {
+                                r: (done_bg.r * factor).clamp(0.0, 1.0),
+                                g: (done_bg.g * factor).clamp(0.0, 1.0),
+                                b: (done_bg.b * factor).clamp(0.0, 1.0),
+                                a: 1.0,
+                            };
+                            iced::widget::button::Style {
+                                background: Some(bg.into()),
+                                text_color: GRAPHITE_950,
+                                border: Border {
+                                    color: SAGE,
+                                    width: 1.0,
+                                    radius: small_r.into(),
+                                },
+                                ..Default::default()
+                            }
+                        })
+                        .on_press(Message::MarkCancelled(sub.id)),
+                    );
+                } else {
+                    secondary_actions = secondary_actions.push(
+                        button(
+                            text("Plan to Cancel")
+                                .size(theme.scale_font(13.0))
+                                .font(font_medium())
+                                .color(theme.primary_ink),
+                        )
+                        .height(Length::Fixed(32.0))
+                        .padding([4, 10])
+                        .style(pill_button_style(
+                            theme.recessed_well,
+                            theme.primary_ink,
+                            small_r,
+                        ))
+                        .on_press(Message::QueueCancel(sub.id)),
+                    );
+                }
+
+                secondary_actions = secondary_actions.push(
                     button(
-                        text("Cancelled")
+                        text(if is_paused { "Resume" } else { "Pause" })
                             .size(theme.scale_font(13.0))
-                            .font(font_semibold())
-                            .color(GRAPHITE_950),
+                            .color(theme.muted_ink),
                     )
-                    .height(Length::Fixed(34.0))
-                    .padding([5, 10])
+                    .height(Length::Fixed(32.0))
+                    .padding([4, 10])
+                    .style(pill_button_style(
+                        theme.recessed_well,
+                        theme.muted_ink,
+                        small_r,
+                    ))
+                    .on_press(Message::TogglePause(sub.id)),
+                );
+
+                let del_idle_bg = theme.recessed_well;
+                let del_idle_fg = theme.muted_ink;
+                secondary_actions = secondary_actions.push(
+                    button(
+                        text("Remove")
+                            .size(theme.scale_font(13.0))
+                            .font(font_medium()),
+                    )
+                    .height(Length::Fixed(32.0))
+                    .padding([4, 10])
                     .style(move |_, status| {
-                        let factor = match status {
-                            iced::widget::button::Status::Hovered => 0.92,
-                            iced::widget::button::Status::Pressed => 0.85,
-                            _ => 1.0,
-                        };
-                        let bg = Color {
-                            r: (done_bg.r * factor).clamp(0.0, 1.0),
-                            g: (done_bg.g * factor).clamp(0.0, 1.0),
-                            b: (done_bg.b * factor).clamp(0.0, 1.0),
-                            a: 1.0,
+                        let (bg, fg) = match status {
+                            iced::widget::button::Status::Hovered
+                            | iced::widget::button::Status::Pressed => (CRIMSON, PAPER),
+                            _ => (del_idle_bg, del_idle_fg),
                         };
                         iced::widget::button::Style {
                             background: Some(bg.into()),
-                            text_color: GRAPHITE_950,
+                            text_color: fg,
                             border: Border {
-                                color: SAGE,
+                                color: with_alpha(GRAPHITE, 0.14),
                                 width: 1.0,
                                 radius: small_r.into(),
                             },
                             ..Default::default()
                         }
                     })
-                    .on_press(Message::MarkCancelled(sub.id)),
+                    .on_press(Message::DeleteSubscription(sub.id)),
                 );
-            } else {
-                row_actions = row_actions.push(
-                    button(
-                        text("Plan to Cancel")
-                            .size(theme.scale_font(13.0))
-                            .font(font_medium())
-                            .color(theme.primary_ink),
-                    )
-                    .height(Length::Fixed(34.0))
-                    .padding([5, 10])
-                    .style(pill_button_style(
-                        theme.recessed_well,
-                        theme.primary_ink,
-                        small_r,
-                    ))
-                    .on_press(Message::QueueCancel(sub.id)),
-                );
+
+                overflow_row = Some(secondary_actions.into());
             }
-
-            row_actions = row_actions.push(
-                button(
-                    text(if is_paused { "Resume" } else { "Pause" })
-                        .size(theme.scale_font(13.0))
-                        .color(theme.muted_ink),
-                )
-                .height(Length::Fixed(34.0))
-                .padding([5, 10])
-                .style(pill_button_style(
-                    theme.recessed_well,
-                    theme.muted_ink,
-                    small_r,
-                ))
-                .on_press(Message::TogglePause(sub.id)),
-            );
-
-            let del_idle_bg = theme.recessed_well;
-            let del_idle_fg = theme.muted_ink;
-            row_actions = row_actions.push(
-                button(
-                    text("Remove")
-                        .size(theme.scale_font(13.0))
-                        .font(font_medium()),
-                )
-                .height(Length::Fixed(34.0))
-                .padding([5, 10])
-                .style(move |_, status| {
-                    let (bg, fg) = match status {
-                        iced::widget::button::Status::Hovered
-                        | iced::widget::button::Status::Pressed => (CRIMSON, PAPER),
-                        _ => (del_idle_bg, del_idle_fg),
-                    };
-                    iced::widget::button::Style {
-                        background: Some(bg.into()),
-                        text_color: fg,
-                        border: Border {
-                            color: with_alpha(GRAPHITE, 0.12),
-                            width: 1.0,
-                            radius: small_r.into(),
-                        },
-                        ..Default::default()
-                    }
-                })
-                .on_press(Message::DeleteSubscription(sub.id)),
-            );
 
             let price_str = match &sub.cycle {
                 BillingCycle::Trial {
@@ -1076,35 +1142,34 @@ pub fn view_cockpit<'a>(
             }
 
             let mono = derive_monogram(&sub.name);
-            queue_col = queue_col.push(
-                container(
+            let mut item_col = column![
+                row![
+                    brand_icon_widget(
+                        sub.service_slug.as_ref().map(|s| s.as_str()),
+                        sub.brand_color.to_hex().as_str(),
+                        &mono,
+                        24.0,
+                        theme.spec.is_light,
+                    ),
                     column![
-                        row![
-                            brand_icon_widget(
-                                sub.service_slug.as_ref().map(|s| s.as_str()),
-                                sub.brand_color.to_hex().as_str(),
-                                &mono,
-                                24.0,
-                                theme.spec.is_light,
-                            ),
-                            column![
-                                text(truncate_label(&sub.name, 28))
-                                    .size(theme.scale_font(15.0))
-                                    .font(font_medium())
-                                    .color(theme.primary_ink),
-                                subtitle_elem,
-                            ]
-                            .spacing(2)
-                            .width(Length::Fill),
-                        ]
-                        .spacing(8)
-                        .align_y(Alignment::Center),
-                        row_actions,
+                        text(truncate_label(&sub.name, 28))
+                            .size(theme.scale_font(15.0))
+                            .font(font_medium())
+                            .color(theme.primary_ink),
+                        subtitle_elem,
                     ]
-                    .spacing(6),
-                )
-                .padding([6, 0]),
-            );
+                    .spacing(2)
+                    .width(Length::Fill),
+                ]
+                .spacing(8)
+                .align_y(Alignment::Center),
+                row_actions,
+            ]
+            .spacing(6);
+            if let Some(extra) = overflow_row {
+                item_col = item_col.push(extra);
+            }
+            queue_col = queue_col.push(container(item_col).padding([6, 0]));
         }
     }
 
