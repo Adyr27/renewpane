@@ -1,0 +1,11 @@
+/target
+**/*.rs.bk
+*.db
+*.db-wal
+*.db-shm
+.env
+.env.*
+*.log
+screenshots*/
+.DS_Store
+Thumbs.db

@@ -1,0 +1,133 @@
+use serde::{Deserialize, Serialize};
+use thiserror::Error;
+
+use crate::domain::ids::IsoTimestamp;
+use crate::domain::merge::{merge_subscriptions, merge_user_settings};
+use crate::domain::settings::SyncedUserSettings;
+use crate::domain::subscription::Subscription;
+
+pub const MAX_BACKUP_SUBSCRIPTIONS: usize = 1000;
+pub const MAX_BACKUP_FILE_BYTES: u64 = 10 * 1024 * 1024;
+pub const MAX_SUBSCRIPTION_NOTES_LEN: usize = 500;
+pub const MAX_CANCEL_STEPS_HINT_LEN: usize = 300;
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct BackupEnvelope {
+    pub schema_version: u32,
+    pub app: String,
+    pub exported_at: IsoTimestamp,
+    pub settings: SyncedUserSettings,
+    pub subscriptions: Vec<Subscription>,
+}
+
+#[derive(Debug, Error)]
+pub enum BackupError {
+    #[error("invalid JSON: {0}")]
+    InvalidJson(#[from] serde_json::Error),
+    #[error("unsupported schemaVersion: {0} (expected 1)")]
+    UnsupportedSchemaVersion(u32),
+    #[error("invalid app identifier: {0} (expected \"subradar\")")]
+    InvalidApp(String),
+    #[error("too many subscriptions: {0} (max {MAX_BACKUP_SUBSCRIPTIONS})")]
+    TooManySubscriptions(usize),
+    #[error("backup file too large: {size} bytes (max {max} bytes)")]
+    FileTooLarge { size: usize, max: u64 },
+    #[error("subscription {id} has invalid name length")]
+    InvalidSubscriptionName { id: String },
+    #[error("subscription {id} notes exceed {MAX_SUBSCRIPTION_NOTES_LEN} characters")]
+    InvalidSubscriptionNotes { id: String },
+    #[error("subscription {id} cancelStepsHint exceeds {MAX_CANCEL_STEPS_HINT_LEN} characters")]
+    InvalidCancelStepsHint { id: String },
+    #[error("hoursOfWork cannot be enabled without a positive hourlyRateMinor")]
+    InvalidHoursOfWorkConfig,
+}
+
+pub fn export_backup_json(
+    settings: &SyncedUserSettings,
+    subscriptions: &[Subscription],
+    exported_at: IsoTimestamp,
+) -> Result<String, BackupError> {
+    if subscriptions.len() > MAX_BACKUP_SUBSCRIPTIONS {
+        return Err(BackupError::TooManySubscriptions(subscriptions.len()));
+    }
+    let envelope = BackupEnvelope {
+        schema_version: 1,
+        app: "subradar".to_string(),
+        exported_at,
+        settings: settings.clone(),
+        subscriptions: subscriptions.to_vec(),
+    };
+    Ok(serde_json::to_string_pretty(&envelope)?)
+}
+
+pub fn parse_backup_json(raw_json: &str) -> Result<BackupEnvelope, BackupError> {
+    if raw_json.len() as u64 > MAX_BACKUP_FILE_BYTES {
+        return Err(BackupError::FileTooLarge {
+            size: raw_json.len(),
+            max: MAX_BACKUP_FILE_BYTES,
+        });
+    }
+    let envelope: BackupEnvelope = serde_json::from_str(raw_json)?;
+    if envelope.schema_version != 1 {
+        return Err(BackupError::UnsupportedSchemaVersion(
+            envelope.schema_version,
+        ));
+    }
+    if envelope.app != "subradar" {
+        return Err(BackupError::InvalidApp(envelope.app));
+    }
+    if envelope.settings.hours_of_work.enabled
+        && envelope.settings.hours_of_work.hourly_rate_minor.is_none()
+    {
+        return Err(BackupError::InvalidHoursOfWorkConfig);
+    }
+    if envelope.subscriptions.len() > MAX_BACKUP_SUBSCRIPTIONS {
+        return Err(BackupError::TooManySubscriptions(
+            envelope.subscriptions.len(),
+        ));
+    }
+    for sub in &envelope.subscriptions {
+        let trimmed = sub.name.trim();
+        if trimmed.is_empty() || trimmed.len() > 80 {
+            return Err(BackupError::InvalidSubscriptionName {
+                id: sub.id.to_string(),
+            });
+        }
+        if sub.notes.len() > MAX_SUBSCRIPTION_NOTES_LEN {
+            return Err(BackupError::InvalidSubscriptionNotes {
+                id: sub.id.to_string(),
+            });
+        }
+        if sub
+            .cancel_steps_hint
+            .as_deref()
+            .is_some_and(|s| s.len() > MAX_CANCEL_STEPS_HINT_LEN)
+        {
+            return Err(BackupError::InvalidCancelStepsHint {
+                id: sub.id.to_string(),
+            });
+        }
+    }
+    Ok(envelope)
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ImportMergeOutcome {
+    pub merged_subscriptions: Vec<Subscription>,
+    pub merged_settings: SyncedUserSettings,
+}
+
+pub fn import_and_merge_backup(
+    raw_json: &str,
+    existing_subscriptions: &[Subscription],
+    existing_settings: &SyncedUserSettings,
+) -> Result<ImportMergeOutcome, BackupError> {
+    let envelope = parse_backup_json(raw_json)?;
+    let sub_merge = merge_subscriptions(existing_subscriptions, &envelope.subscriptions);
+    let settings_merge = merge_user_settings(existing_settings, Some(&envelope.settings));
+    Ok(ImportMergeOutcome {
+        merged_subscriptions: sub_merge.merged,
+        merged_settings: settings_merge.settings,
+    })
+}

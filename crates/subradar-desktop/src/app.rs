@@ -1,0 +1,1359 @@
+use std::time::{Duration, Instant};
+
+use chrono::{Datelike, NaiveDate, Utc};
+use iced::keyboard;
+use iced::widget::{container, shader, stack, text, text_input, Space};
+use iced::{window, Element, Length, Size, Subscription as IcedSub, Task};
+use subradar_core::catalog::services::CATALOG_SERVICES;
+use subradar_core::domain::ids::{
+    HexColor, IsoCurrencyCode, IsoDate, IsoTimestamp, MinorUnitAmount, PositiveHourlyRateMinor,
+    SafeHttpUrl, ServiceSlug, SubscriptionId,
+};
+use subradar_core::domain::settings::{
+    AppCloseBehavior, GlassAccentId, GlassPresetId, GuidedTutorialStep, TextScale, UserSettings,
+};
+use subradar_core::domain::subscription::{
+    BillingCycle, RecurringCycleKind, ServiceCategory, Subscription, SubscriptionStatus,
+};
+use subradar_core::domain::trial_fuse::{mark_subscription_cancelled, queue_subscription_cancel};
+use subradar_core::export::backup_json::{
+    export_backup_json, import_and_merge_backup, MAX_BACKUP_FILE_BYTES,
+};
+use subradar_core::export::ics::generate_ics_calendar;
+use subradar_core::fx::convert::{format_minor_amount, FxRateSnapshot};
+use subradar_core::fx::staleness::{derive_fx_staleness, FxStalenessState};
+use subradar_core::net::fx_client::fetch_daily_fx;
+use subradar_core::net::guard::NetworkGuard;
+use subradar_core::parser::quick_parse::{parse_quick_input, ParsedSubscriptionDraft};
+use subradar_core::ports::AutoStartManager;
+use subradar_core::storage::sqlite_repo::{resolve_default_db_path, SqliteRepo};
+
+use crate::glass::pacer::FramePacer;
+use crate::glass::pipeline::LiquidGlassProgram;
+use crate::glass::quality::{EffectiveQualityTier, QualityLadder};
+use crate::glass::spring::Spring1D;
+use crate::glass::uniforms::{GlassCardUniforms, GlassElevation, GlassUniforms};
+use crate::message::{Message, SettingsTab, SyncOutcome};
+use crate::platform::autostart::WindowsAutoStart;
+use crate::platform::hotkey::{format_recorded_hotkey, HotkeyBridge};
+use crate::platform::toast::{drain_toast_snooze_requests, run_due_toast_checks};
+use crate::platform::tray::{TrayAction, TrayBridge};
+use crate::platform::window_win32::{open_safe_url, query_hardware_signals, query_reduced_motion};
+use crate::screenshot_suite::{
+    composite_premul_over_studio_backdrop, seed_preview_subscriptions, write_rgba_png,
+    ScreenshotRunner,
+};
+use crate::theme::presets::ResolvedTheme;
+use crate::ui::cockpit::view_cockpit;
+use crate::ui::logo_shelf::view_logo_shelf;
+use crate::ui::mini_radar::view_mini_radar;
+use crate::ui::settings::view_settings;
+use crate::ui::titlebar::{quick_input_id, view_titlebar};
+use crate::ui::tutorial::{next_tutorial_step, prev_tutorial_step, view_tutorial_overlay};
+
+pub struct AppState {
+    repo: SqliteRepo,
+    settings: UserSettings,
+    subs: Vec<Subscription>,
+    fx: FxRateSnapshot,
+    fx_staleness: FxStalenessState,
+    network_guard: NetworkGuard,
+    autostart: WindowsAutoStart,
+    tray: TrayBridge,
+    hotkey: HotkeyBridge,
+    quality_ladder: QualityLadder,
+    pacer: FramePacer,
+    radar_sweep_spring: Spring1D,
+    cursor_x: Spring1D,
+    cursor_y: Spring1D,
+    reduced_motion: bool,
+    start_instant: Instant,
+    viewport_size: [f32; 2],
+
+    cal_year: i32,
+    cal_month: u32,
+    selected_day: Option<u32>,
+    quick_input: String,
+    quick_preview: Option<ParsedSubscriptionDraft>,
+    settings_open: bool,
+    settings_tab: SettingsTab,
+    logo_shelf_open: bool,
+    mini_radar_mode: bool,
+    show_all_radar: bool,
+    logo_shelf_search: String,
+    logo_shelf_cat: Option<ServiceCategory>,
+
+    currency_search: String,
+    hourly_rate_input: String,
+    quiet_start_input: String,
+    quiet_end_input: String,
+    recording_hotkey: bool,
+
+    last_defused_backup: Option<Subscription>,
+    status_banner: Option<String>,
+    screenshot_runner: Option<ScreenshotRunner>,
+}
+
+impl AppState {
+    #[allow(dead_code)]
+    pub fn boot() -> (Self, Task<Message>) {
+        Self::boot_with_screenshot_dir(None)
+    }
+
+    pub fn boot_with_screenshot_dir(
+        screenshot_dir: Option<std::path::PathBuf>,
+    ) -> (Self, Task<Message>) {
+        let now_utc = Utc::now();
+        let now_ts = IsoTimestamp::from_utc(now_utc);
+        let is_screenshot_mode = screenshot_dir.is_some();
+        let repo = if is_screenshot_mode {
+            SqliteRepo::open_in_memory().expect("in-memory sqlite")
+        } else {
+            let db_path = resolve_default_db_path();
+            SqliteRepo::open(&db_path)
+                .unwrap_or_else(|_| SqliteRepo::open_in_memory().expect("in-memory sqlite"))
+        };
+
+        let mut settings = repo.load_user_settings().ok().flatten().unwrap_or_else(|| {
+            let s = UserSettings::default_new(now_ts);
+            let _ = repo.save_user_settings(&s);
+            s
+        });
+
+        let subs = if is_screenshot_mode {
+            settings.tutorial_step = GuidedTutorialStep::Completed;
+            settings.glass_preset = GlassPresetId::LiquidGlass;
+            settings.glass_uniforms = (&GlassPresetId::LiquidGlass.spec()).into();
+            settings.glass_accent = GlassAccentId::LiquidGlass;
+            settings.radar_backdrop = false;
+            settings.text_scale = TextScale::Normal;
+            let seeded = seed_preview_subscriptions(now_utc);
+            for s in &seeded {
+                let _ = repo.upsert_subscription(s);
+            }
+            seeded
+        } else {
+            repo.list_active_subscriptions().unwrap_or_default()
+        };
+        let fx = repo
+            .load_fx_cache()
+            .ok()
+            .flatten()
+            .unwrap_or_else(FxRateSnapshot::bundled);
+        let fx_staleness = derive_fx_staleness(&fx, now_utc, settings.strict_offline);
+
+        let hw_signals = query_hardware_signals();
+        let reduced_motion = query_reduced_motion();
+        let quality_ladder = QualityLadder::new(settings.quality_tier_override, hw_signals);
+
+        let tray = if is_screenshot_mode {
+            TrayBridge::disabled()
+        } else {
+            TrayBridge::new(settings.strict_offline)
+        };
+        let hotkey = if is_screenshot_mode {
+            HotkeyBridge::disabled()
+        } else {
+            HotkeyBridge::new(&settings.global_hotkey)
+        };
+        let now_inst = Instant::now();
+
+        let mut radar_sweep = Spring1D::from_damping_response(1.0, 0.65, 0.0, reduced_motion);
+        radar_sweep.set_target(1.0);
+
+        let hourly_rate_input = settings
+            .synced
+            .hours_of_work
+            .hourly_rate_minor
+            .map(|r| format!("{:.2}", r.get() as f64 / 100.0))
+            .unwrap_or_default();
+
+        let quiet_start_input = settings.quiet_hours_start.clone().unwrap_or_default();
+        let quiet_end_input = settings.quiet_hours_end.clone().unwrap_or_default();
+
+        // Run initial toast check (respects Quiet Hours & dedup)
+        if !is_screenshot_mode {
+            let _ = run_due_toast_checks(
+                &repo,
+                &subs,
+                now_utc,
+                settings.quiet_hours_start.as_deref(),
+                settings.quiet_hours_end.as_deref(),
+            );
+        }
+
+        let state = Self {
+            repo,
+            settings,
+            subs,
+            fx,
+            fx_staleness,
+            network_guard: NetworkGuard::new().expect("network guard"),
+            autostart: WindowsAutoStart,
+            tray,
+            hotkey,
+            quality_ladder,
+            pacer: FramePacer::new(now_inst),
+            radar_sweep_spring: radar_sweep,
+            cursor_x: Spring1D::cursor_smooth(640.0, reduced_motion),
+            cursor_y: Spring1D::cursor_smooth(400.0, reduced_motion),
+            reduced_motion,
+            start_instant: now_inst,
+            viewport_size: [1280.0, 800.0],
+            cal_year: now_utc.year(),
+            cal_month: now_utc.month(),
+            selected_day: Some(now_utc.day()),
+            quick_input: String::new(),
+            quick_preview: None,
+            settings_open: false,
+            settings_tab: SettingsTab::General,
+            logo_shelf_open: false,
+            mini_radar_mode: false,
+            show_all_radar: false,
+            logo_shelf_search: String::new(),
+            logo_shelf_cat: None,
+            currency_search: String::new(),
+            hourly_rate_input,
+            quiet_start_input,
+            quiet_end_input,
+            recording_hotkey: false,
+            last_defused_backup: None,
+            status_banner: None,
+            screenshot_runner: screenshot_dir.map(ScreenshotRunner::new),
+        };
+
+        let boot_task = if state.screenshot_runner.is_some() {
+            Task::perform(
+                async {
+                    tokio::time::sleep(Duration::from_millis(380)).await;
+                },
+                |_| Message::ScreenshotWaitDone,
+            )
+        } else {
+            Task::none()
+        };
+
+        (state, boot_task)
+    }
+
+    fn persist_settings(&mut self) {
+        self.settings.synced.updated_at = IsoTimestamp::from_utc(Utc::now());
+        let _ = self.repo.save_user_settings(&self.settings);
+    }
+
+    fn trigger_radar_sweep(&mut self) {
+        if !self.reduced_motion {
+            self.radar_sweep_spring.snap_immediate(0.0);
+            self.radar_sweep_spring.set_target(1.0);
+            self.pacer.wake(Instant::now());
+        }
+    }
+
+    fn reload_subs(&mut self) {
+        self.subs = self.repo.list_active_subscriptions().unwrap_or_default();
+    }
+
+    pub fn update(&mut self, message: Message) -> Task<Message> {
+        let now_inst = Instant::now();
+        match message {
+            Message::DragWindow => {
+                return window::get_latest().and_then(window::drag);
+            }
+            Message::MinimizeWindow => {
+                return window::get_latest().and_then(|id| window::minimize(id, true));
+            }
+            Message::ToggleMaximizeWindow => {
+                return window::get_latest().and_then(window::toggle_maximize);
+            }
+            Message::CloseRequested => {
+                if self.settings.close_behavior == AppCloseBehavior::Quit {
+                    return iced::exit();
+                } else {
+                    return window::get_latest()
+                        .and_then(|id| window::change_mode(id, window::Mode::Hidden));
+                }
+            }
+            Message::WindowMovedOrCursor(pt) => {
+                if !self.reduced_motion
+                    && self.settings.glass_uniforms.cursor_track
+                    && ((pt.x - self.cursor_x.target).abs() >= 1.0
+                        || (pt.y - self.cursor_y.target).abs() >= 1.0)
+                {
+                    self.cursor_x.set_target(pt.x);
+                    self.cursor_y.set_target(pt.y);
+                    self.pacer.wake(now_inst);
+                }
+            }
+            Message::WindowResized(size) => {
+                self.viewport_size = [size.width.max(1.0), size.height.max(1.0)];
+            }
+            Message::FrameTick(t) => {
+                let was_active =
+                    matches!(self.pacer.state(), crate::glass::pacer::PacerState::Active);
+                let any_active = !self.radar_sweep_spring.is_settled()
+                    || !self.cursor_x.is_settled()
+                    || !self.cursor_y.is_settled();
+                let dt = self.pacer.tick(t, any_active, false);
+                if was_active && dt < 0.045 && self.screenshot_runner.is_none() {
+                    self.quality_ladder.record_frame_ms(dt * 1000.0);
+                }
+                self.radar_sweep_spring.step(dt);
+                self.cursor_x.step(dt);
+                self.cursor_y.step(dt);
+            }
+            Message::PlatformPollTick => {
+                if drain_toast_snooze_requests(&self.repo, Utc::now()) > 0 {
+                    self.status_banner = Some("Alert snoozed for 24h.".to_string());
+                }
+                if self.hotkey.poll_pressed() {
+                    self.mini_radar_mode = !self.mini_radar_mode;
+                    self.pacer.wake(now_inst);
+                    let target_size = if self.mini_radar_mode {
+                        Size::new(400.0, 480.0)
+                    } else {
+                        Size::new(1280.0, 800.0)
+                    };
+                    return window::get_latest().and_then(move |id| {
+                        Task::batch([
+                            window::change_mode(id, window::Mode::Windowed),
+                            window::resize(id, target_size),
+                        ])
+                    });
+                }
+                for action in self.tray.poll_actions() {
+                    match action {
+                        TrayAction::ToggleMiniRadar => {
+                            self.mini_radar_mode = !self.mini_radar_mode;
+                            let target_size = if self.mini_radar_mode {
+                                Size::new(400.0, 480.0)
+                            } else {
+                                Size::new(1280.0, 800.0)
+                            };
+                            return window::get_latest().and_then(move |id| {
+                                Task::batch([
+                                    window::change_mode(id, window::Mode::Windowed),
+                                    window::resize(id, target_size),
+                                ])
+                            });
+                        }
+                        TrayAction::OpenCockpit => {
+                            self.mini_radar_mode = false;
+                            return window::get_latest().and_then(|id| {
+                                Task::batch([
+                                    window::change_mode(id, window::Mode::Windowed),
+                                    window::resize(id, Size::new(1280.0, 800.0)),
+                                ])
+                            });
+                        }
+                        TrayAction::QuickAdd => {
+                            self.mini_radar_mode = false;
+                            return Task::batch([
+                                window::get_latest()
+                                    .and_then(|id| window::change_mode(id, window::Mode::Windowed)),
+                                text_input::focus(quick_input_id()),
+                            ]);
+                        }
+                        TrayAction::ToggleStrictOffline => {
+                            self.settings.strict_offline = !self.settings.strict_offline;
+                            self.tray.set_strict_offline(self.settings.strict_offline);
+                            self.fx_staleness = derive_fx_staleness(
+                                &self.fx,
+                                Utc::now(),
+                                self.settings.strict_offline,
+                            );
+                            self.persist_settings();
+                        }
+                        TrayAction::Quit => return iced::exit(),
+                    }
+                }
+            }
+            Message::ToastCheckTick => {
+                let _ = run_due_toast_checks(
+                    &self.repo,
+                    &self.subs,
+                    Utc::now(),
+                    self.settings.quiet_hours_start.as_deref(),
+                    self.settings.quiet_hours_end.as_deref(),
+                );
+            }
+            Message::FocusQuickInput => {
+                // 0ms keyboard-action gate
+                return text_input::focus(quick_input_id());
+            }
+            Message::QuickInputChanged(val) => {
+                let today = IsoDate::from_naive(Utc::now().date_naive());
+                self.quick_preview =
+                    parse_quick_input(&val, self.settings.synced.home_currency, today).ok();
+                self.quick_input = val;
+            }
+            Message::QuickInputSubmit => {
+                let today = IsoDate::from_naive(Utc::now().date_naive());
+                if let Ok(draft) =
+                    parse_quick_input(&self.quick_input, self.settings.synced.home_currency, today)
+                {
+                    let now_ts = IsoTimestamp::from_utc(Utc::now());
+                    let sub = Subscription {
+                        id: SubscriptionId::new_v4(),
+                        name: draft.name,
+                        service_slug: draft.service_slug,
+                        category: draft.category,
+                        amount_minor: draft.amount_minor,
+                        currency_code: draft.currency_code,
+                        cycle: draft.cycle,
+                        status: SubscriptionStatus::Active,
+                        cancel_url: draft.cancel_url,
+                        cancel_steps_hint: draft.cancel_steps_hint,
+                        notes: String::new(),
+                        brand_color: draft.brand_color,
+                        created_at: now_ts,
+                        updated_at: now_ts,
+                        deleted_at: None,
+                    };
+                    if self.repo.upsert_subscription(&sub).is_ok() {
+                        self.reload_subs();
+                        self.quick_input.clear();
+                        self.quick_preview = None;
+                        self.trigger_radar_sweep();
+                    }
+                }
+            }
+            Message::ToggleHoursMode => {
+                self.settings.synced.hours_of_work.enabled =
+                    !self.settings.synced.hours_of_work.enabled;
+                if self.settings.synced.hours_of_work.enabled
+                    && self
+                        .settings
+                        .synced
+                        .hours_of_work
+                        .hourly_rate_minor
+                        .is_none()
+                {
+                    self.settings.synced.hours_of_work.hourly_rate_minor =
+                        PositiveHourlyRateMinor::new(2500).ok();
+                    self.hourly_rate_input = "25.00".to_string();
+                }
+                self.persist_settings();
+            }
+            Message::PrevMonth => {
+                if self.cal_month == 1 {
+                    self.cal_month = 12;
+                    self.cal_year -= 1;
+                } else {
+                    self.cal_month -= 1;
+                }
+                self.trigger_radar_sweep();
+            }
+            Message::NextMonth => {
+                if self.cal_month == 12 {
+                    self.cal_month = 1;
+                    self.cal_year += 1;
+                } else {
+                    self.cal_month += 1;
+                }
+                self.trigger_radar_sweep();
+            }
+            Message::SelectCalendarDay(day) => {
+                self.selected_day = Some(day);
+            }
+            Message::DefuseTrial(id) => {
+                if let Some(sub) = self.subs.iter().find(|s| s.id == id).cloned() {
+                    self.last_defused_backup = Some(sub.clone());
+                    let updated =
+                        mark_subscription_cancelled(&sub, IsoTimestamp::from_utc(Utc::now()));
+                    let _ = self.repo.upsert_subscription(&updated);
+                    self.reload_subs();
+                    self.pacer.wake(now_inst);
+                }
+            }
+            Message::UndoLastDefuse => {
+                if let Some(prev) = self.last_defused_backup.take() {
+                    let mut restored = prev;
+                    restored.updated_at = IsoTimestamp::from_utc(Utc::now());
+                    let _ = self.repo.upsert_subscription(&restored);
+                    self.reload_subs();
+                }
+            }
+            Message::OpenCancelUrl(raw) => {
+                if let Err(err) = open_safe_url(&raw) {
+                    self.status_banner = Some(format!("Blocked unsafe URL: {err}"));
+                }
+            }
+            Message::QueueCancel(id) => {
+                if let Some(sub) = self.subs.iter().find(|s| s.id == id).cloned() {
+                    let updated =
+                        queue_subscription_cancel(&sub, IsoTimestamp::from_utc(Utc::now()));
+                    let _ = self.repo.upsert_subscription(&updated);
+                    self.reload_subs();
+                }
+            }
+            Message::MarkCancelled(id) => {
+                if let Some(sub) = self.subs.iter().find(|s| s.id == id).cloned() {
+                    let updated =
+                        mark_subscription_cancelled(&sub, IsoTimestamp::from_utc(Utc::now()));
+                    let _ = self.repo.upsert_subscription(&updated);
+                    self.reload_subs();
+                }
+            }
+            Message::TogglePause(id) => {
+                if let Some(mut sub) = self.subs.iter().find(|s| s.id == id).cloned() {
+                    let now_ts = IsoTimestamp::from_utc(Utc::now());
+                    sub.status = match sub.status {
+                        SubscriptionStatus::Paused { .. } => SubscriptionStatus::Active,
+                        _ => SubscriptionStatus::Paused { paused_at: now_ts },
+                    };
+                    sub.updated_at = now_ts;
+                    let _ = self.repo.upsert_subscription(&sub);
+                    self.reload_subs();
+                }
+            }
+            Message::DeleteSubscription(id) => {
+                let _ = self
+                    .repo
+                    .soft_delete_subscription(id, IsoTimestamp::from_utc(Utc::now()));
+                self.reload_subs();
+            }
+            Message::ToggleShowAllRadar => {
+                self.show_all_radar = !self.show_all_radar;
+            }
+            Message::ToggleLogoShelf => {
+                self.logo_shelf_open = !self.logo_shelf_open;
+                self.settings_open = false;
+            }
+            Message::LogoShelfSearchChanged(q) => {
+                self.logo_shelf_search = q;
+            }
+            Message::LogoShelfCategorySelected(cat) => {
+                self.logo_shelf_cat = cat;
+            }
+            Message::AddFromCatalog(slug) => {
+                if let Some(svc) = CATALOG_SERVICES.iter().find(|s| s.slug == slug) {
+                    let now_utc = Utc::now();
+                    let now_ts = IsoTimestamp::from_utc(now_utc);
+                    let today = NaiveDate::from_ymd_opt(
+                        self.cal_year,
+                        self.cal_month,
+                        self.selected_day.unwrap_or(now_utc.day()).min(28),
+                    )
+                    .unwrap_or_else(|| now_utc.date_naive());
+                    let anchor = IsoDate::from_naive(today);
+                    let amount = MinorUnitAmount::new(svc.default_price_minor)
+                        .unwrap_or(MinorUnitAmount::ZERO);
+                    let cycle = if let Some(days) = svc.default_trial_days {
+                        BillingCycle::Trial {
+                            duration_days: days,
+                            trial_ends_on: IsoDate::from_naive(
+                                today + chrono::Duration::days(i64::from(days)),
+                            ),
+                            post_trial_cycle: svc.default_cycle,
+                            post_trial_amount_minor: amount,
+                        }
+                    } else {
+                        match svc.default_cycle {
+                            RecurringCycleKind::Weekly => BillingCycle::Weekly {
+                                anchor_date: anchor,
+                            },
+                            RecurringCycleKind::Monthly => BillingCycle::Monthly {
+                                day_of_month: today.day() as u8,
+                                anchor_date: anchor,
+                            },
+                            RecurringCycleKind::Quarterly => BillingCycle::Quarterly {
+                                day_of_month: today.day() as u8,
+                                anchor_date: anchor,
+                            },
+                            RecurringCycleKind::Yearly => BillingCycle::Yearly {
+                                month: today.month() as u8,
+                                day_of_month: today.day() as u8,
+                                anchor_date: anchor,
+                            },
+                        }
+                    };
+                    let sub = Subscription {
+                        id: SubscriptionId::new_v4(),
+                        name: svc.name.to_string(),
+                        service_slug: ServiceSlug::parse(svc.slug).ok(),
+                        category: svc.category,
+                        amount_minor: if svc.default_trial_days.is_some() {
+                            MinorUnitAmount::ZERO
+                        } else {
+                            amount
+                        },
+                        currency_code: IsoCurrencyCode::parse(svc.default_currency)
+                            .unwrap_or(self.settings.synced.home_currency),
+                        cycle,
+                        status: SubscriptionStatus::Active,
+                        cancel_url: SafeHttpUrl::parse(svc.cancel_url).ok(),
+                        cancel_steps_hint: Some(svc.cancel_steps_hint.to_string()),
+                        notes: String::new(),
+                        brand_color: HexColor::parse(svc.brand_color)
+                            .unwrap_or_else(|_| HexColor::parse("#1F1E1C").unwrap()),
+                        created_at: now_ts,
+                        updated_at: now_ts,
+                        deleted_at: None,
+                    };
+                    let _ = self.repo.upsert_subscription(&sub);
+                    self.reload_subs();
+                    self.logo_shelf_open = false;
+                    self.trigger_radar_sweep();
+                }
+            }
+            Message::SelectSettingsTab(tab) => {
+                self.settings_tab = tab;
+            }
+            Message::SelectPreset(id) => {
+                self.settings.glass_preset = id;
+                self.settings.glass_uniforms = (&id.spec()).into();
+                self.persist_settings();
+                self.pacer.wake(now_inst);
+            }
+            Message::SelectAccent(accent) => {
+                self.settings.glass_accent = accent;
+                self.persist_settings();
+                self.pacer.wake(now_inst);
+            }
+            Message::ToggleRadarBackdrop(on) => {
+                self.settings.radar_backdrop = on;
+                self.persist_settings();
+                self.pacer.wake(now_inst);
+            }
+            Message::SetTextScale(scale) => {
+                self.settings.text_scale = scale;
+                self.persist_settings();
+                self.pacer.wake(now_inst);
+            }
+            Message::SetQualityTier(mode) => {
+                self.settings.quality_tier_override = mode;
+                self.quality_ladder.set_override(mode);
+                self.persist_settings();
+                self.pacer.wake(now_inst);
+            }
+            Message::ToggleAsciiMode(on) => {
+                self.settings.ascii_mode = on;
+                self.persist_settings();
+                self.pacer.wake(now_inst);
+            }
+            Message::SetSmokeAlpha(val) => {
+                self.settings.glass_uniforms.smoke_alpha = val.clamp(0.25, 0.92);
+                self.persist_settings();
+                self.pacer.wake(now_inst);
+            }
+            Message::SetBlurPx(val) => {
+                self.settings.glass_uniforms.blur_px = val.clamp(0.0, 36.0);
+                self.persist_settings();
+                self.pacer.wake(now_inst);
+            }
+            Message::SetCornerRadius(val) => {
+                self.settings.glass_uniforms.corner_radius = val.clamp(0.0, 28.0);
+                self.persist_settings();
+                self.pacer.wake(now_inst);
+            }
+            Message::SetRimIntensity(val) => {
+                self.settings.glass_uniforms.rim_intensity = val.clamp(0.0, 1.0);
+                self.persist_settings();
+                self.pacer.wake(now_inst);
+            }
+            Message::SetIor(val) => {
+                self.settings.glass_uniforms.ior = val.clamp(1.0, 1.55);
+                self.persist_settings();
+                self.pacer.wake(now_inst);
+            }
+            Message::SetDispersion(val) => {
+                self.settings.glass_uniforms.dispersion = val.clamp(0.0, 1.0);
+                self.persist_settings();
+                self.pacer.wake(now_inst);
+            }
+            Message::SetGrainAmount(val) => {
+                self.settings.glass_uniforms.grain_amount = val.clamp(0.0, 0.10);
+                self.persist_settings();
+                self.pacer.wake(now_inst);
+            }
+            Message::SetLightAngle(deg) => {
+                self.settings.glass_uniforms.light_angle_rad = deg.rem_euclid(360.0).to_radians();
+                self.persist_settings();
+                self.pacer.wake(now_inst);
+            }
+            Message::ToggleCursorTrack(on) => {
+                self.settings.glass_uniforms.cursor_track = on;
+                self.persist_settings();
+                self.pacer.wake(now_inst);
+            }
+            Message::ResetActivePreset => {
+                self.settings.glass_uniforms = (&self.settings.glass_preset.spec()).into();
+                self.persist_settings();
+                self.pacer.wake(now_inst);
+            }
+            Message::TutorialNext => {
+                self.settings.tutorial_step = next_tutorial_step(self.settings.tutorial_step);
+                self.persist_settings();
+            }
+            Message::TutorialBack => {
+                self.settings.tutorial_step = prev_tutorial_step(self.settings.tutorial_step);
+                self.persist_settings();
+            }
+            Message::TutorialSkip => {
+                self.settings.tutorial_step = GuidedTutorialStep::Skipped;
+                self.persist_settings();
+            }
+            Message::ReplayTutorial => {
+                self.settings.tutorial_step = GuidedTutorialStep::Step1AddFirstBill;
+                self.settings_open = false;
+                self.persist_settings();
+            }
+            Message::ToggleSettings => {
+                self.settings_open = !self.settings_open;
+                self.logo_shelf_open = false;
+                self.recording_hotkey = false;
+            }
+            Message::CurrencySearchChanged(s) => {
+                self.currency_search = s;
+            }
+            Message::SelectHomeCurrency(code) => {
+                if let Ok(c) = IsoCurrencyCode::parse(&code) {
+                    self.settings.synced.home_currency = c;
+                    self.persist_settings();
+                }
+            }
+            Message::HourlyRateInputChanged(s) => {
+                self.hourly_rate_input = s;
+            }
+            Message::ApplyHourlyRate => {
+                if let Ok(major) = self.hourly_rate_input.trim().parse::<f64>() {
+                    let minor = (major * 100.0).round() as i64;
+                    if let Ok(rate) = PositiveHourlyRateMinor::new(minor) {
+                        self.settings.synced.hours_of_work.hourly_rate_minor = Some(rate);
+                        self.settings.synced.hours_of_work.enabled = true;
+                        self.persist_settings();
+                    }
+                }
+            }
+            Message::SetCloseBehavior(b) => {
+                self.settings.close_behavior = b;
+                self.persist_settings();
+            }
+            Message::ToggleStartWithWindows(enabled) => {
+                if self.autostart.set_enabled(enabled).is_ok() {
+                    self.settings.start_with_windows = enabled;
+                    self.persist_settings();
+                }
+            }
+            Message::ToggleStrictOffline(on) => {
+                self.settings.strict_offline = on;
+                self.tray.set_strict_offline(on);
+                self.fx_staleness = derive_fx_staleness(&self.fx, Utc::now(), on);
+                self.persist_settings();
+            }
+            Message::ToggleReducedMotion(on) => {
+                self.reduced_motion = on;
+                self.radar_sweep_spring.reduced_motion = on;
+                self.cursor_x.reduced_motion = on;
+                self.cursor_y.reduced_motion = on;
+            }
+            Message::QuietStartChanged(s) => {
+                self.quiet_start_input = s;
+            }
+            Message::QuietEndChanged(s) => {
+                self.quiet_end_input = s;
+            }
+            Message::ApplyQuietHours => {
+                let start = self.quiet_start_input.trim();
+                let end = self.quiet_end_input.trim();
+                self.settings.quiet_hours_start = if start.is_empty() {
+                    None
+                } else {
+                    Some(start.to_string())
+                };
+                self.settings.quiet_hours_end = if end.is_empty() {
+                    None
+                } else {
+                    Some(end.to_string())
+                };
+                self.persist_settings();
+            }
+            Message::StartHotkeyRecord => {
+                self.recording_hotkey = true;
+            }
+            Message::CancelHotkeyRecord => {
+                self.recording_hotkey = false;
+            }
+            Message::KeyEvent(ev) => {
+                if self.recording_hotkey {
+                    if let keyboard::Event::KeyPressed { key, modifiers, .. } = ev {
+                        if key == keyboard::Key::Named(keyboard::key::Named::Escape) {
+                            self.recording_hotkey = false;
+                        } else if let Some(formatted) = format_recorded_hotkey(modifiers, &key) {
+                            if self.hotkey.register_spec(&formatted).is_ok() {
+                                self.settings.global_hotkey = formatted;
+                                self.recording_hotkey = false;
+                                self.persist_settings();
+                            }
+                        }
+                    }
+                }
+            }
+            Message::ImportWebJson => {
+                if let Some(path) = rfd::FileDialog::new()
+                    .add_filter("SubRadar JSON Backup", &["json"])
+                    .pick_file()
+                {
+                    match read_bounded_utf8_file(&path, MAX_BACKUP_FILE_BYTES) {
+                        Ok(raw) => {
+                            let all_existing =
+                                self.repo.list_all_subscriptions().unwrap_or_default();
+                            match import_and_merge_backup(
+                                &raw,
+                                &all_existing,
+                                &self.settings.synced,
+                            ) {
+                                Ok(outcome) => {
+                                    let mut save_err = None;
+                                    for sub in &outcome.merged_subscriptions {
+                                        if let Err(err) = self.repo.upsert_subscription(sub) {
+                                            save_err = Some(err.to_string());
+                                            break;
+                                        }
+                                    }
+                                    if let Some(err) = save_err {
+                                        self.status_banner =
+                                            Some(format!("Import save failed: {err}"));
+                                    } else {
+                                        self.settings.synced = outcome.merged_settings;
+                                        self.persist_settings();
+                                        self.reload_subs();
+                                        self.status_banner = Some(format!(
+                                            "Imported {} subscription(s) from Web JSON backup.",
+                                            outcome.merged_subscriptions.len()
+                                        ));
+                                    }
+                                }
+                                Err(err) => {
+                                    self.status_banner = Some(format!("Import failed: {err}"));
+                                }
+                            }
+                        }
+                        Err(err) => {
+                            self.status_banner = Some(format!("Import failed: {err}"));
+                        }
+                    }
+                }
+            }
+            Message::ExportBackupJson => {
+                if let Some(path) = rfd::FileDialog::new()
+                    .set_file_name("subradar-backup.json")
+                    .add_filter("JSON", &["json"])
+                    .save_file()
+                {
+                    let all = self.repo.list_all_subscriptions().unwrap_or_default();
+                    if let Ok(json) = export_backup_json(
+                        &self.settings.synced,
+                        &all,
+                        IsoTimestamp::from_utc(Utc::now()),
+                    ) {
+                        let _ = std::fs::write(path, json);
+                    }
+                }
+            }
+            Message::ExportIcsCalendar => {
+                if let Some(path) = rfd::FileDialog::new()
+                    .set_file_name("subradar-renewals.ics")
+                    .add_filter("iCalendar", &["ics"])
+                    .save_file()
+                {
+                    let now = Utc::now();
+                    let today = IsoDate::from_naive(now.date_naive());
+                    let ics = generate_ics_calendar(&self.subs, today, IsoTimestamp::from_utc(now));
+                    match std::fs::write(path, ics) {
+                        Ok(()) => {
+                            self.status_banner = Some("Exported .ics calendar.".to_string());
+                        }
+                        Err(err) => {
+                            self.status_banner = Some(format!("Failed to export .ics: {err}"));
+                        }
+                    }
+                }
+            }
+            Message::RefreshFx => {
+                if self.settings.strict_offline {
+                    self.fx_staleness = FxStalenessState::RefreshBlockedStrictOffline;
+                } else {
+                    self.fx_staleness = FxStalenessState::Refreshing;
+                    let guard = self.network_guard.clone();
+                    let strict = self.settings.strict_offline;
+                    return Task::perform(
+                        async move {
+                            fetch_daily_fx(&guard, strict, IsoTimestamp::from_utc(Utc::now()))
+                                .await
+                                .map_err(|e| e.to_string())
+                        },
+                        Message::FxRefreshed,
+                    );
+                }
+            }
+            Message::FxRefreshed(res) => match res {
+                Ok(snapshot) => {
+                    let _ = self.repo.save_fx_cache(&snapshot);
+                    self.fx = snapshot;
+                    self.fx_staleness =
+                        derive_fx_staleness(&self.fx, Utc::now(), self.settings.strict_offline);
+                }
+                Err(err) => {
+                    self.fx_staleness = FxStalenessState::RefreshFailed { last_error: err };
+                }
+            },
+            Message::ToggleMiniRadarMode => {
+                self.mini_radar_mode = !self.mini_radar_mode;
+                let size = if self.mini_radar_mode {
+                    Size::new(400.0, 480.0)
+                } else {
+                    Size::new(1280.0, 800.0)
+                };
+                return window::get_latest().and_then(move |id| window::resize(id, size));
+            }
+            Message::DismissOverlays => {
+                self.settings_open = false;
+                self.logo_shelf_open = false;
+                self.recording_hotkey = false;
+            }
+            Message::ScreenshotWaitDone => {
+                return window::get_latest()
+                    .and_then(|id| window::screenshot(id).map(Message::ScreenshotCaptured));
+            }
+            Message::ScreenshotCaptured(shot) => {
+                if let Some(runner) = &mut self.screenshot_runner {
+                    if let Some(filename) = runner.current_filename() {
+                        let out_path = runner.output_dir.join(filename);
+                        let is_light = self.settings.glass_preset.spec().is_light;
+                        let composited = composite_premul_over_studio_backdrop(
+                            shot.size.width,
+                            shot.size.height,
+                            &shot.bytes,
+                            is_light,
+                        );
+                        if let Err(err) = write_rgba_png(
+                            &out_path,
+                            shot.size.width,
+                            shot.size.height,
+                            &composited,
+                        ) {
+                            eprintln!("Screenshot write failed ({}): {err}", out_path.display());
+                        }
+                    }
+                    runner.step += 1;
+                    let mut extra_resize: Option<Task<Message>> = None;
+                    let mut wait_ms = 240u64;
+                    match runner.step {
+                        1 => {
+                            let obs = GlassPresetId::SmokedObsidian;
+                            self.settings.glass_preset = obs;
+                            self.settings.glass_uniforms = (&obs.spec()).into();
+                            self.settings.glass_accent = GlassAccentId::Coral;
+                            self.settings.radar_backdrop = false;
+                        }
+                        2 => {
+                            let wp = GlassPresetId::WarmPaper;
+                            self.settings.glass_preset = wp;
+                            self.settings.glass_uniforms = (&wp.spec()).into();
+                            self.settings.glass_accent = GlassAccentId::LiquidGlass;
+                            self.settings.radar_backdrop = false;
+                        }
+                        3 => {
+                            let lg = GlassPresetId::LiquidGlass;
+                            self.settings.glass_preset = lg;
+                            self.settings.glass_uniforms = (&lg.spec()).into();
+                            self.settings.glass_accent = GlassAccentId::Sky;
+                            self.settings.radar_backdrop = true;
+                            self.radar_sweep_spring.snap_immediate(0.35);
+                        }
+                        4 => {
+                            let lg = GlassPresetId::LiquidGlass;
+                            self.settings.glass_preset = lg;
+                            self.settings.glass_uniforms = (&lg.spec()).into();
+                            self.settings.glass_accent = GlassAccentId::LiquidGlass;
+                            self.settings.radar_backdrop = false;
+                            self.radar_sweep_spring.snap_immediate(0.0);
+                            self.settings_open = true;
+                            self.settings_tab = SettingsTab::General;
+                            self.logo_shelf_open = false;
+                        }
+                        5 => {
+                            self.settings.glass_accent = GlassAccentId::Coral;
+                            self.settings_open = true;
+                            self.settings_tab = SettingsTab::AppearanceAndGlass;
+                            self.logo_shelf_open = false;
+                        }
+                        6 => {
+                            self.settings.glass_accent = GlassAccentId::LiquidGlass;
+                            self.settings_open = true;
+                            self.settings_tab = SettingsTab::BackupAndData;
+                            self.logo_shelf_open = false;
+                        }
+                        7 => {
+                            self.settings_open = false;
+                            self.logo_shelf_open = true;
+                        }
+                        8 => {
+                            self.settings_open = false;
+                            self.logo_shelf_open = false;
+                            self.mini_radar_mode = true;
+                            self.viewport_size = [400.0, 480.0];
+                            extra_resize = Some(
+                                window::get_latest()
+                                    .and_then(|id| window::resize(id, Size::new(400.0, 480.0))),
+                            );
+                            wait_ms = 340;
+                        }
+                        _ => {
+                            return window::get_latest().and_then(window::close);
+                        }
+                    }
+                    let wait_task = Task::perform(
+                        async move {
+                            tokio::time::sleep(Duration::from_millis(wait_ms)).await;
+                        },
+                        |_| Message::ScreenshotWaitDone,
+                    );
+                    if let Some(resize_task) = extra_resize {
+                        return Task::batch([resize_task, wait_task]);
+                    }
+                    return wait_task;
+                }
+            }
+        }
+        Task::none()
+    }
+
+    pub fn appearance(&self, _theme: &iced::Theme) -> iced::application::Appearance {
+        iced::application::Appearance {
+            background_color: iced::Color::TRANSPARENT,
+            text_color: if self.settings.glass_preset.spec().is_light {
+                crate::theme::palette::GRAPHITE
+            } else {
+                crate::theme::palette::PAPER
+            },
+        }
+    }
+
+    pub fn view(&self) -> Element<'_, Message> {
+        let tier = self.quality_ladder.effective_tier();
+
+        let time_sec = if self.pacer.needs_frame_subscription() {
+            self.start_instant.elapsed().as_secs_f32()
+        } else {
+            0.0
+        };
+
+        let uniforms = GlassUniforms::from_config(
+            self.settings.glass_preset,
+            &self.settings.glass_uniforms,
+            self.settings.glass_accent,
+            self.viewport_size,
+            [self.cursor_x.value, self.cursor_y.value],
+            self.settings.glass_uniforms.corner_radius.clamp(0.0, 28.0),
+            self.radar_sweep_spring.value,
+            time_sec,
+            self.settings.ascii_mode,
+            self.settings.radar_backdrop,
+            true,
+            tier.as_u32(),
+            false,
+        );
+
+        let theme = ResolvedTheme::from_preset_with_glass(
+            self.settings.glass_preset,
+            self.settings.glass_accent,
+            self.settings.text_scale,
+            self.settings.radar_backdrop,
+            uniforms,
+            tier,
+        );
+
+        let backdrop: Element<'_, Message> = if tier == EffectiveQualityTier::Tier3MatteObsidian {
+            container(Space::with_width(Length::Fill).height(Length::Fill))
+                .width(Length::Fill)
+                .height(Length::Fill)
+                .style({
+                    let bg = theme.base_canvas;
+                    move |_| container::Style {
+                        background: Some(bg.into()),
+                        ..Default::default()
+                    }
+                })
+                .into()
+        } else {
+            shader(LiquidGlassProgram { uniforms })
+                .width(Length::Fill)
+                .height(Length::Fill)
+                .into()
+        };
+
+        if self.mini_radar_mode {
+            return stack![
+                backdrop,
+                view_mini_radar(
+                    &theme,
+                    &self.settings,
+                    &self.subs,
+                    &self.fx,
+                    &self.quick_input
+                ),
+            ]
+            .into();
+        }
+
+        let titlebar = view_titlebar(
+            &theme,
+            &self.quick_input,
+            self.settings.strict_offline,
+            &self.fx_staleness,
+            self.settings_open,
+            self.reduced_motion,
+        );
+
+        let cockpit = view_cockpit(
+            &theme,
+            &self.settings,
+            &self.subs,
+            &self.fx,
+            self.cal_year,
+            self.cal_month,
+            self.selected_day,
+            self.show_all_radar,
+            self.last_defused_backup.is_some(),
+            self.reduced_motion,
+        );
+
+        let main_ui = iced::widget::column![titlebar, cockpit]
+            .width(Length::Fill)
+            .height(Length::Fill);
+
+        let mut layers: Vec<Element<'_, Message>> = vec![backdrop, main_ui.into()];
+
+        if let Some(preview) = &self.quick_preview {
+            let price = format_minor_amount(preview.amount_minor, preview.currency_code);
+            let pill = container(crate::ui::glass_card(
+                &theme,
+                text(format!(
+                    "Quick-Add: {} · {} · Press Enter to save",
+                    preview.name, price
+                ))
+                .size(theme.scale_font(14.0))
+                .color(theme.primary_ink),
+                [7, 16],
+                10.0,
+                GlassElevation::Pill,
+                GlassCardUniforms::active_accent(theme.accent),
+            ))
+            .width(Length::Fill)
+            .center_x(Length::Fill)
+            .padding([52, 0]);
+            layers.push(pill.into());
+        }
+
+        if let Some(banner) = &self.status_banner {
+            layers.push(
+                container(crate::ui::glass_card(
+                    &theme,
+                    text(banner)
+                        .size(theme.scale_font(13.0))
+                        .color(theme.primary_ink),
+                    [7, 14],
+                    10.0,
+                    GlassElevation::Pill,
+                    None,
+                ))
+                .width(Length::Fill)
+                .height(Length::Fill)
+                .align_x(iced::alignment::Horizontal::Center)
+                .align_y(iced::alignment::Vertical::Bottom)
+                .padding(16)
+                .into(),
+            );
+        }
+
+        if self.logo_shelf_open {
+            layers.push(view_logo_shelf(
+                &theme,
+                &self.logo_shelf_search,
+                self.logo_shelf_cat,
+                self.reduced_motion,
+            ));
+        }
+
+        if self.settings_open {
+            layers.push(view_settings(
+                &theme,
+                &self.settings,
+                self.settings_tab,
+                tier,
+                &self.currency_search,
+                &self.hourly_rate_input,
+                &self.quiet_start_input,
+                &self.quiet_end_input,
+                self.recording_hotkey,
+                self.hotkey.conflict_banner.as_deref(),
+                self.reduced_motion,
+                &self.fx_staleness,
+            ));
+        }
+
+        if matches!(
+            self.settings.tutorial_step,
+            GuidedTutorialStep::Step1AddFirstBill
+                | GuidedTutorialStep::Step2HomeCurrencyAndHours
+                | GuidedTutorialStep::Step3TrialBombAndCancelUrl
+                | GuidedTutorialStep::Step4GlassTunerAndHotkey
+        ) && !self.settings_open
+            && !self.logo_shelf_open
+        {
+            layers.push(view_tutorial_overlay(
+                &theme,
+                self.settings.tutorial_step,
+                &self.settings.global_hotkey,
+            ));
+        }
+
+        stack(layers).into()
+    }
+
+    pub fn subscription(&self) -> IcedSub<Message> {
+        let mut subs = vec![
+            iced::event::listen_with(|event, _status, _id| match event {
+                iced::Event::Keyboard(kev) => {
+                    if let keyboard::Event::KeyPressed { key, modifiers, .. } = &kev {
+                        if modifiers.control()
+                            && matches!(key, keyboard::Key::Character(c) if c.eq_ignore_ascii_case("k"))
+                        {
+                            return Some(Message::FocusQuickInput);
+                        }
+                        if modifiers.control()
+                            && matches!(key, keyboard::Key::Character(c) if c.eq_ignore_ascii_case("z"))
+                        {
+                            return Some(Message::UndoLastDefuse);
+                        }
+                        if *key == keyboard::Key::Named(keyboard::key::Named::Escape) {
+                            return Some(Message::DismissOverlays);
+                        }
+                    }
+                    Some(Message::KeyEvent(kev))
+                }
+                iced::Event::Mouse(iced::mouse::Event::CursorMoved { position }) => {
+                    Some(Message::WindowMovedOrCursor(position))
+                }
+                iced::Event::Window(window::Event::Resized(size)) => {
+                    Some(Message::WindowResized(size))
+                }
+                _ => None,
+            }),
+            iced::time::every(Duration::from_millis(120)).map(|_| Message::PlatformPollTick),
+            iced::time::every(Duration::from_secs(900)).map(|_| Message::ToastCheckTick),
+        ];
+
+        if self.pacer.needs_frame_subscription() {
+            subs.push(window::frames().map(Message::FrameTick));
+        }
+
+        IcedSub::batch(subs)
+    }
+}
+
+pub(crate) fn read_bounded_utf8_file(
+    path: &std::path::Path,
+    max_bytes: u64,
+) -> Result<String, String> {
+    use std::io::Read;
+
+    let meta = std::fs::metadata(path).map_err(|e| format!("cannot stat file: {e}"))?;
+    if meta.len() > max_bytes {
+        return Err(format!(
+            "file exceeds {} MiB limit ({} bytes)",
+            max_bytes / (1024 * 1024),
+            meta.len()
+        ));
+    }
+    let file = std::fs::File::open(path).map_err(|e| format!("cannot open file: {e}"))?;
+    let mut buf = String::new();
+    file.take(max_bytes + 1)
+        .read_to_string(&mut buf)
+        .map_err(|e| format!("cannot read UTF-8 JSON: {e}"))?;
+    if buf.len() as u64 > max_bytes {
+        return Err(format!(
+            "file exceeds {} MiB limit",
+            max_bytes / (1024 * 1024)
+        ));
+    }
+    Ok(buf)
+}
+
+#[allow(dead_code)]
+pub(crate) fn apply_sync_outcome_to_repo(
+    repo: &SqliteRepo,
+    settings: &mut UserSettings,
+    outcome: &SyncOutcome,
+) -> Result<usize, String> {
+    for sub in &outcome.merged_subscriptions {
+        repo.upsert_subscription(sub).map_err(|e| e.to_string())?;
+    }
+    settings.synced = outcome.merged_settings.clone();
+    repo.save_user_settings(settings)
+        .map_err(|e| e.to_string())?;
+    Ok(outcome.merged_subscriptions.len())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use subradar_core::domain::settings::{AlertSchedule, HoursOfWorkConfig, ThemeMode};
+
+    #[test]
+    fn apply_sync_outcome_persists_subscriptions_and_settings() {
+        let repo = SqliteRepo::open_in_memory().expect("in-memory sqlite");
+        let now = IsoTimestamp::parse("2026-12-13T12:00:00Z").unwrap();
+        let mut settings = UserSettings::default_new(now);
+
+        let sub = Subscription {
+            id: SubscriptionId::new_v4(),
+            name: "Synced Spotify".to_string(),
+            service_slug: None,
+            category: ServiceCategory::Music,
+            amount_minor: MinorUnitAmount::new(14900).unwrap(),
+            currency_code: IsoCurrencyCode::parse("PHP").unwrap(),
+            cycle: BillingCycle::Monthly {
+                day_of_month: 15,
+                anchor_date: IsoDate::parse("2026-12-15").unwrap(),
+            },
+            status: SubscriptionStatus::Active,
+            cancel_url: None,
+            cancel_steps_hint: None,
+            notes: String::new(),
+            brand_color: HexColor::parse("#6E8A6A").unwrap(),
+            created_at: now,
+            updated_at: now,
+            deleted_at: None,
+        };
+
+        let merged_settings = subradar_core::domain::settings::SyncedUserSettings {
+            home_currency: IsoCurrencyCode::parse("PHP").unwrap(),
+            theme: ThemeMode::Paper,
+            hours_of_work: HoursOfWorkConfig {
+                enabled: true,
+                hourly_rate_minor: Some(PositiveHourlyRateMinor::new(25000).unwrap()),
+            },
+            alerts: AlertSchedule::disabled("Asia/Manila"),
+            updated_at: now,
+        };
+
+        let outcome = SyncOutcome {
+            merged_subscriptions: vec![sub.clone()],
+            merged_settings: merged_settings.clone(),
+        };
+
+        let count = apply_sync_outcome_to_repo(&repo, &mut settings, &outcome).unwrap();
+        assert_eq!(count, 1);
+        assert_eq!(settings.synced, merged_settings);
+
+        let stored_subs = repo.list_active_subscriptions().unwrap();
+        assert_eq!(stored_subs.len(), 1);
+        assert_eq!(stored_subs[0].name, "Synced Spotify");
+
+        let stored_settings = repo.load_user_settings().unwrap().unwrap();
+        assert_eq!(stored_settings.synced, merged_settings);
+    }
+}

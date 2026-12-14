@@ -1,0 +1,15 @@
+[workspace]
+resolver = "2"
+members = ["crates/subradar-core", "crates/subradar-desktop"]
+
+[workspace.package]
+version = "1.0.0"
+edition = "2021"
+license = "MIT"
+
+[profile.release]
+opt-level = "z"
+lto = "fat"
+codegen-units = 1
+strip = "symbols"
+panic = "abort"
