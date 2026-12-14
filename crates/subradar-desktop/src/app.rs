@@ -4,7 +4,7 @@ use chrono::{Datelike, NaiveDate, Utc};
 use iced::keyboard;
 use iced::widget::{container, shader, stack, text, text_input, Space};
 use iced::{window, Element, Length, Size, Subscription as IcedSub, Task};
-use subradar_core::catalog::services::CATALOG_SERVICES;
+use subradar_core::catalog::services::CatalogRegistry;
 use subradar_core::domain::ids::{
     HexColor, IsoCurrencyCode, IsoDate, IsoTimestamp, MinorUnitAmount, PositiveHourlyRateMinor,
     SafeHttpUrl, ServiceSlug, SubscriptionId,
@@ -526,7 +526,8 @@ impl AppState {
                 self.logo_shelf_cat = cat;
             }
             Message::AddFromCatalog(slug) => {
-                if let Some(svc) = CATALOG_SERVICES.iter().find(|s| s.slug == slug) {
+                if let Some(svc) = CatalogRegistry::embedded_static().find_by_slug(&slug) {
+                    let plan = CatalogRegistry::primary_plan(svc);
                     let now_utc = Utc::now();
                     let now_ts = IsoTimestamp::from_utc(now_utc);
                     let today = NaiveDate::from_ymd_opt(
@@ -536,19 +537,20 @@ impl AppState {
                     )
                     .unwrap_or_else(|| now_utc.date_naive());
                     let anchor = IsoDate::from_naive(today);
-                    let amount = MinorUnitAmount::new(svc.default_price_minor)
+                    let amount = MinorUnitAmount::new(plan.default_price_minor)
                         .unwrap_or(MinorUnitAmount::ZERO);
-                    let cycle = if let Some(days) = svc.default_trial_days {
+                    let cycle = if let Some(days) = plan.trial_days {
                         BillingCycle::Trial {
                             duration_days: days,
                             trial_ends_on: IsoDate::from_naive(
                                 today + chrono::Duration::days(i64::from(days)),
                             ),
-                            post_trial_cycle: svc.default_cycle,
+                            post_trial_cycle: plan.cycle,
                             post_trial_amount_minor: amount,
+                            auto_renews: plan.trial_auto_renews,
                         }
                     } else {
-                        match svc.default_cycle {
+                        match plan.cycle {
                             RecurringCycleKind::Weekly => BillingCycle::Weekly {
                                 anchor_date: anchor,
                             },
@@ -569,22 +571,22 @@ impl AppState {
                     };
                     let sub = Subscription {
                         id: SubscriptionId::new_v4(),
-                        name: svc.name.to_string(),
-                        service_slug: ServiceSlug::parse(svc.slug).ok(),
+                        name: svc.name.clone(),
+                        service_slug: ServiceSlug::parse(&svc.slug).ok(),
                         category: svc.category,
-                        amount_minor: if svc.default_trial_days.is_some() {
+                        amount_minor: if plan.trial_days.is_some() {
                             MinorUnitAmount::ZERO
                         } else {
                             amount
                         },
-                        currency_code: IsoCurrencyCode::parse(svc.default_currency)
+                        currency_code: IsoCurrencyCode::parse(&plan.default_currency)
                             .unwrap_or(self.settings.synced.home_currency),
                         cycle,
                         status: SubscriptionStatus::Active,
-                        cancel_url: SafeHttpUrl::parse(svc.cancel_url).ok(),
-                        cancel_steps_hint: Some(svc.cancel_steps_hint.to_string()),
+                        cancel_url: SafeHttpUrl::parse(&svc.cancel_url).ok(),
+                        cancel_steps_hint: Some(svc.cancel_steps_hint.clone()),
                         notes: String::new(),
-                        brand_color: HexColor::parse(svc.brand_color)
+                        brand_color: HexColor::parse(&svc.brand_color)
                             .unwrap_or_else(|_| HexColor::parse("#1F1E1C").unwrap()),
                         created_at: now_ts,
                         updated_at: now_ts,

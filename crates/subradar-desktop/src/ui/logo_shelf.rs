@@ -1,6 +1,6 @@
 use iced::widget::{button, column, container, row, scrollable, text, text_input, Space};
 use iced::{Alignment, Element, Length, Padding};
-use subradar_core::catalog::services::CATALOG_SERVICES;
+use subradar_core::catalog::services::CatalogRegistry;
 use subradar_core::domain::ids::{IsoCurrencyCode, MinorUnitAmount};
 use subradar_core::domain::subscription::ServiceCategory;
 use subradar_core::fx::convert::format_minor_amount;
@@ -113,7 +113,8 @@ pub fn view_logo_shelf<'a>(
     .style(segmented_well_style(theme, well_r));
 
     let q = search_query.trim().to_ascii_lowercase();
-    let filtered: Vec<_> = CATALOG_SERVICES
+    let filtered: Vec<_> = CatalogRegistry::embedded_static()
+        .services()
         .iter()
         .filter(|svc| {
             if let Some(cat) = selected_category {
@@ -138,26 +139,27 @@ pub fn view_logo_shelf<'a>(
     for chunk in filtered.chunks(3) {
         let mut r = row![].spacing(8);
         for svc in chunk {
-            let price_label = IsoCurrencyCode::parse(svc.default_currency)
+            let plan = CatalogRegistry::primary_plan(svc);
+            let price_label = IsoCurrencyCode::parse(&plan.default_currency)
                 .ok()
                 .and_then(|c| {
-                    MinorUnitAmount::new(svc.default_price_minor)
+                    MinorUnitAmount::new(plan.default_price_minor)
                         .ok()
                         .map(|m| format_minor_amount(m, c))
                 })
-                .unwrap_or_else(|| svc.default_currency.to_string());
+                .unwrap_or_else(|| plan.default_currency.clone());
 
             let card_btn = button(
                 row![
                     brand_icon_widget(
-                        Some(svc.slug),
-                        svc.brand_color,
-                        svc.monogram,
+                        Some(svc.slug.as_str()),
+                        svc.brand_color.as_str(),
+                        svc.monogram.as_str(),
                         26.0,
                         theme.spec.is_light,
                     ),
                     column![
-                        text(svc.name)
+                        text(svc.name.as_str())
                             .size(theme.scale_font(15.0))
                             .font(font_medium())
                             .color(theme.primary_ink),
@@ -183,7 +185,7 @@ pub fn view_logo_shelf<'a>(
                 theme.primary_ink,
                 well_r,
             ))
-            .on_press(Message::AddFromCatalog(svc.slug.to_string()));
+            .on_press(Message::AddFromCatalog(svc.slug.clone()));
 
             r = r.push(card_btn);
         }

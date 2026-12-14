@@ -137,6 +137,7 @@ pub fn run_due_toast_checks(
         let (alert_type, title, body) = match &sub.cycle {
             BillingCycle::Trial {
                 post_trial_amount_minor,
+                auto_renews: true,
                 ..
             } => match derive_trial_fuse(sub, now_utc) {
                 TrialState::EndingSoon {

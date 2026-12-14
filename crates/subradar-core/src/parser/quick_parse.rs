@@ -1,13 +1,13 @@
 use chrono::{Datelike, NaiveDate};
 
-use crate::catalog::services::{CatalogService, CATALOG_SERVICES};
+use crate::catalog::services::{CatalogRegistry, CatalogService};
 use crate::domain::billing_math::{add_days, days_in_month};
 use crate::domain::ids::{
     HexColor, IsoCurrencyCode, IsoDate, MinorUnitAmount, SafeHttpUrl, ServiceSlug,
 };
 use crate::domain::settings::palette;
 use crate::domain::subscription::{BillingCycle, RecurringCycleKind, ServiceCategory};
-use crate::fx::convert::to_minor_units;
+use crate::fx::convert::{to_minor_units, FxRateSnapshot};
 use crate::fx::currencies::is_known_currency_code;
 
 #[derive(Debug, Clone, PartialEq)]
@@ -483,10 +483,10 @@ fn extract_explicit_currency_amount(
     None
 }
 
-fn match_catalog_in_text(
+fn match_catalog_in_text<'a>(
     text: &str,
-    catalog: &'static [CatalogService],
-) -> Option<&'static CatalogService> {
+    catalog: &'a [CatalogService],
+) -> Option<&'a CatalogService> {
     let lower = text.trim().to_ascii_lowercase();
     if lower.is_empty() {
         return None;
@@ -509,8 +509,8 @@ fn match_catalog_in_text(
     let padded = format!(" {lower} ");
     for s in &sorted {
         let mut names: Vec<&str> = Vec::with_capacity(1 + s.aliases.len());
-        names.push(s.name);
-        names.extend_from_slice(s.aliases);
+        names.push(s.name.as_str());
+        names.extend(s.aliases.iter().map(String::as_str));
         names.sort_by_key(|a| std::cmp::Reverse(a.len()));
         for candidate in names {
             let needle = format!(" {} ", candidate.to_ascii_lowercase());
@@ -540,12 +540,43 @@ pub fn parse_quick_input(
     default_currency: IsoCurrencyCode,
     today: IsoDate,
 ) -> Result<ParsedSubscriptionDraft, QuickParseError> {
-    parse_quick_input_with_catalog(raw, CATALOG_SERVICES, default_currency, today)
+    parse_quick_input_with_catalog(
+        raw,
+        CatalogRegistry::embedded_static().services(),
+        default_currency,
+        today,
+    )
+}
+
+pub fn parse_quick_input_with_registry(
+    raw: &str,
+    registry: &CatalogRegistry,
+    fx: &FxRateSnapshot,
+    default_currency: IsoCurrencyCode,
+    today: IsoDate,
+) -> Result<ParsedSubscriptionDraft, QuickParseError> {
+    parse_quick_input_inner(
+        raw,
+        registry.services(),
+        Some((default_currency, fx)),
+        default_currency,
+        today,
+    )
 }
 
 pub fn parse_quick_input_with_catalog(
     raw: &str,
-    catalog: &'static [CatalogService],
+    catalog: &[CatalogService],
+    default_currency: IsoCurrencyCode,
+    today: IsoDate,
+) -> Result<ParsedSubscriptionDraft, QuickParseError> {
+    parse_quick_input_inner(raw, catalog, None, default_currency, today)
+}
+
+fn parse_quick_input_inner(
+    raw: &str,
+    catalog: &[CatalogService],
+    fx_ctx: Option<(IsoCurrencyCode, &FxRateSnapshot)>,
     default_currency: IsoCurrencyCode,
     today: IsoDate,
 ) -> Result<ParsedSubscriptionDraft, QuickParseError> {
@@ -633,28 +664,35 @@ pub fn parse_quick_input_with_catalog(
         pre_matched_catalog.or_else(|| match_catalog_in_text(&remaining_name, catalog));
 
     if let Some(svc) = matched_catalog {
-        if let Ok(slug) = ServiceSlug::parse(svc.slug) {
+        if let Ok(slug) = ServiceSlug::parse(&svc.slug) {
             tokens.push(QuickToken::CatalogMatch {
                 slug,
-                raw: svc.name.to_string(),
+                raw: svc.name.clone(),
             });
         }
     } else {
         tokens.push(QuickToken::RemainderName(remaining_name.clone()));
     }
 
+    let primary_plan = matched_catalog.map(CatalogRegistry::primary_plan);
+    let resolved_plan_price =
+        primary_plan.and_then(|plan| fx_ctx.map(|(home, fx)| plan.resolve_price(home, fx)));
+
     let currency_code = parsed_currency
-        .or_else(|| matched_catalog.and_then(|s| IsoCurrencyCode::parse(s.default_currency).ok()))
+        .or_else(|| resolved_plan_price.map(|r| r.currency))
+        .or_else(|| primary_plan.and_then(|p| IsoCurrencyCode::parse(&p.default_currency).ok()))
         .unwrap_or(default_currency);
 
     let resolved_cycle_kind = parsed_cycle_kind
-        .or_else(|| matched_catalog.map(|s| s.default_cycle))
+        .or_else(|| primary_plan.map(|p| p.cycle))
         .unwrap_or(RecurringCycleKind::Monthly);
 
     let amount_minor = if let Some(major) = parsed_major {
         to_minor_units(major, currency_code).map_err(|_| QuickParseError::InvalidAmount)?
-    } else if let Some(svc) = matched_catalog {
-        MinorUnitAmount::new(svc.default_price_minor).unwrap_or(MinorUnitAmount::ZERO)
+    } else if let Some(resolved) = resolved_plan_price {
+        resolved.amount_minor
+    } else if let Some(plan) = primary_plan {
+        MinorUnitAmount::new(plan.default_price_minor).unwrap_or(MinorUnitAmount::ZERO)
     } else {
         MinorUnitAmount::ZERO
     };
@@ -668,9 +706,11 @@ pub fn parse_quick_input_with_catalog(
         let trial_ends_on = add_days(today, i64::from(days));
         let post_trial_amount_minor = if parsed_major.is_some() {
             amount_minor
+        } else if let Some(resolved) = resolved_plan_price {
+            resolved.amount_minor
         } else {
-            matched_catalog
-                .and_then(|s| MinorUnitAmount::new(s.default_price_minor).ok())
+            primary_plan
+                .and_then(|p| MinorUnitAmount::new(p.default_price_minor).ok())
                 .unwrap_or(MinorUnitAmount::ZERO)
         };
         (
@@ -679,6 +719,7 @@ pub fn parse_quick_input_with_catalog(
                 trial_ends_on,
                 post_trial_cycle: resolved_cycle_kind,
                 post_trial_amount_minor,
+                auto_renews: primary_plan.is_none_or(|p| p.trial_auto_renews),
             },
             MinorUnitAmount::ZERO,
         )
@@ -705,7 +746,7 @@ pub fn parse_quick_input_with_catalog(
     };
 
     let name = matched_catalog
-        .map(|s| s.name.to_string())
+        .map(|s| s.name.clone())
         .unwrap_or_else(|| remaining_name.clone());
 
     let confidence =
@@ -717,14 +758,14 @@ pub fn parse_quick_input_with_catalog(
             ParseConfidence::Low
         };
 
-    let service_slug = matched_catalog.and_then(|s| ServiceSlug::parse(s.slug).ok());
+    let service_slug = matched_catalog.and_then(|s| ServiceSlug::parse(&s.slug).ok());
     let category = matched_catalog
         .map(|s| s.category)
         .unwrap_or(ServiceCategory::Other);
-    let cancel_url = matched_catalog.and_then(|s| SafeHttpUrl::parse(s.cancel_url).ok());
-    let cancel_steps_hint = matched_catalog.map(|s| s.cancel_steps_hint.to_string());
+    let cancel_url = matched_catalog.and_then(|s| SafeHttpUrl::parse(&s.cancel_url).ok());
+    let cancel_steps_hint = matched_catalog.map(|s| s.cancel_steps_hint.clone());
     let brand_color = matched_catalog
-        .and_then(|s| HexColor::parse(s.brand_color).ok())
+        .and_then(|s| HexColor::parse(&s.brand_color).ok())
         .unwrap_or_else(|| deterministic_brand_color(&remaining_name));
 
     Ok(ParsedSubscriptionDraft {

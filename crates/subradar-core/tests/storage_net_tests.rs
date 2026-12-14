@@ -267,7 +267,7 @@ fn sqlite_v1_to_v2_migration_maps_graphite_frost_and_adds_v2_columns() {
     }
 
     let repo = SqliteRepo::open(&path).unwrap();
-    assert_eq!(repo.schema_version().unwrap(), 2);
+    assert_eq!(repo.schema_version().unwrap(), 3);
 
     let loaded = repo.load_user_settings().unwrap().unwrap();
     assert_eq!(loaded.glass_preset, GlassPresetId::LiquidGlass);

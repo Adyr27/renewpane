@@ -63,6 +63,7 @@ pub fn seed_preview_subscriptions(now_utc: DateTime<Utc>) -> Vec<Subscription> {
                 trial_ends_on: trial_end,
                 post_trial_cycle: RecurringCycleKind::Monthly,
                 post_trial_amount_minor: MinorUnitAmount::new(149900).unwrap(),
+                auto_renews: true,
             },
             status: SubscriptionStatus::Active,
             cancel_url: Some(SafeHttpUrl::parse("https://account.adobe.com/plans").unwrap()),

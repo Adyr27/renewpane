@@ -26,6 +26,17 @@ pub enum TrialState {
     Defused(DefuseReason),
 }
 
+pub fn is_trial_bomb(sub: &Subscription) -> bool {
+    super::billing_math::is_committed_subscription(sub)
+        && matches!(
+            sub.cycle,
+            BillingCycle::Trial {
+                auto_renews: true,
+                ..
+            }
+        )
+}
+
 pub fn derive_trial_fuse(sub: &Subscription, now: DateTime<Utc>) -> TrialState {
     let BillingCycle::Trial { trial_ends_on, .. } = &sub.cycle else {
         return TrialState::NotTrial;

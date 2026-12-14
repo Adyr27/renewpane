@@ -1,7 +1,7 @@
 use chrono::{Datelike, NaiveDate, Utc};
 use iced::widget::{button, column, container, row, scrollable, text, Space};
 use iced::{Alignment, Border, Color, Element, Length, Padding};
-use subradar_core::catalog::services::CATALOG_SERVICES;
+use subradar_core::catalog::services::CatalogRegistry;
 use subradar_core::domain::billing_math::{
     compute_committed_monthly_total_minor, compute_committed_yearly_total_minor, days_in_month,
     format_hours_of_work, get_next_7_days_radar, get_next_billing_date, is_committed_subscription,
@@ -253,8 +253,8 @@ pub fn view_cockpit<'a>(
                     let monogram = sub
                         .service_slug
                         .as_ref()
-                        .and_then(|sl| CATALOG_SERVICES.iter().find(|c| c.slug == sl.as_str()))
-                        .map(|c| c.monogram)
+                        .and_then(|sl| CatalogRegistry::embedded_static().find_by_slug(sl.as_str()))
+                        .map(|c| c.monogram.as_str())
                         .unwrap_or("S");
                     icons_row = icons_row.push(brand_icon_widget(
                         sub.service_slug.as_ref().map(|s| s.as_str()),

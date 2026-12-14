@@ -1,6 +1,6 @@
 use crate::domain::billing_math::{add_days, get_next_billing_date, is_committed_subscription};
 use crate::domain::ids::{IsoDate, IsoTimestamp};
-use crate::domain::subscription::{BillingCycle, Subscription};
+use crate::domain::subscription::{BillingCycle, CustomIntervalUnit, Subscription};
 use crate::fx::convert::format_minor_amount;
 
 pub fn escape_ics_text(value: &str) -> String {
@@ -54,13 +54,22 @@ fn to_compact_date(date: IsoDate) -> String {
     date.format_iso().replace('-', "")
 }
 
-fn cycle_rrule(cycle: &BillingCycle) -> Option<&'static str> {
+fn cycle_rrule(cycle: &BillingCycle) -> Option<String> {
     match cycle {
         BillingCycle::Trial { .. } => None,
-        BillingCycle::Weekly { .. } => Some("RRULE:FREQ=WEEKLY"),
-        BillingCycle::Monthly { .. } => Some("RRULE:FREQ=MONTHLY"),
-        BillingCycle::Quarterly { .. } => Some("RRULE:FREQ=MONTHLY;INTERVAL=3"),
-        BillingCycle::Yearly { .. } => Some("RRULE:FREQ=YEARLY"),
+        BillingCycle::Weekly { .. } => Some("RRULE:FREQ=WEEKLY".to_string()),
+        BillingCycle::Monthly { .. } => Some("RRULE:FREQ=MONTHLY".to_string()),
+        BillingCycle::Quarterly { .. } => Some("RRULE:FREQ=MONTHLY;INTERVAL=3".to_string()),
+        BillingCycle::Yearly { .. } => Some("RRULE:FREQ=YEARLY".to_string()),
+        BillingCycle::CustomInterval { every, unit, .. } => {
+            let interval = (*every).max(1);
+            let freq = match unit {
+                CustomIntervalUnit::Days => "DAILY",
+                CustomIntervalUnit::Weeks => "WEEKLY",
+                CustomIntervalUnit::Months => "MONTHLY",
+            };
+            Some(format!("RRULE:FREQ={freq};INTERVAL={interval}"))
+        }
     }
 }
 
@@ -87,23 +96,31 @@ pub fn generate_ics_calendar(
         let dt_start = to_compact_date(due);
         let dt_end = to_compact_date(add_days(due, 1));
 
-        let is_trial = matches!(sub.cycle, BillingCycle::Trial { .. });
-        let due_amount = match sub.cycle {
+        let (is_trial, auto_renews, due_amount) = match sub.cycle {
             BillingCycle::Trial {
                 post_trial_amount_minor,
+                auto_renews,
                 ..
-            } => post_trial_amount_minor,
-            _ => sub.amount_minor,
+            } => (true, auto_renews, post_trial_amount_minor),
+            _ => (false, false, sub.amount_minor),
         };
         let formatted_amount = format_minor_amount(due_amount, sub.currency_code);
         let summary = if is_trial {
-            format!("Trial Bomb: {} ({formatted_amount} after trial)", sub.name)
+            if auto_renews {
+                format!("Trial Bomb: {} ({formatted_amount} after trial)", sub.name)
+            } else {
+                format!("Free Trial Ends: {} (auto-stops)", sub.name)
+            }
         } else {
             format!("{} ({formatted_amount})", sub.name)
         };
 
         let mut desc_parts = vec![if is_trial {
-            format!("Free trial ends on {due}. Post-trial charge: {formatted_amount}.")
+            if auto_renews {
+                format!("Free trial ends on {due}. Post-trial charge: {formatted_amount}.")
+            } else {
+                format!("Free trial ends on {due}. Stops automatically with no charge.")
+            }
         } else {
             format!("Subscription renewal: {formatted_amount}.")
         }];
@@ -129,7 +146,7 @@ pub fn generate_ics_calendar(
         )));
 
         if let Some(rrule) = cycle_rrule(&sub.cycle) {
-            lines.push(rrule.to_string());
+            lines.push(rrule);
         }
 
         lines.push("BEGIN:VALARM".to_string());
