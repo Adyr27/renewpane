@@ -1,4 +1,5 @@
 /target
+marketing/
 **/*.rs.bk
 *.db
 *.db-wal
