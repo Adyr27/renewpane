@@ -129,11 +129,16 @@ pub fn view_titlebar<'a>(
         }
     });
 
+    let keycap_ink = if theme.spec.is_light {
+        GRAPHITE
+    } else {
+        with_alpha(theme.primary_ink, 0.90)
+    };
     let keycap = container(
         text("Ctrl+K")
             .size(theme.scale_font(13.0))
             .font(font_medium())
-            .color(with_alpha(theme.primary_ink, 0.84)),
+            .color(keycap_ink),
     )
     .padding([2, 7])
     .style({
@@ -181,11 +186,11 @@ pub fn view_titlebar<'a>(
     .padding([5, 12])
     .style(gliding_item_button_style(
         if settings_open {
-            theme.accent_text()
+            theme.capsule_text()
         } else {
             theme.primary_ink
         },
-        theme.accent_text(),
+        theme.capsule_text(),
     ))
     .on_press(Message::ToggleSettings);
 

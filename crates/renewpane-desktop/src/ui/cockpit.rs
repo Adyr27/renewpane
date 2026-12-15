@@ -103,7 +103,7 @@ pub fn view_cockpit<'a>(
     .padding([6, 12])
     .style(gliding_item_button_style(
         if !hours_mode {
-            theme.accent_text()
+            theme.capsule_text()
         } else {
             theme.muted_ink
         },
@@ -119,7 +119,7 @@ pub fn view_cockpit<'a>(
     .padding([6, 12])
     .style(gliding_item_button_style(
         if hours_mode {
-            theme.accent_text()
+            theme.capsule_text()
         } else {
             theme.muted_ink
         },
@@ -155,14 +155,14 @@ pub fn view_cockpit<'a>(
                     .padding([6, 12])
                     .style(gliding_item_button_style(
                         theme.primary_ink,
-                        theme.accent_text()
+                        theme.capsule_text()
                     ))
                     .on_press(Message::PrevMonth),
                 button(text(">").size(theme.scale_font(15.0)).font(font_semibold()))
                     .padding([6, 12])
                     .style(gliding_item_button_style(
                         theme.primary_ink,
-                        theme.accent_text()
+                        theme.capsule_text()
                     ))
                     .on_press(Message::NextMonth),
             ]

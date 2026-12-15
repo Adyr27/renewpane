@@ -104,7 +104,7 @@ impl ResolvedTheme {
                 if self.spec.is_light {
                     with_alpha(GRAPHITE, 0.16)
                 } else {
-                    with_alpha(PAPER, 0.22)
+                    with_alpha(PAPER, 0.94)
                 }
             }
         }
@@ -117,13 +117,21 @@ impl ResolvedTheme {
                 if self.spec.is_light {
                     with_alpha(GRAPHITE, 0.58)
                 } else {
-                    with_alpha(PAPER, 0.48)
+                    PAPER
                 }
             }
         }
     }
 
     pub fn accent_text(&self) -> Color {
+        if self.spec.is_light || self.accent.hex().is_none() {
+            GRAPHITE
+        } else {
+            PAPER
+        }
+    }
+
+    pub fn capsule_text(&self) -> Color {
         if self.spec.is_light {
             GRAPHITE
         } else {
@@ -214,17 +222,25 @@ impl ResolvedTheme {
         &self,
         radius: f32,
     ) -> impl Fn(&iced::Theme, iced::widget::button::Status) -> iced::widget::button::Style {
+        let is_neutral_dark = self.accent.hex().is_none() && !self.spec.is_light;
         let bg = self.accent_color();
         let border_col = self.accent_border();
         let text_col = self.accent_text();
         move |_, status| {
             let factor = match status {
-                iced::widget::button::Status::Hovered => 1.12,
+                iced::widget::button::Status::Hovered => {
+                    if is_neutral_dark {
+                        1.08
+                    } else {
+                        1.12
+                    }
+                }
                 iced::widget::button::Status::Pressed => 0.90,
                 _ => 1.0,
             };
+            let max_a = if is_neutral_dark { 1.0 } else { 0.92 };
             let adj = Color {
-                a: (bg.a * factor).clamp(0.0, 0.92),
+                a: (bg.a * factor).clamp(0.0, max_a),
                 ..bg
             };
             iced::widget::button::Style {

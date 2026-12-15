@@ -135,7 +135,7 @@ pub fn view_settings<'a>(
         .width(Length::Fill)
         .style(gliding_item_button_style(
             if is_active {
-                theme.accent_text()
+                theme.capsule_text()
             } else {
                 theme.muted_ink
             },
@@ -418,7 +418,7 @@ fn view_general_tab<'a>(
             .padding([7, 16])
             .style(gliding_item_button_style(
                 if active {
-                    theme.accent_text()
+                    theme.capsule_text()
                 } else {
                     theme.muted_ink
                 },
@@ -653,7 +653,7 @@ fn view_general_tab<'a>(
                     .padding([6, 12])
                     .style(gliding_item_button_style(
                         if close_min {
-                            theme.accent_text()
+                            theme.capsule_text()
                         } else {
                             theme.muted_ink
                         },
@@ -672,7 +672,7 @@ fn view_general_tab<'a>(
                     .padding([6, 12])
                     .style(gliding_item_button_style(
                         if !close_min {
-                            theme.accent_text()
+                            theme.capsule_text()
                         } else {
                             theme.muted_ink
                         },
@@ -1018,7 +1018,7 @@ fn view_appearance_tab<'a>(
             .padding([6, 6])
             .style(gliding_item_button_style(
                 if active {
-                    theme.accent_text()
+                    theme.capsule_text()
                 } else {
                     theme.muted_ink
                 },
@@ -1082,7 +1082,7 @@ fn view_appearance_tab<'a>(
             .padding([6, 4])
             .style(gliding_item_button_style(
                 if active {
-                    theme.accent_text()
+                    theme.capsule_text()
                 } else {
                     theme.muted_ink
                 },
@@ -1148,7 +1148,7 @@ fn view_appearance_tab<'a>(
             ]
             .align_y(Alignment::Center),
             row![
-                text("Cursor Specular Track")
+                text("Cursor Glow")
                     .size(theme.scale_font(16.0))
                     .color(theme.primary_ink),
                 Space::with_width(Length::Fill),
@@ -1160,6 +1160,7 @@ fn view_appearance_tab<'a>(
             .align_y(Alignment::Center),
         ]
         .spacing(5),
+        Space::with_height(6),
         column![
             section_heading(theme, "Glass Material"),
             slider_row(
