@@ -8,6 +8,23 @@ if (-not $env:JAVA_HOME) {
   }
 }
 
+$envFile = if ($env:RENEWPANE_ENV_FILE) { $env:RENEWPANE_ENV_FILE } else {
+  $dir = (Resolve-Path "$PSScriptRoot\..").Path
+  while ($dir -and -not (Test-Path (Join-Path $dir '.env'))) {
+    $parent = Split-Path -Parent $dir
+    if ($parent -eq $dir) { $dir = $null } else { $dir = $parent }
+  }
+  if ($dir) { Join-Path $dir '.env' } else { '' }
+}
+if ((-not $env:RENEWPANE_STORE_PASSWORD -or -not $env:RENEWPANE_KEY_PASSWORD) -and $envFile -and (Test-Path $envFile)) {
+  foreach ($line in [System.IO.File]::ReadLines($envFile)) {
+    if ($line -match '^\s*(RENEWPANE_STORE_PASSWORD|RENEWPANE_KEY_PASSWORD)\s*=\s*(.+?)\s*$') {
+      $val = $Matches[2].Trim('"').Trim("'")
+      [System.Environment]::SetEnvironmentVariable($Matches[1], $val, 'Process')
+    }
+  }
+}
+
 $keyProps = Join-Path $PSScriptRoot '..\android\key.properties'
 if (-not (Test-Path $keyProps) -or -not $env:RENEWPANE_STORE_PASSWORD -or -not $env:RENEWPANE_KEY_PASSWORD) {
   throw 'Missing mobile/android/key.properties or RENEWPANE_STORE_PASSWORD / RENEWPANE_KEY_PASSWORD environment variables.'
