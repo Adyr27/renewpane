@@ -128,6 +128,9 @@ pub fn run_due_toast_checks(
     let mut sent_count = 0usize;
 
     for sub in subs {
+        if renewpane_core::domain::samples::is_sample_bill(&sub.id) {
+            continue;
+        }
         if !is_committed_subscription(sub) {
             continue;
         }
@@ -316,5 +319,25 @@ mod tests {
         let specs_no_url = build_toast_action_specs(&sub, AlertType::TrialBomb1d, due);
         assert!(specs_no_url.cancel_url.is_none());
         assert!(parse_snooze_button_arg("invalid").is_none());
+    }
+
+    #[test]
+    fn run_due_toast_checks_skips_sample_bills() {
+        let repo = SqliteRepo::open_in_memory().expect("in-memory sqlite");
+        let now_utc = chrono::DateTime::parse_from_rfc3339("2026-12-15T12:00:00Z")
+            .unwrap()
+            .with_timezone(&Utc);
+        let today = IsoDate::from_naive(now_utc.date_naive());
+        let now_ts = IsoTimestamp::from_utc(now_utc);
+        let catalog = renewpane_core::catalog::services::CatalogRegistry::embedded();
+        let home = renewpane_core::domain::ids::IsoCurrencyCode::parse("USD").unwrap();
+        let samples = renewpane_core::domain::samples::sample_bills(today, home, &catalog, now_ts);
+        for s in &samples {
+            repo.upsert_subscription(s).unwrap();
+        }
+
+        // Even with quiet hours off and Netflix due in 3 days, sample bills never trigger toasts.
+        let sent = run_due_toast_checks(&repo, &samples, now_utc, None, None);
+        assert_eq!(sent, 0);
     }
 }

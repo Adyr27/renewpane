@@ -41,6 +41,9 @@ impl ScreenshotRunner {
             9 => Some("10-showcase-custom.png"),
             10 => Some("12-showcase-icon-picker.png"),
             11 => Some("11-showcase-miniradar.png"),
+            12 => Some("13-onboarding-currency.png"),
+            13 => Some("14-onboarding-theme.png"),
+            14 => Some("15-onboarding-first-bill.png"),
             _ => None,
         }
     }

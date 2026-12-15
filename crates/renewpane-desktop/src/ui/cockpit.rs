@@ -1183,8 +1183,71 @@ pub fn view_cockpit<'a>(
     .width(Length::Fill)
     .height(Length::Fill);
 
-    let right_rail = column![trial_card, radar_card, queue_card]
-        .spacing(14)
+    let active_sample_count = subs
+        .iter()
+        .filter(|s| {
+            s.deleted_at.is_none() && renewpane_core::domain::samples::is_sample_bill(&s.id)
+        })
+        .count();
+
+    let sample_banner: Option<Element<'a, Message>> = if active_sample_count > 0 {
+        let label = if active_sample_count == 1 {
+            "You are looking at 1 sample bill.".to_string()
+        } else {
+            format!("You are looking at {active_sample_count} sample bills.")
+        };
+        let bg = with_alpha(theme.recessed_well, 0.72);
+        let border_col = theme.hairline;
+        Some(
+            container(
+                row![
+                    text(label)
+                        .size(theme.scale_font(14.0))
+                        .font(font_medium())
+                        .color(theme.primary_ink),
+                    Space::with_width(Length::Fill),
+                    button(
+                        text("Clear samples")
+                            .size(theme.scale_font(13.0))
+                            .font(font_semibold())
+                            .color(theme.primary_ink)
+                    )
+                    .height(Length::Fixed(34.0))
+                    .padding([5, 12])
+                    .style(pill_button_style(
+                        theme.recessed_well,
+                        theme.primary_ink,
+                        small_r,
+                    ))
+                    .on_press(Message::ClearSampleBills),
+                ]
+                .spacing(10)
+                .align_y(Alignment::Center),
+            )
+            .padding([10, 14])
+            .width(Length::Fill)
+            .style(move |_| container::Style {
+                background: Some(bg.into()),
+                border: Border {
+                    color: border_col,
+                    width: 1.0,
+                    radius: card_r.into(),
+                },
+                ..Default::default()
+            })
+            .into(),
+        )
+    } else {
+        None
+    };
+
+    let mut right_rail_col = column![trial_card].spacing(14);
+    if let Some(banner) = sample_banner {
+        right_rail_col = right_rail_col.push(banner);
+    }
+    let right_rail = right_rail_col
+        .push(radar_card)
+        .push(queue_card)
         .width(Length::FillPortion(40))
         .height(Length::Fill);
 

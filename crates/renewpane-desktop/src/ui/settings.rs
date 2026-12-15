@@ -109,6 +109,7 @@ pub fn view_settings<'a>(
     catalog: &'a CatalogRegistry,
     catalog_refresh_state: &'a CatalogRefreshUiState,
     update_state: &'a UpdateUiState,
+    has_active_samples: bool,
 ) -> Element<'a, Message> {
     let tabs: [(SettingsTab, &'static str); 3] = [
         (SettingsTab::General, "General"),
@@ -252,6 +253,7 @@ pub fn view_settings<'a>(
             hotkey_conflict,
             reduced_motion,
             update_state,
+            has_active_samples,
         ),
         SettingsTab::AppearanceAndGlass => view_appearance_tab(theme, settings, reduced_motion),
         SettingsTab::BackupAndData => view_backup_tab(
@@ -330,6 +332,7 @@ fn view_general_tab<'a>(
     hotkey_conflict: Option<&'a str>,
     reduced_motion: bool,
     update_state: &'a UpdateUiState,
+    has_active_samples: bool,
 ) -> Element<'a, Message> {
     let ctrl_r = theme.control_radius();
     let well_r = theme.well_radius();
@@ -525,7 +528,7 @@ fn view_general_tab<'a>(
     .spacing(8)
     .align_y(Alignment::Center);
 
-    let everyday_section = column![
+    let mut everyday_section = column![
         section_heading(theme, "Display, Updates & Alerts"),
         row![
             text("Text Size")
@@ -578,12 +581,12 @@ fn view_general_tab<'a>(
         ]
         .align_y(Alignment::Center),
         row![
-            text("Welcome Guide")
+            text("Setup guide")
                 .size(theme.scale_font(16.0))
                 .color(theme.primary_ink),
             Space::with_width(Length::Fill),
             button(
-                text("Replay Guide")
+                text("Replay setup guide")
                     .size(theme.scale_font(14.0))
                     .font(font_medium())
                     .color(theme.primary_ink)
@@ -595,11 +598,37 @@ fn view_general_tab<'a>(
                 theme.primary_ink,
                 ctrl_r
             ))
-            .on_press(Message::ReplayTutorial),
+            .on_press(Message::ReplayOnboarding),
         ]
         .align_y(Alignment::Center),
     ]
     .spacing(14);
+
+    if has_active_samples {
+        everyday_section = everyday_section.push(
+            row![
+                text("Sample bills")
+                    .size(theme.scale_font(16.0))
+                    .color(theme.primary_ink),
+                Space::with_width(Length::Fill),
+                button(
+                    text("Clear sample bills")
+                        .size(theme.scale_font(14.0))
+                        .font(font_medium())
+                        .color(theme.primary_ink)
+                )
+                .height(Length::Fixed(40.0))
+                .padding([8, 16])
+                .style(pill_button_style(
+                    theme.recessed_well,
+                    theme.primary_ink,
+                    ctrl_r
+                ))
+                .on_press(Message::ClearSampleBills),
+            ]
+            .align_y(Alignment::Center),
+        );
+    }
 
     // Collapsed Advanced Section
     let adv_toggle_btn = button(

@@ -12,8 +12,10 @@ use renewpane_core::domain::ids::{
     HexColor, IsoCurrencyCode, IsoDate, IsoTimestamp, PositiveHourlyRateMinor, ServiceSlug,
     SubscriptionId,
 };
+use renewpane_core::domain::samples::{is_sample_bill, sample_bill_uuid_ids, sample_bills};
 use renewpane_core::domain::settings::{
-    AppCloseBehavior, GlassAccentId, GlassPresetId, GuidedTutorialStep, TextScale, UserSettings,
+    AppCloseBehavior, GlassAccentId, GlassPresetId, OnboardingStep, TextScale, ThemeMode,
+    UserSettings,
 };
 use renewpane_core::domain::subscription::{Subscription, SubscriptionStatus};
 use renewpane_core::domain::trial_fuse::{mark_subscription_cancelled, queue_subscription_cancel};
@@ -67,7 +69,7 @@ use crate::ui::cockpit::view_cockpit;
 use crate::ui::mini_radar::view_mini_radar;
 use crate::ui::settings::{view_settings, CatalogRefreshUiState};
 use crate::ui::titlebar::{quick_input_id, view_titlebar};
-use crate::ui::tutorial::{next_tutorial_step, prev_tutorial_step, view_tutorial_overlay};
+use crate::ui::tutorial::view_onboarding_overlay;
 use crate::ui::update_banner::{view_update_banner, UpdateUiState};
 
 pub struct AppState {
@@ -150,7 +152,7 @@ impl AppState {
         };
 
         let subs = if is_screenshot_mode {
-            settings.tutorial_step = GuidedTutorialStep::Completed;
+            settings.onboarding_step = OnboardingStep::Completed;
             settings.glass_preset = GlassPresetId::LiquidGlass;
             settings.glass_uniforms = (&GlassPresetId::LiquidGlass.spec()).into();
             settings.glass_accent = GlassAccentId::LiquidGlass;
@@ -306,7 +308,7 @@ impl AppState {
     fn current_semver() -> SemVer {
         SemVer::parse_stable(env!("CARGO_PKG_VERSION")).unwrap_or(SemVer {
             major: 1,
-            minor: 2,
+            minor: 3,
             patch: 0,
         })
     }
@@ -977,6 +979,10 @@ impl AppState {
                 let now_ts = IsoTimestamp::from_utc(Utc::now());
                 if submit_add_bill_modal(&mut self.add_bill_modal, &self.repo, today, now_ts) {
                     self.reload_subs();
+                    if self.settings.onboarding_step == OnboardingStep::FirstBill {
+                        self.settings.onboarding_step = OnboardingStep::Completed;
+                        self.persist_settings();
+                    }
                     self.trigger_radar_sweep();
                 }
             }
@@ -988,6 +994,11 @@ impl AppState {
             Message::SelectPreset(id) => {
                 self.settings.glass_preset = id;
                 self.settings.glass_uniforms = (&id.spec()).into();
+                self.settings.synced.theme = if id.spec().is_light {
+                    ThemeMode::Paper
+                } else {
+                    ThemeMode::Cockpit
+                };
                 self.persist_settings();
                 self.pacer.wake(now_inst);
             }
@@ -1042,22 +1053,86 @@ impl AppState {
                 self.pacer.wake(now_inst);
             }
 
-            // Welcome Guide
-            Message::TutorialNext => {
-                self.settings.tutorial_step = next_tutorial_step(self.settings.tutorial_step);
+            // Onboarding Setup Guide
+            Message::OnboardingNext => {
+                self.settings.onboarding_step = self.settings.onboarding_step.next();
                 self.persist_settings();
             }
-            Message::TutorialBack => {
-                self.settings.tutorial_step = prev_tutorial_step(self.settings.tutorial_step);
+            Message::OnboardingBack => {
+                self.settings.onboarding_step = self.settings.onboarding_step.prev();
                 self.persist_settings();
             }
-            Message::TutorialSkip => {
-                self.settings.tutorial_step = GuidedTutorialStep::Skipped;
+            Message::OnboardingSkip => {
+                self.settings.onboarding_step = OnboardingStep::Skipped;
                 self.persist_settings();
             }
-            Message::ReplayTutorial => {
-                self.settings.tutorial_step = GuidedTutorialStep::Step1AddFirstBill;
+            Message::OnboardingPickCurrency(code) => {
+                if let Ok(c) = IsoCurrencyCode::parse(&code) {
+                    self.settings.synced.home_currency = c;
+                    self.persist_settings();
+                }
+            }
+            Message::OnboardingCurrencySearch(q) => {
+                self.currency_search = q;
+            }
+            Message::OnboardingPickPreset(id) => {
+                self.settings.glass_preset = id;
+                self.settings.glass_uniforms = (&id.spec()).into();
+                self.settings.synced.theme = if id.spec().is_light {
+                    ThemeMode::Paper
+                } else {
+                    ThemeMode::Cockpit
+                };
+                self.persist_settings();
+                self.pacer.wake(now_inst);
+            }
+            Message::OnboardingPickAccent(accent) => {
+                self.settings.glass_accent = accent;
+                self.persist_settings();
+                self.pacer.wake(now_inst);
+            }
+            Message::OnboardingAddFirstBill => {
+                let default_due = default_due_date_for_selection(
+                    self.cal_year,
+                    self.cal_month,
+                    self.selected_day,
+                );
+                self.add_bill_modal = Some(AddBillModalState::new(
+                    self.settings.synced.home_currency,
+                    default_due,
+                ));
                 self.settings_open = false;
+            }
+            Message::OnboardingLoadSamples => {
+                let today = IsoDate::from_naive(Local::now().date_naive());
+                let now_ts = IsoTimestamp::from_utc(Utc::now());
+                let samples = sample_bills(
+                    today,
+                    self.settings.synced.home_currency,
+                    &self.catalog,
+                    now_ts,
+                );
+                for sub in &samples {
+                    let _ = self.repo.upsert_subscription(sub);
+                }
+                self.reload_subs();
+                self.settings.onboarding_step = OnboardingStep::Completed;
+                self.persist_settings();
+                self.status_banner = Some("Sample bills added. Clear them anytime.".to_string());
+                self.trigger_radar_sweep();
+            }
+            Message::ClearSampleBills => {
+                let ids = sample_bill_uuid_ids();
+                let now_ts = IsoTimestamp::from_utc(Utc::now());
+                let _ = self.repo.soft_delete_many(&ids, now_ts);
+                self.reload_subs();
+                self.status_banner = Some("Sample bills cleared.".to_string());
+                self.trigger_radar_sweep();
+            }
+            Message::ReplayOnboarding => {
+                self.settings.onboarding_step = OnboardingStep::PickCurrency;
+                self.settings_open = false;
+                self.currency_search.clear();
                 self.persist_settings();
             }
 
@@ -1195,6 +1270,12 @@ impl AppState {
                                             Some(format!("Backup save failed: {err}"));
                                     } else {
                                         self.settings.synced = outcome.merged_settings;
+                                        if self.settings.onboarding_step
+                                            == OnboardingStep::FirstBill
+                                        {
+                                            self.settings.onboarding_step =
+                                                OnboardingStep::Completed;
+                                        }
                                         self.persist_settings();
                                         self.reload_subs();
                                         self.status_banner = Some(format!(
@@ -1455,9 +1536,16 @@ impl AppState {
                 return window::get_latest().and_then(move |id| window::resize(id, size));
             }
             Message::DismissOverlays => {
-                self.settings_open = false;
-                self.add_bill_modal = None;
-                self.recording_hotkey = false;
+                if self.recording_hotkey {
+                    self.recording_hotkey = false;
+                } else if self.add_bill_modal.is_some() {
+                    self.add_bill_modal = None;
+                } else if self.settings_open {
+                    self.settings_open = false;
+                } else if self.settings.onboarding_step.is_active() {
+                    self.settings.onboarding_step = OnboardingStep::Skipped;
+                    self.persist_settings();
+                }
             }
             Message::ScreenshotWaitDone => {
                 return window::get_latest()
@@ -1604,7 +1692,32 @@ impl AppState {
                             );
                             wait_ms = 340;
                         }
+                        12 => {
+                            let lg = GlassPresetId::LiquidGlass;
+                            self.mini_radar_mode = false;
+                            self.settings_open = false;
+                            self.add_bill_modal = None;
+                            self.currency_search.clear();
+                            self.settings.glass_preset = lg;
+                            self.settings.glass_uniforms = (&lg.spec()).into();
+                            self.settings.glass_accent = GlassAccentId::LiquidGlass;
+                            self.settings.radar_backdrop = false;
+                            self.settings.onboarding_step = OnboardingStep::PickCurrency;
+                            self.viewport_size = [1280.0, 800.0];
+                            extra_resize = Some(
+                                window::get_latest()
+                                    .and_then(|id| window::resize(id, Size::new(1280.0, 800.0))),
+                            );
+                            wait_ms = 340;
+                        }
+                        13 => {
+                            self.settings.onboarding_step = OnboardingStep::PickTheme;
+                        }
+                        14 => {
+                            self.settings.onboarding_step = OnboardingStep::FirstBill;
+                        }
                         _ => {
+                            self.settings.onboarding_step = OnboardingStep::Completed;
                             return window::get_latest().and_then(window::close);
                         }
                     }
@@ -1787,6 +1900,11 @@ impl AppState {
             ));
         }
 
+        let has_active_samples = self
+            .subs
+            .iter()
+            .any(|s| s.deleted_at.is_none() && is_sample_bill(&s.id));
+
         if self.settings_open {
             layers.push(view_settings(
                 &theme,
@@ -1802,22 +1920,19 @@ impl AppState {
                 &self.catalog,
                 &self.catalog_refresh_state,
                 &self.update_state,
+                has_active_samples,
             ));
         }
 
-        if matches!(
-            self.settings.tutorial_step,
-            GuidedTutorialStep::Step1AddFirstBill
-                | GuidedTutorialStep::Step2HomeCurrencyAndHours
-                | GuidedTutorialStep::Step3TrialBombAndCancelUrl
-                | GuidedTutorialStep::Step4GlassTunerAndHotkey
-        ) && !self.settings_open
+        if self.settings.onboarding_step.is_active()
+            && !self.settings_open
             && self.add_bill_modal.is_none()
         {
-            layers.push(view_tutorial_overlay(
+            layers.push(view_onboarding_overlay(
                 &theme,
-                self.settings.tutorial_step,
-                &self.settings.global_hotkey,
+                &self.settings,
+                &self.currency_search,
+                &self.catalog,
             ));
         }
 
@@ -2100,5 +2215,92 @@ mod tests {
             saved[0].updated_at.to_rfc3339_utc(),
             "2026-12-15T18:30:00.000Z"
         );
+    }
+
+    #[test]
+    fn onboarding_flow_supports_live_updates_add_bill_and_samples() {
+        let (mut state, _) = AppState::boot_with_screenshot_dir(Some(
+            std::env::temp_dir().join("renewpane_onboarding_flow_test"),
+        ));
+        assert_eq!(state.settings.onboarding_step, OnboardingStep::Completed);
+
+        // Replay setup guide starts at PickCurrency and closes Settings
+        state.settings_open = true;
+        let _ = state.update(Message::ReplayOnboarding);
+        assert!(!state.settings_open);
+        assert_eq!(state.settings.onboarding_step, OnboardingStep::PickCurrency);
+
+        // Step 1: pick currency live-persists
+        let _ = state.update(Message::OnboardingPickCurrency("PHP".to_string()));
+        assert_eq!(state.settings.synced.home_currency.as_str(), "PHP");
+        assert_eq!(
+            state
+                .repo
+                .load_user_settings()
+                .unwrap()
+                .unwrap()
+                .synced
+                .home_currency
+                .as_str(),
+            "PHP"
+        );
+
+        // Step 2: pick preset & accent live-persists and updates synced.theme
+        let _ = state.update(Message::OnboardingNext);
+        assert_eq!(state.settings.onboarding_step, OnboardingStep::PickTheme);
+        let _ = state.update(Message::OnboardingPickPreset(GlassPresetId::WarmPaper));
+        assert_eq!(state.settings.glass_preset, GlassPresetId::WarmPaper);
+        assert_eq!(state.settings.synced.theme, ThemeMode::Paper);
+        let _ = state.update(Message::OnboardingPickAccent(GlassAccentId::Coral));
+        assert_eq!(state.settings.glass_accent, GlassAccentId::Coral);
+
+        // Step 3: opening Add Bill hides overlay; closing without saving brings it back
+        let _ = state.update(Message::OnboardingNext);
+        assert_eq!(state.settings.onboarding_step, OnboardingStep::FirstBill);
+        let _ = state.update(Message::OnboardingAddFirstBill);
+        assert!(state.add_bill_modal.is_some());
+        let _ = state.update(Message::DismissOverlays);
+        assert!(state.add_bill_modal.is_none());
+        assert_eq!(state.settings.onboarding_step, OnboardingStep::FirstBill);
+
+        // Loading 3 sample bills completes onboarding and sets banner; clearing removes samples
+        let _ = state.update(Message::OnboardingLoadSamples);
+        assert_eq!(state.settings.onboarding_step, OnboardingStep::Completed);
+        assert_eq!(
+            state.status_banner.as_deref(),
+            Some("Sample bills added. Clear them anytime.")
+        );
+        let sample_count = state.subs.iter().filter(|s| is_sample_bill(&s.id)).count();
+        assert_eq!(sample_count, 3);
+
+        let _ = state.update(Message::ClearSampleBills);
+        assert_eq!(
+            state.subs.iter().filter(|s| is_sample_bill(&s.id)).count(),
+            0
+        );
+
+        // Submitting Add Bill while on FirstBill marks onboarding Completed
+        let _ = state.update(Message::ReplayOnboarding);
+        let _ = state.update(Message::OnboardingNext);
+        let _ = state.update(Message::OnboardingNext);
+        assert_eq!(state.settings.onboarding_step, OnboardingStep::FirstBill);
+        let _ = state.update(Message::OnboardingAddFirstBill);
+        let _ = state.update(Message::AddBillStartCustom);
+        let _ = state.update(Message::AddBillNameChanged("Internet".to_string()));
+        let _ = state.update(Message::AddBillPriceChanged("49.99".to_string()));
+        let _ = state.update(Message::AddBillSubmit);
+        assert!(state.add_bill_modal.is_none());
+        assert_eq!(state.settings.onboarding_step, OnboardingStep::Completed);
+    }
+
+    #[test]
+    fn onboarding_escape_skips_active_step_only_when_no_modal_open() {
+        let (mut state, _) = AppState::boot_with_screenshot_dir(Some(
+            std::env::temp_dir().join("renewpane_onboarding_esc_test"),
+        ));
+        let _ = state.update(Message::ReplayOnboarding);
+        assert_eq!(state.settings.onboarding_step, OnboardingStep::PickCurrency);
+        let _ = state.update(Message::DismissOverlays);
+        assert_eq!(state.settings.onboarding_step, OnboardingStep::Skipped);
     }
 }

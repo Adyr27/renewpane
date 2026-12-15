@@ -12,7 +12,7 @@
 <p><strong>Subscriptions &amp; Free Trials, Offline.</strong></p>
 
 <p>
-  <a href="https://github.com/Adyr27/renewpane/releases/latest"><img src="https://img.shields.io/badge/Download-Windows_10_%2F_11-E2664B?style=flat-square" alt="Download for Windows 10 and 11"></a>
+  <a href="https://github.com/Adyr27/renewpane/releases/latest"><img src="https://img.shields.io/badge/Download_v1.3.0-Windows_%26_Android-E2664B?style=flat-square" alt="Download Renewpane v1.3.0 for Windows and Android"></a>
   <img src="https://img.shields.io/badge/Telemetry-Zero-6E8A6A?style=flat-square" alt="Zero Telemetry">
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-4C93C9?style=flat-square" alt="MIT License"></a>
 </p>
@@ -23,13 +23,14 @@
 
 Most bill trackers want your bank password, charge a monthly fee, or live in a noisy browser tab.
 
-**Renewpane** is a free Windows app that keeps every subscription, rent bill, utility, and free trial right on your own PC. It opens from a single file, asks for no account, and uses zero internet when you want it offline.
+**Renewpane** (v1.3.0) is a free app for Windows and Android that keeps every subscription, rent bill, utility, and free trial right on your own device. It asks for no account, shows no ads, and uses zero internet when you want it offline.
 
 ## What You Get
 
 - **Spot renewals early.** View your monthly calendar, 7-day upcoming list, and true monthly and yearly totals at a glance.
 - **Catch free trials in time.** See a clear countdown before a trial charges you, open its cancel page in one click, and mark it cancelled.
 - **Track real-life bills too.** Pick from 87 built-in services or add rent, power, water, insurance, or gym dues on any repeat schedule.
+- **Start fast on first launch.** Pick your currency, try live glass themes, and load 3 sample bills (removable in one click) or restore a `.json` backup.
 - **Keep everything private.** No login, no bank link, and no ads. Save or restore your list as a `.json` backup or export a `.ics` calendar anytime.
 
 ## Screenshots
@@ -47,15 +48,23 @@ Most bill trackers want your bank password, charge a monthly fee, or live in a n
   </table>
 </div>
 
-## Download for Windows
+## Download v1.3.0
 
-Works on **Windows 10 and Windows 11** (64-bit). No installer or admin password needed.
+### Windows (10 and 11, 64-bit)
+
+No installer or admin password needed.
 
 1. Download **`Renewpane.exe`** from the [Latest Release](https://github.com/Adyr27/renewpane/releases/latest).
 2. Put `Renewpane.exe` in a regular folder like `Desktop`, `Downloads`, or `Documents`, then double-click it to start.
 
 **If Windows shows a blue "Windows protected your PC" box:**
 Windows shows that message for almost any free app made by an independent developer without a paid Microsoft certificate. Click **More info**, then click **Run anyway**. You only do this once per version.
+
+### Android (8.0 and newer)
+
+1. Download **`Renewpane-android.apk`** from the [Latest Release](https://github.com/Adyr27/renewpane/releases/latest).
+2. Open the downloaded APK and allow installation from your browser or file manager if Android asks.
+3. Renewpane on Android runs the same local Rust engine, with local renewal reminders, a 4x2 home screen widget, payday bill splitting, and Privacy Frost.
 
 ## Privacy & Shortcuts
 

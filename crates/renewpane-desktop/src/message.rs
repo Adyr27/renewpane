@@ -118,11 +118,18 @@ pub enum Message {
     ToggleCursorTrack(bool),
     ResetActivePreset,
 
-    // Welcome Guide
-    TutorialNext,
-    TutorialBack,
-    TutorialSkip,
-    ReplayTutorial,
+    // Onboarding Setup Guide
+    OnboardingNext,
+    OnboardingBack,
+    OnboardingSkip,
+    OnboardingPickCurrency(String),
+    OnboardingCurrencySearch(String),
+    OnboardingPickPreset(GlassPresetId),
+    OnboardingPickAccent(GlassAccentId),
+    OnboardingAddFirstBill,
+    OnboardingLoadSamples,
+    ClearSampleBills,
+    ReplayOnboarding,
 
     // Simplified Settings & Windows Integration
     ToggleSettings,
