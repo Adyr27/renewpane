@@ -365,6 +365,7 @@ class _BillFormBodyState extends State<_BillFormBody> {
               const SizedBox(height: 8),
               Expanded(
                 child: SingleChildScrollView(
+                  padding: const EdgeInsets.only(top: 12),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [

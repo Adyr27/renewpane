@@ -547,7 +547,7 @@ fn view_step_first_bill<'a>(theme: &ResolvedTheme, ctrl_r: f32) -> Element<'a, M
     let muted_ink = theme.muted_ink;
     let primary_ink = theme.primary_ink;
     let restore_btn = button(
-        text("Restore a backup (.json)")
+        text("Load a backup file")
             .size(theme.scale_font(14.0))
             .font(font_medium()),
     )
@@ -593,7 +593,7 @@ fn view_step_first_bill<'a>(theme: &ResolvedTheme, ctrl_r: f32) -> Element<'a, M
             .size(theme.scale_font(22.0))
             .font(font_semibold())
             .color(theme.primary_ink),
-        text("Add a real bill now, or try 3 sample bills first. You can clear the samples with one tap.")
+        text("Add a real bill now, or try 3 sample bills first. You can clear the samples with one click.")
             .size(theme.scale_font(15.0))
             .color(theme.muted_ink),
         column![primary_btn, sample_btn].spacing(10),

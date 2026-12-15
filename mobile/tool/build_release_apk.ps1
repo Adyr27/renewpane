@@ -9,7 +9,7 @@ if (-not $env:JAVA_HOME) {
 }
 
 $keyProps = Join-Path $PSScriptRoot '..\android\key.properties'
-if (-not (Test-Path $keyProps) -and (-not $env:RENEWPANE_STORE_PASSWORD -or -not $env:RENEWPANE_KEY_PASSWORD)) {
+if (-not (Test-Path $keyProps) -or -not $env:RENEWPANE_STORE_PASSWORD -or -not $env:RENEWPANE_KEY_PASSWORD) {
   throw 'Missing mobile/android/key.properties or RENEWPANE_STORE_PASSWORD / RENEWPANE_KEY_PASSWORD environment variables.'
 }
 

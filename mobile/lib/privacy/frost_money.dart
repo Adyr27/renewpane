@@ -75,3 +75,91 @@ class FrostMoney extends StatelessWidget {
     );
   }
 }
+
+class FrostTrialText extends StatelessWidget {
+  const FrostTrialText(
+    this.text, {
+    super.key,
+    required this.tokens,
+    required this.frost,
+    this.amountText,
+    this.style,
+    this.maxLines,
+    this.overflow,
+  });
+
+  final String text;
+  final RpTokens tokens;
+  final bool frost;
+  final String? amountText;
+  final TextStyle? style;
+  final int? maxLines;
+  final TextOverflow? overflow;
+
+  static final RegExp _currencyAmountPattern = RegExp(
+    r'(?:[$€£¥₱₹₩₫฿₴₦₲₵₡]|(?:USD|PHP|EUR|GBP|JPY|CAD|AUD|SGD|KRW)\s?)\s*\d[\d,]*(?:\.\d+)?',
+  );
+
+  @override
+  Widget build(BuildContext context) {
+    final effectiveStyle =
+        style ?? Theme.of(context).textTheme.bodySmall ?? const TextStyle();
+    if (!frost) {
+      return Text(
+        text,
+        style: effectiveStyle,
+        maxLines: maxLines,
+        overflow: overflow,
+      );
+    }
+
+    String? priceToken;
+    int matchStart = -1;
+    if (amountText != null && amountText!.isNotEmpty) {
+      final idx = text.indexOf(amountText!);
+      if (idx >= 0) {
+        priceToken = amountText;
+        matchStart = idx;
+      }
+    }
+    if (priceToken == null) {
+      final m = _currencyAmountPattern.firstMatch(text);
+      if (m != null) {
+        priceToken = m.group(0);
+        matchStart = m.start;
+      }
+    }
+
+    if (priceToken == null || matchStart < 0) {
+      return Text(
+        text,
+        style: effectiveStyle,
+        maxLines: maxLines,
+        overflow: overflow,
+      );
+    }
+
+    final before = text.substring(0, matchStart);
+    final after = text.substring(matchStart + priceToken.length);
+    return Text.rich(
+      TextSpan(
+        style: effectiveStyle,
+        children: [
+          if (before.isNotEmpty) TextSpan(text: before),
+          WidgetSpan(
+            alignment: PlaceholderAlignment.middle,
+            child: FrostMoney(
+              priceToken,
+              tokens: tokens,
+              frost: true,
+              style: effectiveStyle,
+            ),
+          ),
+          if (after.isNotEmpty) TextSpan(text: after),
+        ],
+      ),
+      maxLines: maxLines,
+      overflow: overflow ?? TextOverflow.clip,
+    );
+  }
+}

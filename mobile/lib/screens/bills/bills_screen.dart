@@ -64,14 +64,14 @@ class BillsScreen extends StatelessWidget {
                       selected: ctrl.billsFilter == 'all',
                       onTap: () => ctrl.setBillsFilter(filter: 'all'),
                     ),
-                    const SizedBox(width: 8),
+                    const SizedBox(width: 6),
                     _FilterChip(
                       tokens: tokens,
                       label: 'Free trials (${bills.counts.trials})',
                       selected: ctrl.billsFilter == 'trials',
                       onTap: () => ctrl.setBillsFilter(filter: 'trials'),
                     ),
-                    const SizedBox(width: 8),
+                    const SizedBox(width: 6),
                     _FilterChip(
                       tokens: tokens,
                       label: 'To cancel (${bills.counts.cancelList})',
@@ -174,6 +174,9 @@ class _FilterChip extends StatelessWidget {
       selected: selected,
       selectedColor: tokens.accentFill,
       backgroundColor: tokens.cardBg,
+      visualDensity: VisualDensity.compact,
+      labelPadding: const EdgeInsets.symmetric(horizontal: 4),
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
       labelStyle: TextStyle(
         color: selected ? tokens.accentText : tokens.primaryInk,
         fontWeight: selected ? FontWeight.w600 : FontWeight.w400,
@@ -203,7 +206,7 @@ class _BillRow extends StatelessWidget {
   Widget build(BuildContext context) {
     return MatteCard(
       tokens: tokens,
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
       borderColor: sub.view.trialUrgent
           ? RpPalette.crimson600.withValues(alpha: 0.72)
           : tokens.hairline,
@@ -213,7 +216,6 @@ class _BillRow extends StatelessWidget {
           BrandIcon(slug: sub.view.iconSlug, tokens: tokens, size: 32),
           const SizedBox(width: 12),
           Expanded(
-            flex: 3,
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -249,20 +251,28 @@ class _BillRow extends StatelessWidget {
                   ],
                 ),
                 const SizedBox(height: 2),
-                Text(
-                  sub.view.isTrial
-                      ? (sub.view.trialText ?? sub.view.nextDueText)
-                      : 'Next due ${sub.view.nextDueText}, ${sub.view.cycleText}',
-                  style: Theme.of(context).textTheme.bodySmall,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                ),
+                sub.view.isTrial
+                    ? FrostTrialText(
+                        sub.view.trialText ?? sub.view.nextDueText,
+                        tokens: tokens,
+                        frost: frost,
+                        amountText: sub.view.amountText,
+                        style: Theme.of(context).textTheme.bodySmall,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      )
+                    : Text(
+                        'Next due ${sub.view.nextDueText}, ${sub.view.cycleText}',
+                        style: Theme.of(context).textTheme.bodySmall,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
               ],
             ),
           ),
-          const SizedBox(width: 10),
-          Flexible(
-            flex: 2,
+          const SizedBox(width: 12),
+          ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 120),
             child: FittedBox(
               fit: BoxFit.scaleDown,
               alignment: Alignment.centerRight,
@@ -270,6 +280,7 @@ class _BillRow extends StatelessWidget {
                 sub.view.amountText,
                 tokens: tokens,
                 frost: frost,
+                textAlign: TextAlign.end,
                 style: Theme.of(context)
                     .textTheme
                     .titleMedium

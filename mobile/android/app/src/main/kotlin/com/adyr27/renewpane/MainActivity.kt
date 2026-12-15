@@ -127,6 +127,10 @@ class MainActivity : FlutterActivity() {
                     }
                 }
                 "saveDocument" -> {
+                    if (pendingDocResult != null) {
+                        result.error("BUSY", "Another file picker is already open", null)
+                        return@setMethodCallHandler
+                    }
                     val fileName = call.argument<String>("fileName") ?: "renewpane-backup.json"
                     val content = call.argument<String>("content") ?: ""
                     pendingSaveContent = content
@@ -139,6 +143,10 @@ class MainActivity : FlutterActivity() {
                     startActivityForResult(intent, REQ_SAVE_DOC)
                 }
                 "openJsonDocument" -> {
+                    if (pendingDocResult != null) {
+                        result.error("BUSY", "Another file picker is already open", null)
+                        return@setMethodCallHandler
+                    }
                     pendingDocResult = result
                     val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
                         addCategory(Intent.CATEGORY_OPENABLE)

@@ -56,7 +56,8 @@ gradle.taskGraph.whenReady {
     val isRelease = allTasks.any { it.name.contains("Release") }
     if (isRelease &&
         (!rootProject.file("key.properties").exists() ||
-            System.getenv("RENEWPANE_STORE_PASSWORD").isNullOrEmpty())
+            System.getenv("RENEWPANE_STORE_PASSWORD").isNullOrEmpty() ||
+            System.getenv("RENEWPANE_KEY_PASSWORD").isNullOrEmpty())
     ) {
         throw GradleException(
             "Release keystore not set up. See mobile/README signing section. Never use debug keys for release."

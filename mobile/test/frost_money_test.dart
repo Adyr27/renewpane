@@ -47,4 +47,47 @@ void main() {
     expect(find.text('Renewpane'), findsOneWidget);
     expect(find.text('Prices hidden'), findsOneWidget);
   });
+
+  testWidgets('FrostTrialText masks renewal price when Privacy Frost is on',
+      (tester) async {
+    final tokens = RpTokens.resolve(
+      GlassPresetId.liquidGlass,
+      GlassAccentId.liquidGlass,
+    );
+    const trialText = 'Ends in 2 days, then \$59.99 a month';
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: Column(
+            children: [
+              FrostTrialText(
+                trialText,
+                tokens: tokens,
+                frost: false,
+                amountText: '\$59.99',
+              ),
+              FrostTrialText(
+                trialText,
+                tokens: tokens,
+                frost: true,
+                amountText: '\$59.99',
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+
+    // Only the unfrosted instance exposes '$59.99' in plain text; the frosted
+    // instance replaces it with a FrostMoney pill.
+    expect(find.textContaining('\$59.99'), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.byType(FrostTrialText).last,
+        matching: find.byType(FrostMoney),
+      ),
+      findsOneWidget,
+    );
+  });
 }

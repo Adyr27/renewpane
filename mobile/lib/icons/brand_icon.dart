@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import '../core/ffi/dto.dart';
@@ -25,8 +26,13 @@ class IconRegistry {
     if (entry == null) return null;
 
     var hex = entry.officialHex;
-    if (hex != null && !isLight && _isVeryDarkHex(hex)) {
-      hex = _colorToHex(fallbackInk);
+    if (hex != null) {
+      final lum = _relativeLuminance(hex);
+      if (!isLight && lum < 0.08) {
+        hex = _colorToHex(fallbackInk);
+      } else if (isLight && lum > 0.85) {
+        hex = _colorToHex(fallbackInk);
+      }
     }
     hex ??= _colorToHex(fallbackInk);
 
@@ -34,13 +40,15 @@ class IconRegistry {
     return _svgCache.putIfAbsent(key, () => entry.toSvgString(fillHex: hex!));
   }
 
-  static bool _isVeryDarkHex(String hex) {
+  static double _relativeLuminance(String hex) {
     final clean = hex.replaceFirst('#', '');
-    if (clean.length != 6) return false;
-    final r = int.tryParse(clean.substring(0, 2), radix: 16) ?? 255;
-    final g = int.tryParse(clean.substring(2, 4), radix: 16) ?? 255;
-    final b = int.tryParse(clean.substring(4, 6), radix: 16) ?? 255;
-    return (0.299 * r + 0.587 * g + 0.114 * b) < 42;
+    if (clean.length != 6) return 0.5;
+    final r = (int.tryParse(clean.substring(0, 2), radix: 16) ?? 255) / 255.0;
+    final g = (int.tryParse(clean.substring(2, 4), radix: 16) ?? 255) / 255.0;
+    final b = (int.tryParse(clean.substring(4, 6), radix: 16) ?? 255) / 255.0;
+    return 0.2126 * math.pow(r, 2.2) +
+        0.7152 * math.pow(g, 2.2) +
+        0.0722 * math.pow(b, 2.2);
   }
 
   static String _colorToHex(Color c) =>

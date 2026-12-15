@@ -66,6 +66,7 @@ class HomeScreen extends StatelessWidget {
             _TrialAlertCard(
               tokens: tokens,
               sub: trial,
+              frost: frost,
               onKeep: () => ctrl.keepTrialFromAlert(trial),
               onCancelIt: () => showBillDetailSheet(
                 context,
@@ -123,7 +124,7 @@ class HomeScreen extends StatelessWidget {
               MatteCard(
                 tokens: tokens,
                 padding:
-                    const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
+                    const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
                 onTap: () => showBillDetailSheet(context, sub: item.sub),
                 child: Row(
                   children: [
@@ -134,7 +135,6 @@ class HomeScreen extends StatelessWidget {
                     ),
                     const SizedBox(width: 12),
                     Expanded(
-                      flex: 3,
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
@@ -153,9 +153,9 @@ class HomeScreen extends StatelessWidget {
                         ],
                       ),
                     ),
-                    const SizedBox(width: 10),
-                    Flexible(
-                      flex: 2,
+                    const SizedBox(width: 12),
+                    ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 120),
                       child: FittedBox(
                         fit: BoxFit.scaleDown,
                         alignment: Alignment.centerRight,
@@ -163,6 +163,7 @@ class HomeScreen extends StatelessWidget {
                           item.amountDue.text,
                           tokens: tokens,
                           frost: frost,
+                          textAlign: TextAlign.end,
                           style:
                               Theme.of(context).textTheme.titleMedium?.copyWith(
                                     fontWeight: FontWeight.w600,
@@ -248,6 +249,7 @@ class _TrialAlertCard extends StatelessWidget {
   const _TrialAlertCard({
     required this.tokens,
     required this.sub,
+    required this.frost,
     required this.onKeep,
     required this.onCancelIt,
     required this.onTap,
@@ -255,6 +257,7 @@ class _TrialAlertCard extends StatelessWidget {
 
   final RpTokens tokens;
   final SubscriptionItem sub;
+  final bool frost;
   final VoidCallback onKeep;
   final VoidCallback onCancelIt;
   final VoidCallback onTap;
@@ -286,8 +289,11 @@ class _TrialAlertCard extends StatelessWidget {
                       overflow: TextOverflow.ellipsis,
                     ),
                     const SizedBox(height: 2),
-                    Text(
+                    FrostTrialText(
                       sub.view.trialText ?? 'Free trial',
+                      tokens: tokens,
+                      frost: frost,
+                      amountText: sub.view.amountText,
                       style: Theme.of(context).textTheme.bodySmall?.copyWith(
                             color: sub.view.trialUrgent
                                 ? RpPalette.crimson600
