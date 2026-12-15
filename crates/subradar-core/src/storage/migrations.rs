@@ -2,12 +2,14 @@ use chrono::Utc;
 use rusqlite::{params, Connection};
 use thiserror::Error;
 
-pub const LATEST_SCHEMA_VERSION: i64 = 2;
+pub const LATEST_SCHEMA_VERSION: i64 = 3;
 
 #[derive(Debug, Error)]
 pub enum MigrationError {
     #[error("sqlite migration error: {0}")]
     Sqlite(#[from] rusqlite::Error),
+    #[error("foreign key check failed after migration with {0} violation(s)")]
+    ForeignKeyViolation(i64),
 }
 
 const MIGRATION_V1_DDL: &str = r#"
@@ -149,6 +151,75 @@ DROP TABLE user_settings;
 ALTER TABLE user_settings_v2 RENAME TO user_settings;
 "#;
 
+const MIGRATION_V3_DDL: &str = r#"
+CREATE TABLE IF NOT EXISTS subscriptions (
+    id                TEXT PRIMARY KEY,
+    name              TEXT NOT NULL CHECK (length(trim(name)) BETWEEN 1 AND 80),
+    service_slug      TEXT,
+    category          TEXT NOT NULL CHECK (category IN (
+                        'streaming','music','ai','productivity','cloud','telecom',
+                        'gaming','fitness','news','shopping','other'
+                      )),
+    amount_minor      INTEGER NOT NULL CHECK (amount_minor >= 0),
+    currency_code     TEXT NOT NULL CHECK (length(currency_code) = 3),
+    cycle_json        TEXT NOT NULL,
+    status_json       TEXT NOT NULL,
+    cancel_url        TEXT CHECK (cancel_url IS NULL OR cancel_url LIKE 'http://%' OR cancel_url LIKE 'https://%'),
+    cancel_steps_hint TEXT CHECK (cancel_steps_hint IS NULL OR length(cancel_steps_hint) <= 300),
+    notes             TEXT NOT NULL DEFAULT '' CHECK (length(notes) <= 500),
+    brand_color       TEXT NOT NULL CHECK (length(brand_color) = 7 AND brand_color LIKE '#%'),
+    created_at        TEXT NOT NULL,
+    updated_at        TEXT NOT NULL,
+    deleted_at        TEXT
+);
+
+CREATE TABLE subscriptions_v3 (
+    id                TEXT PRIMARY KEY,
+    name              TEXT NOT NULL CHECK (length(trim(name)) BETWEEN 1 AND 80),
+    service_slug      TEXT,
+    category          TEXT NOT NULL CHECK (category IN (
+                        'streaming','music','ai','productivity','cloud','telecom',
+                        'gaming','fitness','news','shopping','housing','utilities',
+                        'family','insurance','transport','other'
+                      )),
+    amount_minor      INTEGER NOT NULL CHECK (amount_minor >= 0),
+    currency_code     TEXT NOT NULL CHECK (length(currency_code) = 3),
+    cycle_json        TEXT NOT NULL,
+    status_json       TEXT NOT NULL,
+    cancel_url        TEXT CHECK (cancel_url IS NULL OR cancel_url LIKE 'http://%' OR cancel_url LIKE 'https://%'),
+    cancel_steps_hint TEXT CHECK (cancel_steps_hint IS NULL OR length(cancel_steps_hint) <= 300),
+    notes             TEXT NOT NULL DEFAULT '' CHECK (length(notes) <= 500),
+    brand_color       TEXT NOT NULL CHECK (length(brand_color) = 7 AND brand_color LIKE '#%'),
+    created_at        TEXT NOT NULL,
+    updated_at        TEXT NOT NULL,
+    deleted_at        TEXT
+);
+
+INSERT INTO subscriptions_v3 (
+    id, name, service_slug, category, amount_minor, currency_code,
+    cycle_json, status_json, cancel_url, cancel_steps_hint, notes,
+    brand_color, created_at, updated_at, deleted_at
+)
+SELECT
+    id, name, service_slug, category, amount_minor, currency_code,
+    cycle_json, status_json, cancel_url, cancel_steps_hint, notes,
+    brand_color, created_at, updated_at, deleted_at
+FROM subscriptions;
+
+DROP TABLE subscriptions;
+ALTER TABLE subscriptions_v3 RENAME TO subscriptions;
+
+CREATE INDEX IF NOT EXISTS idx_subscriptions_updated ON subscriptions (updated_at DESC);
+CREATE INDEX IF NOT EXISTS idx_subscriptions_active ON subscriptions (id) WHERE deleted_at IS NULL;
+
+ALTER TABLE user_settings
+    ADD COLUMN auto_check_updates INTEGER NOT NULL DEFAULT 1 CHECK (auto_check_updates IN (0, 1));
+
+UPDATE user_settings
+SET ascii_mode = 0,
+    quality_tier_override = 'auto';
+"#;
+
 pub fn apply_migrations(conn: &mut Connection) -> Result<i64, MigrationError> {
     conn.execute_batch(
         "CREATE TABLE IF NOT EXISTS schema_migrations (
@@ -183,6 +254,33 @@ pub fn apply_migrations(conn: &mut Connection) -> Result<i64, MigrationError> {
             params![2_i64, now],
         )?;
         tx.commit()?;
+    }
+
+    if current < 3 {
+        // Must be disabled OUTSIDE the transaction so DROP TABLE subscriptions
+        // does not trigger ON DELETE CASCADE on alert_logs.
+        conn.execute_batch("PRAGMA foreign_keys = OFF;")?;
+        let res: Result<(), MigrationError> = (|| {
+            let tx = conn.transaction()?;
+            tx.execute_batch(MIGRATION_V3_DDL)?;
+            let fk_violations: i64 =
+                tx.query_row("SELECT count(*) FROM pragma_foreign_key_check", [], |row| {
+                    row.get(0)
+                })?;
+            if fk_violations != 0 {
+                return Err(MigrationError::ForeignKeyViolation(fk_violations));
+            }
+            let now = Utc::now().to_rfc3339_opts(chrono::SecondsFormat::Millis, true);
+            tx.execute(
+                "INSERT INTO schema_migrations (version, applied_at) VALUES (?1, ?2)",
+                params![3_i64, now],
+            )?;
+            tx.commit()?;
+            Ok(())
+        })();
+        let reenable = conn.execute_batch("PRAGMA foreign_keys = ON;");
+        res?;
+        reenable?;
     }
 
     let final_version: i64 = conn.query_row(

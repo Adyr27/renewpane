@@ -47,33 +47,33 @@ pub fn view_tutorial_overlay<'a>(
 
     let (badge, headline, body, primary_label, show_import, show_back) = match step {
         GuidedTutorialStep::Step1AddFirstBill => (
-            "STEP 1 OF 4 · QUICK-TYPE & SERVICES",
+            "STEP 1 OF 4",
             "Add your first bill",
-            "Type naturally like \"Adobe 7d trial\" or \"Netflix 549 PHP 14th\" in the top bar, or open Add Services.",
+            "Click + Add Bill to pick from 87 services or add rent, utilities, and custom bills. You can also type quickly in the top bar.",
             "Next",
             true,
             false,
         ),
         GuidedTutorialStep::Step2HomeCurrencyAndHours => (
-            "STEP 2 OF 4 · 160 CURRENCIES & HOURS",
-            "See cost in hours of work",
-            "Pick your home currency (160 supported, offline FX included) and flip to Hours-of-Work anytime.",
+            "STEP 2 OF 4",
+            "Pick your home currency",
+            "Choose from 160 currencies in Settings. You can also turn on Hours of Work under Advanced Settings.",
             "Next",
             false,
             true,
         ),
         GuidedTutorialStep::Step3TrialBombAndCancelUrl => (
-            "STEP 3 OF 4 · TRIAL BOMBS & CANCEL QUEUE",
-            "Defuse Trial Bombs fast",
-            "Free trials show a Crimson countdown fuse. One click opens the official cancel page and defuses the bomb.",
+            "STEP 3 OF 4",
+            "Catch free trials before they charge",
+            "Free trials show a clear countdown. Click Open Cancel Page to cancel on the provider site, then click Mark Cancelled.",
             "Next",
             false,
             true,
         ),
         GuidedTutorialStep::Step4GlassTunerAndHotkey => (
-            "STEP 4 OF 4 · APPEARANCE & MINI-RADAR",
-            "Customize glass & shortcut",
-            "Open Settings -> Appearance & Glass to tune transparency, accents, and themes live. Press your global shortcut anywhere in Windows to open Mini-Radar.",
+            "STEP 4 OF 4",
+            "Look, feel, and quick view",
+            "Open Settings → Appearance & Glass to tune transparency and themes live. Press your shortcut anytime to open Quick View.",
             "Start Using SubRadar",
             false,
             true,
@@ -141,7 +141,7 @@ pub fn view_tutorial_overlay<'a>(
     if show_import {
         actions = actions.push(
             button(
-                text("Import from Web (.json)")
+                text("Restore Backup (.json)")
                     .size(theme.scale_font(14.0))
                     .font(font_medium())
                     .color(theme.primary_ink),

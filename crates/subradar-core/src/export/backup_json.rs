@@ -6,6 +6,7 @@ use crate::domain::merge::{merge_subscriptions, merge_user_settings};
 use crate::domain::settings::SyncedUserSettings;
 use crate::domain::subscription::Subscription;
 
+pub const CURRENT_BACKUP_SCHEMA_VERSION: u32 = 2;
 pub const MAX_BACKUP_SUBSCRIPTIONS: usize = 1000;
 pub const MAX_BACKUP_FILE_BYTES: u64 = 10 * 1024 * 1024;
 pub const MAX_SUBSCRIPTION_NOTES_LEN: usize = 500;
@@ -25,7 +26,7 @@ pub struct BackupEnvelope {
 pub enum BackupError {
     #[error("invalid JSON: {0}")]
     InvalidJson(#[from] serde_json::Error),
-    #[error("unsupported schemaVersion: {0} (expected 1)")]
+    #[error("unsupported schemaVersion: {0} (expected 1 or 2)")]
     UnsupportedSchemaVersion(u32),
     #[error("invalid app identifier: {0} (expected \"subradar\")")]
     InvalidApp(String),
@@ -39,6 +40,8 @@ pub enum BackupError {
     InvalidSubscriptionNotes { id: String },
     #[error("subscription {id} cancelStepsHint exceeds {MAX_CANCEL_STEPS_HINT_LEN} characters")]
     InvalidCancelStepsHint { id: String },
+    #[error("subscription {id} has invalid billing cycle: {reason}")]
+    InvalidBillingCycle { id: String, reason: &'static str },
     #[error("hoursOfWork cannot be enabled without a positive hourlyRateMinor")]
     InvalidHoursOfWorkConfig,
 }
@@ -52,7 +55,7 @@ pub fn export_backup_json(
         return Err(BackupError::TooManySubscriptions(subscriptions.len()));
     }
     let envelope = BackupEnvelope {
-        schema_version: 1,
+        schema_version: CURRENT_BACKUP_SCHEMA_VERSION,
         app: "subradar".to_string(),
         exported_at,
         settings: settings.clone(),
@@ -69,7 +72,7 @@ pub fn parse_backup_json(raw_json: &str) -> Result<BackupEnvelope, BackupError> 
         });
     }
     let envelope: BackupEnvelope = serde_json::from_str(raw_json)?;
-    if envelope.schema_version != 1 {
+    if !matches!(envelope.schema_version, 1 | 2) {
         return Err(BackupError::UnsupportedSchemaVersion(
             envelope.schema_version,
         ));
@@ -106,6 +109,18 @@ pub fn parse_backup_json(raw_json: &str) -> Result<BackupEnvelope, BackupError> 
         {
             return Err(BackupError::InvalidCancelStepsHint {
                 id: sub.id.to_string(),
+            });
+        }
+        if let Err(err) = sub.cycle.validate() {
+            let reason = match err {
+                crate::domain::ids::ValidationError::InvalidBillingInterval { reason, .. } => {
+                    reason
+                }
+                _ => "invalid billing cycle",
+            };
+            return Err(BackupError::InvalidBillingCycle {
+                id: sub.id.to_string(),
+                reason,
             });
         }
     }

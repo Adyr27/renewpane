@@ -501,7 +501,11 @@ pub struct SyncedUserSettings {
     pub updated_at: IsoTimestamp,
 }
 
-/// Full Windows v1 settings (Web v1 synced fields + Windows-local preferences).
+fn default_true() -> bool {
+    true
+}
+
+/// Full Windows v1/v1.1 settings (Web v1 synced fields + Windows-local preferences).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct UserSettings {
@@ -514,6 +518,8 @@ pub struct UserSettings {
     pub quality_tier_override: QualityTierOverride,
     pub ascii_mode: bool,
     pub strict_offline: bool,
+    #[serde(default = "default_true")]
+    pub auto_check_updates: bool,
     pub close_behavior: AppCloseBehavior,
     pub start_with_windows: bool,
     pub global_hotkey: String,
@@ -543,6 +549,7 @@ impl UserSettings {
             quality_tier_override: QualityTierOverride::Auto,
             ascii_mode: false,
             strict_offline: false,
+            auto_check_updates: true,
             close_behavior: AppCloseBehavior::MinimizeToTray,
             start_with_windows: false,
             global_hotkey: "Ctrl+Shift+R".to_string(),

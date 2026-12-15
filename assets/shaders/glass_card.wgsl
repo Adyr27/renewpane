@@ -219,16 +219,20 @@ fn liquid_capsule(
     let h_center = 1.0 - smoothstep(0.0, 0.55, abs(uv.x - 0.5));
 
     // Base frosted crystal body
+    let is_tinted = u.accent_mode != 0u && u.accent_strength > 0.01;
     let hover_lift = u.hover * select(0.022, 0.030, is_light);
     let press_drop = u.press * select(0.012, 0.020, is_light);
     var body = select(
-        u.tint_rgb + vec3<f32>(0.020 + hover_lift - press_drop),
-        min(u.tint_rgb + vec3<f32>(0.015 + hover_lift - press_drop), vec3<f32>(0.97)),
+        u.tint_rgb + vec3<f32>(select(0.085, 0.020, is_tinted) + hover_lift - press_drop),
+        select(
+            vec3<f32>(0.995, 0.992, 0.986) - vec3<f32>(press_drop * 0.6),
+            min(u.tint_rgb + vec3<f32>(0.015 + hover_lift - press_drop), vec3<f32>(0.97)),
+            is_tinted
+        ),
         is_light
     );
 
     // Optional Tinted Liquid Glass (desaturated, WCAG AA luminance clamped)
-    let is_tinted = u.accent_mode != 0u && u.accent_strength > 0.01;
     var clean_accent = vec3<f32>(0.0);
     if (is_tinted) {
         clean_accent = desat(u.accent_rgb, 0.15);
@@ -245,6 +249,9 @@ fn liquid_capsule(
 
     // Directional Schlick Fresnel + inside-only hairline rim + subtle optical dispersion
     let hairline_band = 1.0 - smoothstep(0.0, 0.90, abs(dist_px + 0.55));
+    if (is_light && !is_tinted) {
+        body = mix(body, vec3<f32>(0.42, 0.41, 0.39), hairline_band * 0.45);
+    }
     let r0 = pow((1.0 - u.ior) / (1.0 + u.ior), 2.0);
     let cos_theta = clamp(normal.z, 0.0, 1.0);
     let fresnel = r0 + (1.0 - r0) * pow(1.0 - cos_theta, 3.4);
@@ -272,12 +279,12 @@ fn liquid_capsule(
     let prism = prism_col * disp_band;
 
     let capsule_alpha = clamp(
-        select(0.48, 0.76, is_light)
+        select(select(0.64, 0.48, is_tinted), select(0.95, 0.76, is_tinted), is_light)
             + u.hover * 0.08
             + u.press * 0.06
             + select(0.0, 0.10, is_tinted),
         0.35,
-        0.92
+        0.96
     );
     let a = clamp(capsule_alpha * mask * u.opacity, 0.0, 1.0);
     let emissive = min((rim_tint * rim_strength + prism) * mask * u.opacity, vec3<f32>(0.18));

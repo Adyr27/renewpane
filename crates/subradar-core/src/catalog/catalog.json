@@ -1,0 +1,5361 @@
+{
+  "schemaVersion": 1,
+  "revision": 2026121501,
+  "updatedAt": "2026-12-15",
+  "services": [
+    {
+      "slug": "netflix",
+      "name": "Netflix",
+      "aliases": [
+        "nf",
+        "netflix ph"
+      ],
+      "category": "streaming",
+      "region": "global",
+      "brandColor": "#E50914",
+      "textColor": "#FFFFFF",
+      "monogram": "N",
+      "cancelUrl": "https://www.netflix.com/cancelplan",
+      "cancelStepsHint": "Account -> Membership & Billing -> Cancel Membership",
+      "plans": [
+        {
+          "id": "mobile-monthly",
+          "label": "Mobile",
+          "cycle": "monthly",
+          "defaultCurrency": "PHP",
+          "defaultPriceMinor": 16900,
+          "regionalPrices": {
+            "PHP": 16900,
+            "INR": 14900
+          },
+          "trialDays": null,
+          "trialAutoRenews": true,
+          "popular": false
+        },
+        {
+          "id": "ads-monthly",
+          "label": "Standard with Ads",
+          "cycle": "monthly",
+          "defaultCurrency": "USD",
+          "defaultPriceMinor": 899,
+          "regionalPrices": {
+            "USD": 899
+          },
+          "trialDays": null,
+          "trialAutoRenews": true,
+          "popular": false
+        },
+        {
+          "id": "basic-monthly",
+          "label": "Basic",
+          "cycle": "monthly",
+          "defaultCurrency": "PHP",
+          "defaultPriceMinor": 27900,
+          "regionalPrices": {
+            "PHP": 27900,
+            "INR": 19900
+          },
+          "trialDays": null,
+          "trialAutoRenews": true,
+          "popular": false
+        },
+        {
+          "id": "standard-monthly",
+          "label": "Standard",
+          "cycle": "monthly",
+          "defaultCurrency": "USD",
+          "defaultPriceMinor": 1999,
+          "regionalPrices": {
+            "USD": 1999,
+            "PHP": 44900,
+            "EUR": 1399,
+            "CAD": 1899,
+            "AUD": 2099,
+            "JPY": 1590,
+            "INR": 49900
+          },
+          "trialDays": null,
+          "trialAutoRenews": true,
+          "popular": true
+        },
+        {
+          "id": "premium-monthly",
+          "label": "Premium (4K)",
+          "cycle": "monthly",
+          "defaultCurrency": "USD",
+          "defaultPriceMinor": 2699,
+          "regionalPrices": {
+            "USD": 2699,
+            "PHP": 61900,
+            "EUR": 1999,
+            "GBP": 2099,
+            "CAD": 2399,
+            "AUD": 2899,
+            "JPY": 2290,
+            "SGD": 2998,
+            "INR": 64900
+          },
+          "trialDays": null,
+          "trialAutoRenews": true,
+          "popular": false
+        }
+      ]
+    },
+    {
+      "slug": "disney-plus",
+      "name": "Disney+",
+      "aliases": [
+        "disney",
+        "disney plus",
+        "disneyplus"
+      ],
+      "category": "streaming",
+      "region": "global",
+      "brandColor": "#113CCF",
+      "textColor": "#FFFFFF",
+      "monogram": "D+",
+      "cancelUrl": "https://www.disneyplus.com/account",
+      "cancelStepsHint": "Account -> Subscription -> Cancel Subscription",
+      "plans": [
+        {
+          "id": "ads-monthly",
+          "label": "Standard with Ads",
+          "cycle": "monthly",
+          "defaultCurrency": "USD",
+          "defaultPriceMinor": 999,
+          "regionalPrices": {
+            "USD": 999,
+            "PHP": 19900,
+            "EUR": 599,
+            "GBP": 699,
+            "CAD": 999,
+            "AUD": 999
+          },
+          "trialDays": null,
+          "trialAutoRenews": true,
+          "popular": false
+        },
+        {
+          "id": "standard-monthly",
+          "label": "Standard",
+          "cycle": "monthly",
+          "defaultCurrency": "PHP",
+          "defaultPriceMinor": 28900,
+          "regionalPrices": {
+            "PHP": 28900,
+            "EUR": 1099,
+            "GBP": 1199,
+            "CAD": 1799,
+            "AUD": 1799
+          },
+          "trialDays": null,
+          "trialAutoRenews": true,
+          "popular": true
+        },
+        {
+          "id": "standard-yearly",
+          "label": "Standard (Yearly)",
+          "cycle": "yearly",
+          "defaultCurrency": "PHP",
+          "defaultPriceMinor": 229000,
+          "regionalPrices": {
+            "PHP": 229000,
+            "EUR": 10990,
+            "GBP": 14388,
+            "CAD": 17999,
+            "AUD": 21588
+          },
+          "trialDays": null,
+          "trialAutoRenews": true,
+          "popular": false
+        },
+        {
+          "id": "premium-monthly",
+          "label": "Premium (4K)",
+          "cycle": "monthly",
+          "defaultCurrency": "USD",
+          "defaultPriceMinor": 1599,
+          "regionalPrices": {
+            "USD": 1599,
+            "PHP": 59900,
+            "EUR": 1599,
+            "GBP": 1599,
+            "CAD": 2499,
+            "AUD": 2499
+          },
+          "trialDays": null,
+          "trialAutoRenews": true,
+          "popular": false
+        },
+        {
+          "id": "premium-yearly",
+          "label": "Premium (Yearly)",
+          "cycle": "yearly",
+          "defaultCurrency": "USD",
+          "defaultPriceMinor": 13399,
+          "regionalPrices": {
+            "USD": 13399,
+            "PHP": 485000,
+            "EUR": 15990,
+            "GBP": 19188,
+            "CAD": 24999,
+            "AUD": 29988
+          },
+          "trialDays": null,
+          "trialAutoRenews": true,
+          "popular": false
+        }
+      ]
+    },
+    {
+      "slug": "youtube-premium",
+      "name": "YouTube Premium",
+      "aliases": [
+        "youtube",
+        "yt premium",
+        "ytp"
+      ],
+      "category": "streaming",
+      "region": "global",
+      "brandColor": "#FF0000",
+      "textColor": "#FFFFFF",
+      "monogram": "YT",
+      "cancelUrl": "https://www.youtube.com/paid_memberships",
+      "cancelStepsHint": "Paid Memberships -> Manage -> Deactivate",
+      "plans": [
+        {
+          "id": "lite-monthly",
+          "label": "Lite",
+          "cycle": "monthly",
+          "defaultCurrency": "USD",
+          "defaultPriceMinor": 899,
+          "regionalPrices": {
+            "USD": 899,
+            "PHP": 10900
+          },
+          "trialDays": 30,
+          "trialAutoRenews": true,
+          "popular": false
+        },
+        {
+          "id": "student-monthly",
+          "label": "Student",
+          "cycle": "monthly",
+          "defaultCurrency": "USD",
+          "defaultPriceMinor": 899,
+          "regionalPrices": {
+            "USD": 899,
+            "PHP": 11500,
+            "AUD": 1049
+          },
+          "trialDays": 30,
+          "trialAutoRenews": true,
+          "popular": false
+        },
+        {
+          "id": "individual-monthly",
+          "label": "Individual",
+          "cycle": "monthly",
+          "defaultCurrency": "USD",
+          "defaultPriceMinor": 1599,
+          "regionalPrices": {
+            "USD": 1599,
+            "PHP": 18900,
+            "AUD": 1699,
+            "JPY": 1280
+          },
+          "trialDays": 30,
+          "trialAutoRenews": true,
+          "popular": true
+        },
+        {
+          "id": "individual-yearly",
+          "label": "Individual (Yearly)",
+          "cycle": "yearly",
+          "defaultCurrency": "USD",
+          "defaultPriceMinor": 15999,
+          "regionalPrices": {
+            "USD": 15999
+          },
+          "trialDays": null,
+          "trialAutoRenews": true,
+          "popular": false
+        },
+        {
+          "id": "family-monthly",
+          "label": "Family",
+          "cycle": "monthly",
+          "defaultCurrency": "USD",
+          "defaultPriceMinor": 2699,
+          "regionalPrices": {
+            "USD": 2699,
+            "PHP": 37900,
+            "AUD": 3299,
+            "JPY": 2280
+          },
+          "trialDays": 30,
+          "trialAutoRenews": true,
+          "popular": false
+        }
+      ]
+    },
+    {
+      "slug": "prime-video",
+      "name": "Amazon Prime Video",
+      "aliases": [
+        "prime video",
+        "amazon video"
+      ],
+      "category": "streaming",
+      "region": "global",
+      "brandColor": "#00A8E1",
+      "textColor": "#FFFFFF",
+      "monogram": "PV",
+      "cancelUrl": "https://www.amazon.com/gp/video/settings",
+      "cancelStepsHint": "Account & Settings -> Your Membership -> End Membership",
+      "plans": [
+        {
+          "id": "standalone-monthly",
+          "label": "Standalone",
+          "cycle": "monthly",
+          "defaultCurrency": "USD",
+          "defaultPriceMinor": 899,
+          "regionalPrices": {
+            "USD": 899,
+            "PHP": 24900,
+            "EUR": 599
+          },
+          "trialDays": 30,
+          "trialAutoRenews": true,
+          "popular": true
+        },
+        {
+          "id": "standalone-yearly",
+          "label": "Standalone (Yearly)",
+          "cycle": "yearly",
+          "defaultCurrency": "PHP",
+          "defaultPriceMinor": 166900,
+          "regionalPrices": {
+            "PHP": 166900
+          },
+          "trialDays": null,
+          "trialAutoRenews": true,
+          "popular": false
+        },
+        {
+          "id": "ad-free-monthly",
+          "label": "Ad-Free Ultra",
+          "cycle": "monthly",
+          "defaultCurrency": "USD",
+          "defaultPriceMinor": 1398,
+          "regionalPrices": {
+            "USD": 1398
+          },
+          "trialDays": 30,
+          "trialAutoRenews": true,
+          "popular": false
+        }
+      ]
+    },
+    {
+      "slug": "max",
+      "name": "Max",
+      "aliases": [
+        "hbo",
+        "hbo max",
+        "max hbo"
+      ],
+      "category": "streaming",
+      "region": "global",
+      "brandColor": "#002BE7",
+      "textColor": "#FFFFFF",
+      "monogram": "MAX",
+      "cancelUrl": "https://auth.max.com/subscription",
+      "cancelStepsHint": "Settings -> Subscription -> Cancel Your Subscription",
+      "plans": [
+        {
+          "id": "basic-ads-monthly",
+          "label": "Basic with Ads",
+          "cycle": "monthly",
+          "defaultCurrency": "USD",
+          "defaultPriceMinor": 1099,
+          "regionalPrices": {
+            "USD": 1099
+          },
+          "trialDays": null,
+          "trialAutoRenews": true,
+          "popular": false
+        },
+        {
+          "id": "basic-ads-yearly",
+          "label": "Basic with Ads (Yearly)",
+          "cycle": "yearly",
+          "defaultCurrency": "USD",
+          "defaultPriceMinor": 10999,
+          "regionalPrices": {
+            "USD": 10999
+          },
+          "trialDays": null,
+          "trialAutoRenews": true,
+          "popular": false
+        },
+        {
+          "id": "standard-monthly",
+          "label": "Standard Ad-Free",
+          "cycle": "monthly",
+          "defaultCurrency": "USD",
+          "defaultPriceMinor": 1849,
+          "regionalPrices": {
+            "USD": 1849
+          },
+          "trialDays": null,
+          "trialAutoRenews": true,
+          "popular": true
+        },
+        {
+          "id": "standard-yearly",
+          "label": "Standard (Yearly)",
+          "cycle": "yearly",
+          "defaultCurrency": "USD",
+          "defaultPriceMinor": 18499,
+          "regionalPrices": {
+            "USD": 18499
+          },
+          "trialDays": null,
+          "trialAutoRenews": true,
+          "popular": false
+        },
+        {
+          "id": "ultimate-monthly",
+          "label": "Premium 4K",
+          "cycle": "monthly",
+          "defaultCurrency": "USD",
+          "defaultPriceMinor": 2299,
+          "regionalPrices": {
+            "USD": 2299
+          },
+          "trialDays": null,
+          "trialAutoRenews": true,
+          "popular": false
+        }
+      ]
+    },
+    {
+      "slug": "apple-tv",
+      "name": "Apple TV+",
+      "aliases": [
+        "apple tv",
+        "apple tv plus",
+        "atv+"
+      ],
+      "category": "streaming",
+      "region": "global",
+      "brandColor": "#181715",
+      "textColor": "#FFFFFF",
+      "monogram": "TV",
+      "cancelUrl": "https://tv.apple.com/settings",
+      "cancelStepsHint": "Settings -> Subscriptions -> Cancel Free Trial / Subscription",
+      "plans": [
+        {
+          "id": "standard-monthly",
+          "label": "Standard",
+          "cycle": "monthly",
+          "defaultCurrency": "USD",
+          "defaultPriceMinor": 1499,
+          "regionalPrices": {
+            "USD": 1499
+          },
+          "trialDays": 7,
+          "trialAutoRenews": true,
+          "popular": true
+        }
+      ]
+    },
+    {
+      "slug": "crunchyroll",
+      "name": "Crunchyroll",
+      "aliases": [
+        "cr",
+        "anime"
+      ],
+      "category": "streaming",
+      "region": "global",
+      "brandColor": "#F47521",
+      "textColor": "#181715",
+      "monogram": "CR",
+      "cancelUrl": "https://www.crunchyroll.com/account/membership",
+      "cancelStepsHint": "Membership Info -> Cancel Membership",
+      "plans": [
+        {
+          "id": "fan-monthly",
+          "label": "Fan",
+          "cycle": "monthly",
+          "defaultCurrency": "USD",
+          "defaultPriceMinor": 999,
+          "regionalPrices": {
+            "USD": 999
+          },
+          "trialDays": 7,
+          "trialAutoRenews": true,
+          "popular": false
+        },
+        {
+          "id": "mega-fan-monthly",
+          "label": "Mega Fan",
+          "cycle": "monthly",
+          "defaultCurrency": "USD",
+          "defaultPriceMinor": 1399,
+          "regionalPrices": {
+            "USD": 1399
+          },
+          "trialDays": 7,
+          "trialAutoRenews": true,
+          "popular": true
+        },
+        {
+          "id": "ultimate-fan-monthly",
+          "label": "Ultimate Fan",
+          "cycle": "monthly",
+          "defaultCurrency": "USD",
+          "defaultPriceMinor": 1799,
+          "regionalPrices": {
+            "USD": 1799
+          },
+          "trialDays": 7,
+          "trialAutoRenews": true,
+          "popular": false
+        }
+      ]
+    },
+    {
+      "slug": "hulu",
+      "name": "Hulu",
+      "aliases": [
+        "hulu tv"
+      ],
+      "category": "streaming",
+      "region": "global",
+      "brandColor": "#1CE783",
+      "textColor": "#181715",
+      "monogram": "HU",
+      "cancelUrl": "https://secure.hulu.com/account",
+      "cancelStepsHint": "Account -> Your Subscription -> Cancel",
+      "plans": [
+        {
+          "id": "with-ads-monthly",
+          "label": "With Ads",
+          "cycle": "monthly",
+          "defaultCurrency": "USD",
+          "defaultPriceMinor": 999,
+          "regionalPrices": {
+            "USD": 999
+          },
+          "trialDays": 30,
+          "trialAutoRenews": true,
+          "popular": true
+        },
+        {
+          "id": "with-ads-yearly",
+          "label": "With Ads (Yearly)",
+          "cycle": "yearly",
+          "defaultCurrency": "USD",
+          "defaultPriceMinor": 12499,
+          "regionalPrices": {
+            "USD": 12499
+          },
+          "trialDays": null,
+          "trialAutoRenews": true,
+          "popular": false
+        },
+        {
+          "id": "no-ads-monthly",
+          "label": "Ad-Free",
+          "cycle": "monthly",
+          "defaultCurrency": "USD",
+          "defaultPriceMinor": 1899,
+          "regionalPrices": {
+            "USD": 1899
+          },
+          "trialDays": null,
+          "trialAutoRenews": true,
+          "popular": false
+        }
+      ]
+    },
+    {
+      "slug": "paramount-plus",
+      "name": "Paramount+",
+      "aliases": [
+        "paramount",
+        "paramount plus"
+      ],
+      "category": "streaming",
+      "region": "global",
+      "brandColor": "#0064FF",
+      "textColor": "#FFFFFF",
+      "monogram": "P+",
+      "cancelUrl": "https://www.paramountplus.com/account/",
+      "cancelStepsHint": "Account -> Subscription & Billing -> Cancel Subscription",
+      "plans": [
+        {
+          "id": "essential-monthly",
+          "label": "Essential with Ads",
+          "cycle": "monthly",
+          "defaultCurrency": "USD",
+          "defaultPriceMinor": 899,
+          "regionalPrices": {
+            "USD": 899
+          },
+          "trialDays": 7,
+          "trialAutoRenews": true,
+          "popular": true
+        },
+        {
+          "id": "essential-yearly",
+          "label": "Essential (Yearly)",
+          "cycle": "yearly",
+          "defaultCurrency": "USD",
+          "defaultPriceMinor": 8999,
+          "regionalPrices": {
+            "USD": 8999
+          },
+          "trialDays": null,
+          "trialAutoRenews": true,
+          "popular": false
+        },
+        {
+          "id": "premium-monthly",
+          "label": "Premium + SHOWTIME",
+          "cycle": "monthly",
+          "defaultCurrency": "USD",
+          "defaultPriceMinor": 1399,
+          "regionalPrices": {
+            "USD": 1399
+          },
+          "trialDays": 7,
+          "trialAutoRenews": true,
+          "popular": false
+        },
+        {
+          "id": "premium-yearly",
+          "label": "Premium (Yearly)",
+          "cycle": "yearly",
+          "defaultCurrency": "USD",
+          "defaultPriceMinor": 13999,
+          "regionalPrices": {
+            "USD": 13999
+          },
+          "trialDays": null,
+          "trialAutoRenews": true,
+          "popular": false
+        }
+      ]
+    },
+    {
+      "slug": "vivamax",
+      "name": "Vivamax",
+      "aliases": [
+        "viva max"
+      ],
+      "category": "streaming",
+      "region": "ph",
+      "brandColor": "#E11D48",
+      "textColor": "#FFFFFF",
+      "monogram": "VM",
+      "cancelUrl": "https://www.vivamax.net/account",
+      "cancelStepsHint": "Account -> Subscription -> Cancel Auto-Renew",
+      "plans": [
+        {
+          "id": "max2-monthly",
+          "label": "Max 2 Monthly",
+          "cycle": "monthly",
+          "defaultCurrency": "PHP",
+          "defaultPriceMinor": 49900,
+          "regionalPrices": {
+            "PHP": 49900
+          },
+          "trialDays": null,
+          "trialAutoRenews": true,
+          "popular": true
+        }
+      ]
+    },
+    {
+      "slug": "iwanttfc",
+      "name": "iWantTFC",
+      "aliases": [
+        "iwant",
+        "tfc"
+      ],
+      "category": "streaming",
+      "region": "ph",
+      "brandColor": "#1D4ED8",
+      "textColor": "#FFFFFF",
+      "monogram": "iW",
+      "cancelUrl": "https://www.iwanttfc.com/account",
+      "cancelStepsHint": "Profile -> Subscription -> Cancel Plan",
+      "plans": [
+        {
+          "id": "basic-monthly",
+          "label": "Basic",
+          "cycle": "monthly",
+          "defaultCurrency": "PHP",
+          "defaultPriceMinor": 3500,
+          "regionalPrices": {
+            "PHP": 3500
+          },
+          "trialDays": null,
+          "trialAutoRenews": true,
+          "popular": false
+        },
+        {
+          "id": "premium-monthly",
+          "label": "Premium Ad-Free",
+          "cycle": "monthly",
+          "defaultCurrency": "PHP",
+          "defaultPriceMinor": 11900,
+          "regionalPrices": {
+            "PHP": 11900
+          },
+          "trialDays": null,
+          "trialAutoRenews": true,
+          "popular": true
+        },
+        {
+          "id": "premium-yearly",
+          "label": "Premium (Yearly)",
+          "cycle": "yearly",
+          "defaultCurrency": "PHP",
+          "defaultPriceMinor": 99900,
+          "regionalPrices": {
+            "PHP": 99900
+          },
+          "trialDays": null,
+          "trialAutoRenews": true,
+          "popular": false
+        }
+      ]
+    },
+    {
+      "slug": "cignal-play",
+      "name": "Cignal Play",
+      "aliases": [
+        "cignal"
+      ],
+      "category": "streaming",
+      "region": "ph",
+      "brandColor": "#DC2626",
+      "textColor": "#FFFFFF",
+      "monogram": "CP",
+      "cancelUrl": "https://cignalplay.com/account",
+      "cancelStepsHint": "Account -> Subscriptions -> Unsubscribe",
+      "plans": [
+        {
+          "id": "premium-monthly",
+          "label": "Standalone Premium",
+          "cycle": "monthly",
+          "defaultCurrency": "PHP",
+          "defaultPriceMinor": 14900,
+          "regionalPrices": {
+            "PHP": 14900
+          },
+          "trialDays": null,
+          "trialAutoRenews": true,
+          "popular": true
+        }
+      ]
+    },
+    {
+      "slug": "spotify",
+      "name": "Spotify",
+      "aliases": [
+        "spotify premium",
+        "spot"
+      ],
+      "category": "music",
+      "region": "global",
+      "brandColor": "#1DB954",
+      "textColor": "#181715",
+      "monogram": "SP",
+      "cancelUrl": "https://www.spotify.com/account/subscription/cancel/",
+      "cancelStepsHint": "Account -> Your Plan -> Change or Cancel Plan",
+      "plans": [
+        {
+          "id": "student-monthly",
+          "label": "Student",
+          "cycle": "monthly",
+          "defaultCurrency": "USD",
+          "defaultPriceMinor": 699,
+          "regionalPrices": {
+            "USD": 699,
+            "PHP": 8500,
+            "EUR": 699,
+            "GBP": 599,
+            "CAD": 639,
+            "AUD": 799,
+            "INR": 6900
+          },
+          "trialDays": 30,
+          "trialAutoRenews": true,
+          "popular": false
+        },
+        {
+          "id": "individual-monthly",
+          "label": "Individual",
+          "cycle": "monthly",
+          "defaultCurrency": "USD",
+          "defaultPriceMinor": 1299,
+          "regionalPrices": {
+            "USD": 1299,
+            "PHP": 16900,
+            "EUR": 1299,
+            "GBP": 1299,
+            "CAD": 1399,
+            "AUD": 1599,
+            "JPY": 1080,
+            "INR": 13900
+          },
+          "trialDays": 30,
+          "trialAutoRenews": true,
+          "popular": true
+        },
+        {
+          "id": "duo-monthly",
+          "label": "Duo",
+          "cycle": "monthly",
+          "defaultCurrency": "USD",
+          "defaultPriceMinor": 1899,
+          "regionalPrices": {
+            "USD": 1899,
+            "PHP": 22900,
+            "EUR": 1799,
+            "GBP": 1799,
+            "AUD": 2299
+          },
+          "trialDays": null,
+          "trialAutoRenews": true,
+          "popular": false
+        },
+        {
+          "id": "family-monthly",
+          "label": "Family (up to 6)",
+          "cycle": "monthly",
+          "defaultCurrency": "USD",
+          "defaultPriceMinor": 2199,
+          "regionalPrices": {
+            "USD": 2199,
+            "PHP": 27900,
+            "EUR": 2199,
+            "GBP": 2199,
+            "AUD": 2799,
+            "JPY": 1880
+          },
+          "trialDays": null,
+          "trialAutoRenews": true,
+          "popular": false
+        }
+      ]
+    },
+    {
+      "slug": "apple-music",
+      "name": "Apple Music",
+      "aliases": [
+        "amusic"
+      ],
+      "category": "music",
+      "region": "global",
+      "brandColor": "#FA243C",
+      "textColor": "#FFFFFF",
+      "monogram": "AM",
+      "cancelUrl": "https://music.apple.com/account/settings",
+      "cancelStepsHint": "Account Settings -> Subscriptions -> Cancel Subscription",
+      "plans": [
+        {
+          "id": "student-monthly",
+          "label": "Student",
+          "cycle": "monthly",
+          "defaultCurrency": "USD",
+          "defaultPriceMinor": 599,
+          "regionalPrices": {
+            "USD": 599
+          },
+          "trialDays": 30,
+          "trialAutoRenews": true,
+          "popular": false
+        },
+        {
+          "id": "individual-monthly",
+          "label": "Individual",
+          "cycle": "monthly",
+          "defaultCurrency": "USD",
+          "defaultPriceMinor": 1099,
+          "regionalPrices": {
+            "USD": 1099,
+            "PHP": 16900,
+            "CAD": 1199,
+            "JPY": 1080,
+            "SGD": 1198,
+            "INR": 9900
+          },
+          "trialDays": 30,
+          "trialAutoRenews": true,
+          "popular": true
+        },
+        {
+          "id": "family-monthly",
+          "label": "Family",
+          "cycle": "monthly",
+          "defaultCurrency": "USD",
+          "defaultPriceMinor": 1699,
+          "regionalPrices": {
+            "USD": 1699
+          },
+          "trialDays": null,
+          "trialAutoRenews": true,
+          "popular": false
+        }
+      ]
+    },
+    {
+      "slug": "youtube-music",
+      "name": "YouTube Music",
+      "aliases": [
+        "yt music",
+        "ytm"
+      ],
+      "category": "music",
+      "region": "global",
+      "brandColor": "#FF0000",
+      "textColor": "#FFFFFF",
+      "monogram": "YM",
+      "cancelUrl": "https://www.youtube.com/paid_memberships",
+      "cancelStepsHint": "Paid Memberships -> Manage -> Cancel",
+      "plans": [
+        {
+          "id": "individual-monthly",
+          "label": "Individual",
+          "cycle": "monthly",
+          "defaultCurrency": "USD",
+          "defaultPriceMinor": 1099,
+          "regionalPrices": {
+            "USD": 1099
+          },
+          "trialDays": 30,
+          "trialAutoRenews": true,
+          "popular": true
+        }
+      ]
+    },
+    {
+      "slug": "audible",
+      "name": "Audible",
+      "aliases": [
+        "amazon audible"
+      ],
+      "category": "music",
+      "region": "global",
+      "brandColor": "#F7991C",
+      "textColor": "#181715",
+      "monogram": "AU",
+      "cancelUrl": "https://www.audible.com/account/overview",
+      "cancelStepsHint": "Account Details -> Cancel Membership",
+      "plans": [
+        {
+          "id": "plus-monthly",
+          "label": "Audible Plus",
+          "cycle": "monthly",
+          "defaultCurrency": "USD",
+          "defaultPriceMinor": 795,
+          "regionalPrices": {
+            "USD": 795
+          },
+          "trialDays": 30,
+          "trialAutoRenews": true,
+          "popular": false
+        },
+        {
+          "id": "standard-monthly",
+          "label": "Standard",
+          "cycle": "monthly",
+          "defaultCurrency": "USD",
+          "defaultPriceMinor": 899,
+          "regionalPrices": {
+            "USD": 899
+          },
+          "trialDays": 30,
+          "trialAutoRenews": true,
+          "popular": false
+        },
+        {
+          "id": "premium-plus-monthly",
+          "label": "Premium Plus",
+          "cycle": "monthly",
+          "defaultCurrency": "USD",
+          "defaultPriceMinor": 1495,
+          "regionalPrices": {
+            "USD": 1495
+          },
+          "trialDays": 30,
+          "trialAutoRenews": true,
+          "popular": true
+        }
+      ]
+    },
+    {
+      "slug": "tidal",
+      "name": "Tidal",
+      "aliases": [
+        "tidal hifi"
+      ],
+      "category": "music",
+      "region": "global",
+      "brandColor": "#181715",
+      "textColor": "#FFFFFF",
+      "monogram": "TI",
+      "cancelUrl": "https://account.tidal.com/subscription",
+      "cancelStepsHint": "Subscription -> Cancel Subscription",
+      "plans": [
+        {
+          "id": "student-monthly",
+          "label": "Student",
+          "cycle": "monthly",
+          "defaultCurrency": "USD",
+          "defaultPriceMinor": 549,
+          "regionalPrices": {
+            "USD": 549
+          },
+          "trialDays": 30,
+          "trialAutoRenews": true,
+          "popular": false
+        },
+        {
+          "id": "individual-monthly",
+          "label": "Individual",
+          "cycle": "monthly",
+          "defaultCurrency": "USD",
+          "defaultPriceMinor": 1099,
+          "regionalPrices": {
+            "USD": 1099
+          },
+          "trialDays": 30,
+          "trialAutoRenews": true,
+          "popular": true
+        },
+        {
+          "id": "duo-monthly",
+          "label": "Duo",
+          "cycle": "monthly",
+          "defaultCurrency": "USD",
+          "defaultPriceMinor": 1499,
+          "regionalPrices": {
+            "USD": 1499
+          },
+          "trialDays": null,
+          "trialAutoRenews": true,
+          "popular": false
+        },
+        {
+          "id": "family-monthly",
+          "label": "Family",
+          "cycle": "monthly",
+          "defaultCurrency": "USD",
+          "defaultPriceMinor": 1699,
+          "regionalPrices": {
+            "USD": 1699
+          },
+          "trialDays": null,
+          "trialAutoRenews": true,
+          "popular": false
+        }
+      ]
+    },
+    {
+      "slug": "soundcloud",
+      "name": "SoundCloud",
+      "aliases": [
+        "soundcloud go",
+        "sc go"
+      ],
+      "category": "music",
+      "region": "global",
+      "brandColor": "#FF5500",
+      "textColor": "#FFFFFF",
+      "monogram": "SC",
+      "cancelUrl": "https://soundcloud.com/settings/subscription",
+      "cancelStepsHint": "Settings -> Subscription -> Cancel Plan",
+      "plans": [
+        {
+          "id": "go-monthly",
+          "label": "Go",
+          "cycle": "monthly",
+          "defaultCurrency": "USD",
+          "defaultPriceMinor": 499,
+          "regionalPrices": {
+            "USD": 499
+          },
+          "trialDays": 30,
+          "trialAutoRenews": true,
+          "popular": false
+        },
+        {
+          "id": "go-plus-monthly",
+          "label": "Go+",
+          "cycle": "monthly",
+          "defaultCurrency": "USD",
+          "defaultPriceMinor": 1299,
+          "regionalPrices": {
+            "USD": 1299
+          },
+          "trialDays": 30,
+          "trialAutoRenews": true,
+          "popular": true
+        }
+      ]
+    },
+    {
+      "slug": "openai-chatgpt",
+      "name": "ChatGPT",
+      "aliases": [
+        "openai",
+        "chatgpt",
+        "chatgpt plus",
+        "gpt",
+        "chatgpt pro"
+      ],
+      "category": "ai",
+      "region": "global",
+      "brandColor": "#10A37F",
+      "textColor": "#FFFFFF",
+      "monogram": "GPT",
+      "cancelUrl": "https://chatgpt.com/#settings/Subscription",
+      "cancelStepsHint": "Settings -> Subscription -> Manage -> Cancel Plan",
+      "plans": [
+        {
+          "id": "go-monthly",
+          "label": "Go",
+          "cycle": "monthly",
+          "defaultCurrency": "USD",
+          "defaultPriceMinor": 800,
+          "regionalPrices": {
+            "USD": 800
+          },
+          "trialDays": null,
+          "trialAutoRenews": true,
+          "popular": false
+        },
+        {
+          "id": "plus-monthly",
+          "label": "Plus",
+          "cycle": "monthly",
+          "defaultCurrency": "USD",
+          "defaultPriceMinor": 2000,
+          "regionalPrices": {
+            "USD": 2000
+          },
+          "trialDays": null,
+          "trialAutoRenews": true,
+          "popular": true
+        },
+        {
+          "id": "pro-100-monthly",
+          "label": "Pro ($100)",
+          "cycle": "monthly",
+          "defaultCurrency": "USD",
+          "defaultPriceMinor": 10000,
+          "regionalPrices": {
+            "USD": 10000
+          },
+          "trialDays": null,
+          "trialAutoRenews": true,
+          "popular": false
+        },
+        {
+          "id": "pro-200-monthly",
+          "label": "Pro ($200)",
+          "cycle": "monthly",
+          "defaultCurrency": "USD",
+          "defaultPriceMinor": 20000,
+          "regionalPrices": {
+            "USD": 20000
+          },
+          "trialDays": null,
+          "trialAutoRenews": true,
+          "popular": false
+        },
+        {
+          "id": "business-monthly",
+          "label": "Business Standard",
+          "cycle": "monthly",
+          "defaultCurrency": "USD",
+          "defaultPriceMinor": 2500,
+          "regionalPrices": {
+            "USD": 2500
+          },
+          "trialDays": null,
+          "trialAutoRenews": true,
+          "popular": false
+        }
+      ]
+    },
+    {
+      "slug": "anthropic-claude",
+      "name": "Claude",
+      "aliases": [
+        "claude",
+        "claude pro",
+        "anthropic",
+        "claude max"
+      ],
+      "category": "ai",
+      "region": "global",
+      "brandColor": "#D97757",
+      "textColor": "#FFFFFF",
+      "monogram": "CL",
+      "cancelUrl": "https://claude.ai/settings/billing",
+      "cancelStepsHint": "Settings -> Billing -> Cancel Subscription",
+      "plans": [
+        {
+          "id": "pro-monthly",
+          "label": "Pro",
+          "cycle": "monthly",
+          "defaultCurrency": "USD",
+          "defaultPriceMinor": 2000,
+          "regionalPrices": {
+            "USD": 2000
+          },
+          "trialDays": null,
+          "trialAutoRenews": true,
+          "popular": true
+        },
+        {
+          "id": "pro-yearly",
+          "label": "Pro (Yearly)",
+          "cycle": "yearly",
+          "defaultCurrency": "USD",
+          "defaultPriceMinor": 20000,
+          "regionalPrices": {
+            "USD": 20000
+          },
+          "trialDays": null,
+          "trialAutoRenews": true,
+          "popular": false
+        },
+        {
+          "id": "max-monthly",
+          "label": "Max",
+          "cycle": "monthly",
+          "defaultCurrency": "USD",
+          "defaultPriceMinor": 10000,
+          "regionalPrices": {
+            "USD": 10000
+          },
+          "trialDays": null,
+          "trialAutoRenews": true,
+          "popular": false
+        },
+        {
+          "id": "ultra-monthly",
+          "label": "Ultra",
+          "cycle": "monthly",
+          "defaultCurrency": "USD",
+          "defaultPriceMinor": 20000,
+          "regionalPrices": {
+            "USD": 20000
+          },
+          "trialDays": null,
+          "trialAutoRenews": true,
+          "popular": false
+        }
+      ]
+    },
+    {
+      "slug": "cursor",
+      "name": "Cursor",
+      "aliases": [
+        "cursor pro",
+        "cursor ai"
+      ],
+      "category": "ai",
+      "region": "global",
+      "brandColor": "#181715",
+      "textColor": "#FFFFFF",
+      "monogram": "CU",
+      "cancelUrl": "https://www.cursor.com/settings",
+      "cancelStepsHint": "Settings -> Manage Subscription -> Cancel Plan",
+      "plans": [
+        {
+          "id": "plus-monthly",
+          "label": "Plus",
+          "cycle": "monthly",
+          "defaultCurrency": "USD",
+          "defaultPriceMinor": 800,
+          "regionalPrices": {
+            "USD": 800
+          },
+          "trialDays": 14,
+          "trialAutoRenews": true,
+          "popular": false
+        },
+        {
+          "id": "premium-monthly",
+          "label": "Premium",
+          "cycle": "monthly",
+          "defaultCurrency": "USD",
+          "defaultPriceMinor": 3000,
+          "regionalPrices": {
+            "USD": 3000
+          },
+          "trialDays": 14,
+          "trialAutoRenews": true,
+          "popular": true
+        },
+        {
+          "id": "super-monthly",
+          "label": "Super",
+          "cycle": "monthly",
+          "defaultCurrency": "USD",
+          "defaultPriceMinor": 10000,
+          "regionalPrices": {
+            "USD": 10000
+          },
+          "trialDays": null,
+          "trialAutoRenews": true,
+          "popular": false
+        },
+        {
+          "id": "ultra-monthly",
+          "label": "Ultra",
+          "cycle": "monthly",
+          "defaultCurrency": "USD",
+          "defaultPriceMinor": 20000,
+          "regionalPrices": {
+            "USD": 20000
+          },
+          "trialDays": null,
+          "trialAutoRenews": true,
+          "popular": false
+        }
+      ]
+    },
+    {
+      "slug": "github-copilot",
+      "name": "GitHub Copilot",
+      "aliases": [
+        "copilot",
+        "github"
+      ],
+      "category": "ai",
+      "region": "global",
+      "brandColor": "#24292F",
+      "textColor": "#FFFFFF",
+      "monogram": "GH",
+      "cancelUrl": "https://github.com/settings/billing",
+      "cancelStepsHint": "Settings -> Billing & plans -> Cancel Copilot",
+      "plans": [
+        {
+          "id": "pro-monthly",
+          "label": "Pro",
+          "cycle": "monthly",
+          "defaultCurrency": "USD",
+          "defaultPriceMinor": 1000,
+          "regionalPrices": {
+            "USD": 1000
+          },
+          "trialDays": 30,
+          "trialAutoRenews": true,
+          "popular": true
+        },
+        {
+          "id": "pro-plus-monthly",
+          "label": "Pro+",
+          "cycle": "monthly",
+          "defaultCurrency": "USD",
+          "defaultPriceMinor": 3900,
+          "regionalPrices": {
+            "USD": 3900
+          },
+          "trialDays": null,
+          "trialAutoRenews": true,
+          "popular": false
+        },
+        {
+          "id": "max-monthly",
+          "label": "Max",
+          "cycle": "monthly",
+          "defaultCurrency": "USD",
+          "defaultPriceMinor": 10000,
+          "regionalPrices": {
+            "USD": 10000
+          },
+          "trialDays": null,
+          "trialAutoRenews": true,
+          "popular": false
+        },
+        {
+          "id": "business-monthly",
+          "label": "Business",
+          "cycle": "monthly",
+          "defaultCurrency": "USD",
+          "defaultPriceMinor": 1900,
+          "regionalPrices": {
+            "USD": 1900
+          },
+          "trialDays": null,
+          "trialAutoRenews": true,
+          "popular": false
+        }
+      ]
+    },
+    {
+      "slug": "perplexity",
+      "name": "Perplexity",
+      "aliases": [
+        "perplexity pro",
+        "pplx"
+      ],
+      "category": "ai",
+      "region": "global",
+      "brandColor": "#20808D",
+      "textColor": "#FFFFFF",
+      "monogram": "PX",
+      "cancelUrl": "https://www.perplexity.ai/settings/account",
+      "cancelStepsHint": "Settings -> Subscription -> Manage -> Cancel",
+      "plans": [
+        {
+          "id": "edu-pro-monthly",
+          "label": "Education Pro",
+          "cycle": "monthly",
+          "defaultCurrency": "USD",
+          "defaultPriceMinor": 1000,
+          "regionalPrices": {
+            "USD": 1000
+          },
+          "trialDays": null,
+          "trialAutoRenews": true,
+          "popular": false
+        },
+        {
+          "id": "pro-monthly",
+          "label": "Pro",
+          "cycle": "monthly",
+          "defaultCurrency": "USD",
+          "defaultPriceMinor": 2000,
+          "regionalPrices": {
+            "USD": 2000
+          },
+          "trialDays": null,
+          "trialAutoRenews": true,
+          "popular": true
+        },
+        {
+          "id": "pro-yearly",
+          "label": "Pro (Yearly)",
+          "cycle": "yearly",
+          "defaultCurrency": "USD",
+          "defaultPriceMinor": 20000,
+          "regionalPrices": {
+            "USD": 20000
+          },
+          "trialDays": null,
+          "trialAutoRenews": true,
+          "popular": false
+        },
+        {
+          "id": "max-monthly",
+          "label": "Max",
+          "cycle": "monthly",
+          "defaultCurrency": "USD",
+          "defaultPriceMinor": 20000,
+          "regionalPrices": {
+            "USD": 20000
+          },
+          "trialDays": null,
+          "trialAutoRenews": true,
+          "popular": false
+        }
+      ]
+    },
+    {
+      "slug": "midjourney",
+      "name": "Midjourney",
+      "aliases": [
+        "mj"
+      ],
+      "category": "ai",
+      "region": "global",
+      "brandColor": "#181715",
+      "textColor": "#FFFFFF",
+      "monogram": "MJ",
+      "cancelUrl": "https://www.midjourney.com/account",
+      "cancelStepsHint": "Manage Subscription -> Cancel Plan",
+      "plans": [
+        {
+          "id": "basic-monthly",
+          "label": "Basic",
+          "cycle": "monthly",
+          "defaultCurrency": "USD",
+          "defaultPriceMinor": 1000,
+          "regionalPrices": {
+            "USD": 1000
+          },
+          "trialDays": null,
+          "trialAutoRenews": true,
+          "popular": false
+        },
+        {
+          "id": "standard-monthly",
+          "label": "Standard",
+          "cycle": "monthly",
+          "defaultCurrency": "USD",
+          "defaultPriceMinor": 3000,
+          "regionalPrices": {
+            "USD": 3000
+          },
+          "trialDays": null,
+          "trialAutoRenews": true,
+          "popular": true
+        },
+        {
+          "id": "pro-monthly",
+          "label": "Pro",
+          "cycle": "monthly",
+          "defaultCurrency": "USD",
+          "defaultPriceMinor": 6000,
+          "regionalPrices": {
+            "USD": 6000
+          },
+          "trialDays": null,
+          "trialAutoRenews": true,
+          "popular": false
+        },
+        {
+          "id": "mega-monthly",
+          "label": "Mega",
+          "cycle": "monthly",
+          "defaultCurrency": "USD",
+          "defaultPriceMinor": 12000,
+          "regionalPrices": {
+            "USD": 12000
+          },
+          "trialDays": null,
+          "trialAutoRenews": true,
+          "popular": false
+        }
+      ]
+    },
+    {
+      "slug": "vercel",
+      "name": "Vercel",
+      "aliases": [
+        "vercel pro"
+      ],
+      "category": "ai",
+      "region": "global",
+      "brandColor": "#181715",
+      "textColor": "#FFFFFF",
+      "monogram": "VC",
+      "cancelUrl": "https://vercel.com/dashboard/settings/billing",
+      "cancelStepsHint": "Team Settings -> Billing -> Downgrade to Hobby",
+      "plans": [
+        {
+          "id": "pro-monthly",
+          "label": "Pro",
+          "cycle": "monthly",
+          "defaultCurrency": "USD",
+          "defaultPriceMinor": 2000,
+          "regionalPrices": {
+            "USD": 2000
+          },
+          "trialDays": 14,
+          "trialAutoRenews": true,
+          "popular": true
+        },
+        {
+          "id": "pro-yearly",
+          "label": "Pro (Yearly)",
+          "cycle": "yearly",
+          "defaultCurrency": "USD",
+          "defaultPriceMinor": 21600,
+          "regionalPrices": {
+            "USD": 21600
+          },
+          "trialDays": null,
+          "trialAutoRenews": true,
+          "popular": false
+        }
+      ]
+    },
+    {
+      "slug": "linear",
+      "name": "Linear",
+      "aliases": [
+        "linear app"
+      ],
+      "category": "ai",
+      "region": "global",
+      "brandColor": "#5E6AD2",
+      "textColor": "#FFFFFF",
+      "monogram": "LN",
+      "cancelUrl": "https://linear.app/settings/billing",
+      "cancelStepsHint": "Workspace Settings -> Billing -> Downgrade Plan",
+      "plans": [
+        {
+          "id": "basic-monthly",
+          "label": "Basic",
+          "cycle": "monthly",
+          "defaultCurrency": "USD",
+          "defaultPriceMinor": 1000,
+          "regionalPrices": {
+            "USD": 1000
+          },
+          "trialDays": null,
+          "trialAutoRenews": true,
+          "popular": true
+        },
+        {
+          "id": "basic-yearly",
+          "label": "Basic (Yearly)",
+          "cycle": "yearly",
+          "defaultCurrency": "USD",
+          "defaultPriceMinor": 12000,
+          "regionalPrices": {
+            "USD": 12000
+          },
+          "trialDays": null,
+          "trialAutoRenews": true,
+          "popular": false
+        },
+        {
+          "id": "business-monthly",
+          "label": "Business",
+          "cycle": "monthly",
+          "defaultCurrency": "USD",
+          "defaultPriceMinor": 1600,
+          "regionalPrices": {
+            "USD": 1600
+          },
+          "trialDays": null,
+          "trialAutoRenews": true,
+          "popular": false
+        }
+      ]
+    },
+    {
+      "slug": "figma",
+      "name": "Figma",
+      "aliases": [
+        "figma pro"
+      ],
+      "category": "ai",
+      "region": "global",
+      "brandColor": "#F24E1E",
+      "textColor": "#FFFFFF",
+      "monogram": "FG",
+      "cancelUrl": "https://www.figma.com/settings",
+      "cancelStepsHint": "Team Settings -> Billing -> Downgrade to Starter",
+      "plans": [
+        {
+          "id": "dev-monthly",
+          "label": "Dev Seat",
+          "cycle": "monthly",
+          "defaultCurrency": "USD",
+          "defaultPriceMinor": 1200,
+          "regionalPrices": {
+            "USD": 1200
+          },
+          "trialDays": null,
+          "trialAutoRenews": true,
+          "popular": false
+        },
+        {
+          "id": "pro-monthly",
+          "label": "Professional",
+          "cycle": "monthly",
+          "defaultCurrency": "USD",
+          "defaultPriceMinor": 2000,
+          "regionalPrices": {
+            "USD": 2000
+          },
+          "trialDays": null,
+          "trialAutoRenews": true,
+          "popular": true
+        },
+        {
+          "id": "pro-yearly",
+          "label": "Professional (Yearly)",
+          "cycle": "yearly",
+          "defaultCurrency": "USD",
+          "defaultPriceMinor": 19200,
+          "regionalPrices": {
+            "USD": 19200
+          },
+          "trialDays": null,
+          "trialAutoRenews": true,
+          "popular": false
+        },
+        {
+          "id": "org-monthly",
+          "label": "Organization",
+          "cycle": "monthly",
+          "defaultCurrency": "USD",
+          "defaultPriceMinor": 5500,
+          "regionalPrices": {
+            "USD": 5500
+          },
+          "trialDays": null,
+          "trialAutoRenews": true,
+          "popular": false
+        }
+      ]
+    },
+    {
+      "slug": "replit",
+      "name": "Replit",
+      "aliases": [
+        "replit core"
+      ],
+      "category": "ai",
+      "region": "global",
+      "brandColor": "#F26207",
+      "textColor": "#FFFFFF",
+      "monogram": "RP",
+      "cancelUrl": "https://replit.com/account#billing",
+      "cancelStepsHint": "Account -> Billing -> Cancel Subscription",
+      "plans": [
+        {
+          "id": "core-monthly",
+          "label": "Core",
+          "cycle": "monthly",
+          "defaultCurrency": "USD",
+          "defaultPriceMinor": 2000,
+          "regionalPrices": {
+            "USD": 2000
+          },
+          "trialDays": null,
+          "trialAutoRenews": true,
+          "popular": true
+        },
+        {
+          "id": "core-yearly",
+          "label": "Core (Yearly)",
+          "cycle": "yearly",
+          "defaultCurrency": "USD",
+          "defaultPriceMinor": 21600,
+          "regionalPrices": {
+            "USD": 21600
+          },
+          "trialDays": null,
+          "trialAutoRenews": true,
+          "popular": false
+        },
+        {
+          "id": "pro-monthly",
+          "label": "Pro",
+          "cycle": "monthly",
+          "defaultCurrency": "USD",
+          "defaultPriceMinor": 10000,
+          "regionalPrices": {
+            "USD": 10000
+          },
+          "trialDays": null,
+          "trialAutoRenews": true,
+          "popular": false
+        }
+      ]
+    },
+    {
+      "slug": "adobe-cc",
+      "name": "Adobe Creative Cloud",
+      "aliases": [
+        "adobe",
+        "adobe cc",
+        "photoshop",
+        "premiere"
+      ],
+      "category": "productivity",
+      "region": "global",
+      "brandColor": "#FF0000",
+      "textColor": "#FFFFFF",
+      "monogram": "AD",
+      "cancelUrl": "https://account.adobe.com/plans",
+      "cancelStepsHint": "Plans -> Manage Plan -> Cancel Plan",
+      "plans": [
+        {
+          "id": "lightroom-monthly",
+          "label": "Lightroom 1TB",
+          "cycle": "monthly",
+          "defaultCurrency": "USD",
+          "defaultPriceMinor": 1199,
+          "regionalPrices": {
+            "USD": 1199
+          },
+          "trialDays": 7,
+          "trialAutoRenews": true,
+          "popular": false
+        },
+        {
+          "id": "photo-monthly",
+          "label": "Photography 1TB",
+          "cycle": "monthly",
+          "defaultCurrency": "USD",
+          "defaultPriceMinor": 1999,
+          "regionalPrices": {
+            "USD": 1999
+          },
+          "trialDays": 7,
+          "trialAutoRenews": true,
+          "popular": false
+        },
+        {
+          "id": "single-app-monthly",
+          "label": "Single App",
+          "cycle": "monthly",
+          "defaultCurrency": "USD",
+          "defaultPriceMinor": 2299,
+          "regionalPrices": {
+            "USD": 2299
+          },
+          "trialDays": 7,
+          "trialAutoRenews": true,
+          "popular": false
+        },
+        {
+          "id": "all-apps-monthly",
+          "label": "All Apps / Pro",
+          "cycle": "monthly",
+          "defaultCurrency": "USD",
+          "defaultPriceMinor": 6999,
+          "regionalPrices": {
+            "USD": 6999
+          },
+          "trialDays": 7,
+          "trialAutoRenews": true,
+          "popular": true
+        }
+      ]
+    },
+    {
+      "slug": "canva",
+      "name": "Canva",
+      "aliases": [
+        "canva pro"
+      ],
+      "category": "productivity",
+      "region": "global",
+      "brandColor": "#00C4CC",
+      "textColor": "#181715",
+      "monogram": "CV",
+      "cancelUrl": "https://www.canva.com/settings/billing-and-plans",
+      "cancelStepsHint": "Billing & Plans -> Cancel Subscription",
+      "plans": [
+        {
+          "id": "pro-monthly",
+          "label": "Pro",
+          "cycle": "monthly",
+          "defaultCurrency": "USD",
+          "defaultPriceMinor": 1800,
+          "regionalPrices": {
+            "USD": 1800
+          },
+          "trialDays": 30,
+          "trialAutoRenews": true,
+          "popular": true
+        },
+        {
+          "id": "pro-yearly",
+          "label": "Pro (Yearly)",
+          "cycle": "yearly",
+          "defaultCurrency": "USD",
+          "defaultPriceMinor": 14400,
+          "regionalPrices": {
+            "USD": 14400
+          },
+          "trialDays": null,
+          "trialAutoRenews": true,
+          "popular": false
+        },
+        {
+          "id": "business-monthly",
+          "label": "Business",
+          "cycle": "monthly",
+          "defaultCurrency": "USD",
+          "defaultPriceMinor": 2500,
+          "regionalPrices": {
+            "USD": 2500
+          },
+          "trialDays": null,
+          "trialAutoRenews": true,
+          "popular": false
+        }
+      ]
+    },
+    {
+      "slug": "notion",
+      "name": "Notion",
+      "aliases": [
+        "notion plus",
+        "notion ai"
+      ],
+      "category": "productivity",
+      "region": "global",
+      "brandColor": "#181715",
+      "textColor": "#FFFFFF",
+      "monogram": "NT",
+      "cancelUrl": "https://www.notion.so/my-account",
+      "cancelStepsHint": "Settings -> Billing -> Downgrade to Free",
+      "plans": [
+        {
+          "id": "plus-monthly",
+          "label": "Plus",
+          "cycle": "monthly",
+          "defaultCurrency": "USD",
+          "defaultPriceMinor": 1200,
+          "regionalPrices": {
+            "USD": 1200
+          },
+          "trialDays": null,
+          "trialAutoRenews": true,
+          "popular": true
+        },
+        {
+          "id": "plus-yearly",
+          "label": "Plus (Yearly)",
+          "cycle": "yearly",
+          "defaultCurrency": "USD",
+          "defaultPriceMinor": 12000,
+          "regionalPrices": {
+            "USD": 12000
+          },
+          "trialDays": null,
+          "trialAutoRenews": true,
+          "popular": false
+        },
+        {
+          "id": "business-monthly",
+          "label": "Business",
+          "cycle": "monthly",
+          "defaultCurrency": "USD",
+          "defaultPriceMinor": 2400,
+          "regionalPrices": {
+            "USD": 2400
+          },
+          "trialDays": null,
+          "trialAutoRenews": true,
+          "popular": false
+        }
+      ]
+    },
+    {
+      "slug": "microsoft-365",
+      "name": "Microsoft 365",
+      "aliases": [
+        "office 365",
+        "ms 365",
+        "microsoft"
+      ],
+      "category": "productivity",
+      "region": "global",
+      "brandColor": "#D83B01",
+      "textColor": "#FFFFFF",
+      "monogram": "M3",
+      "cancelUrl": "https://account.microsoft.com/services",
+      "cancelStepsHint": "Services & Subscriptions -> Manage -> Cancel",
+      "plans": [
+        {
+          "id": "basic-monthly",
+          "label": "Basic (100 GB)",
+          "cycle": "monthly",
+          "defaultCurrency": "USD",
+          "defaultPriceMinor": 199,
+          "regionalPrices": {
+            "USD": 199
+          },
+          "trialDays": null,
+          "trialAutoRenews": true,
+          "popular": false
+        },
+        {
+          "id": "basic-yearly",
+          "label": "Basic (Yearly)",
+          "cycle": "yearly",
+          "defaultCurrency": "USD",
+          "defaultPriceMinor": 1999,
+          "regionalPrices": {
+            "USD": 1999
+          },
+          "trialDays": null,
+          "trialAutoRenews": true,
+          "popular": false
+        },
+        {
+          "id": "personal-monthly",
+          "label": "Personal (1 TB)",
+          "cycle": "monthly",
+          "defaultCurrency": "USD",
+          "defaultPriceMinor": 999,
+          "regionalPrices": {
+            "USD": 999,
+            "PHP": 48900
+          },
+          "trialDays": 30,
+          "trialAutoRenews": true,
+          "popular": true
+        },
+        {
+          "id": "personal-yearly",
+          "label": "Personal (Yearly)",
+          "cycle": "yearly",
+          "defaultCurrency": "USD",
+          "defaultPriceMinor": 9999,
+          "regionalPrices": {
+            "USD": 9999,
+            "PHP": 489900
+          },
+          "trialDays": null,
+          "trialAutoRenews": true,
+          "popular": false
+        },
+        {
+          "id": "family-monthly",
+          "label": "Family (up to 6)",
+          "cycle": "monthly",
+          "defaultCurrency": "USD",
+          "defaultPriceMinor": 1299,
+          "regionalPrices": {
+            "USD": 1299,
+            "PHP": 60900
+          },
+          "trialDays": null,
+          "trialAutoRenews": true,
+          "popular": false
+        },
+        {
+          "id": "family-yearly",
+          "label": "Family (Yearly)",
+          "cycle": "yearly",
+          "defaultCurrency": "USD",
+          "defaultPriceMinor": 12999,
+          "regionalPrices": {
+            "USD": 12999,
+            "PHP": 609900
+          },
+          "trialDays": null,
+          "trialAutoRenews": true,
+          "popular": false
+        }
+      ]
+    },
+    {
+      "slug": "1password",
+      "name": "1Password",
+      "aliases": [
+        "1p",
+        "onepassword"
+      ],
+      "category": "productivity",
+      "region": "global",
+      "brandColor": "#0094F5",
+      "textColor": "#FFFFFF",
+      "monogram": "1P",
+      "cancelUrl": "https://my.1password.com/profile",
+      "cancelStepsHint": "Billing -> Cancel Subscription",
+      "plans": [
+        {
+          "id": "individual-monthly",
+          "label": "Individual",
+          "cycle": "monthly",
+          "defaultCurrency": "USD",
+          "defaultPriceMinor": 399,
+          "regionalPrices": {
+            "USD": 399
+          },
+          "trialDays": 14,
+          "trialAutoRenews": true,
+          "popular": true
+        },
+        {
+          "id": "individual-yearly",
+          "label": "Individual (Yearly)",
+          "cycle": "yearly",
+          "defaultCurrency": "USD",
+          "defaultPriceMinor": 3588,
+          "regionalPrices": {
+            "USD": 3588
+          },
+          "trialDays": null,
+          "trialAutoRenews": true,
+          "popular": false
+        },
+        {
+          "id": "families-monthly",
+          "label": "Families (up to 5)",
+          "cycle": "monthly",
+          "defaultCurrency": "USD",
+          "defaultPriceMinor": 599,
+          "regionalPrices": {
+            "USD": 599
+          },
+          "trialDays": 14,
+          "trialAutoRenews": true,
+          "popular": false
+        },
+        {
+          "id": "families-yearly",
+          "label": "Families (Yearly)",
+          "cycle": "yearly",
+          "defaultCurrency": "USD",
+          "defaultPriceMinor": 5388,
+          "regionalPrices": {
+            "USD": 5388
+          },
+          "trialDays": null,
+          "trialAutoRenews": true,
+          "popular": false
+        }
+      ]
+    },
+    {
+      "slug": "bitwarden",
+      "name": "Bitwarden",
+      "aliases": [
+        "bitwarden premium"
+      ],
+      "category": "productivity",
+      "region": "global",
+      "brandColor": "#175DDC",
+      "textColor": "#FFFFFF",
+      "monogram": "BW",
+      "cancelUrl": "https://vault.bitwarden.com/#/settings/subscription",
+      "cancelStepsHint": "Billing -> Subscription -> Cancel Subscription",
+      "plans": [
+        {
+          "id": "premium-yearly",
+          "label": "Premium Individual",
+          "cycle": "yearly",
+          "defaultCurrency": "USD",
+          "defaultPriceMinor": 1980,
+          "regionalPrices": {
+            "USD": 1980
+          },
+          "trialDays": null,
+          "trialAutoRenews": true,
+          "popular": true
+        },
+        {
+          "id": "families-yearly",
+          "label": "Families (up to 6)",
+          "cycle": "yearly",
+          "defaultCurrency": "USD",
+          "defaultPriceMinor": 4788,
+          "regionalPrices": {
+            "USD": 4788
+          },
+          "trialDays": null,
+          "trialAutoRenews": true,
+          "popular": false
+        },
+        {
+          "id": "teams-yearly",
+          "label": "Teams",
+          "cycle": "yearly",
+          "defaultCurrency": "USD",
+          "defaultPriceMinor": 4800,
+          "regionalPrices": {
+            "USD": 4800
+          },
+          "trialDays": null,
+          "trialAutoRenews": true,
+          "popular": false
+        }
+      ]
+    },
+    {
+      "slug": "grammarly",
+      "name": "Grammarly",
+      "aliases": [
+        "grammarly pro"
+      ],
+      "category": "productivity",
+      "region": "global",
+      "brandColor": "#15C39A",
+      "textColor": "#181715",
+      "monogram": "GR",
+      "cancelUrl": "https://account.grammarly.com/subscription",
+      "cancelStepsHint": "Subscription -> Cancel Subscription",
+      "plans": [
+        {
+          "id": "pro-monthly",
+          "label": "Pro (Monthly)",
+          "cycle": "monthly",
+          "defaultCurrency": "USD",
+          "defaultPriceMinor": 3000,
+          "regionalPrices": {
+            "USD": 3000
+          },
+          "trialDays": 7,
+          "trialAutoRenews": true,
+          "popular": true
+        },
+        {
+          "id": "pro-quarterly",
+          "label": "Pro (Quarterly)",
+          "cycle": "quarterly",
+          "defaultCurrency": "USD",
+          "defaultPriceMinor": 6000,
+          "regionalPrices": {
+            "USD": 6000
+          },
+          "trialDays": null,
+          "trialAutoRenews": true,
+          "popular": false
+        },
+        {
+          "id": "pro-yearly",
+          "label": "Pro (Yearly)",
+          "cycle": "yearly",
+          "defaultCurrency": "USD",
+          "defaultPriceMinor": 14400,
+          "regionalPrices": {
+            "USD": 14400
+          },
+          "trialDays": null,
+          "trialAutoRenews": true,
+          "popular": false
+        }
+      ]
+    },
+    {
+      "slug": "todoist",
+      "name": "Todoist",
+      "aliases": [
+        "todoist pro"
+      ],
+      "category": "productivity",
+      "region": "global",
+      "brandColor": "#E44332",
+      "textColor": "#FFFFFF",
+      "monogram": "TD",
+      "cancelUrl": "https://app.todoist.com/app/settings/subscription",
+      "cancelStepsHint": "Settings -> Subscription -> Cancel Plan",
+      "plans": [
+        {
+          "id": "pro-monthly",
+          "label": "Pro",
+          "cycle": "monthly",
+          "defaultCurrency": "USD",
+          "defaultPriceMinor": 700,
+          "regionalPrices": {
+            "USD": 700
+          },
+          "trialDays": null,
+          "trialAutoRenews": true,
+          "popular": true
+        },
+        {
+          "id": "pro-yearly",
+          "label": "Pro (Yearly)",
+          "cycle": "yearly",
+          "defaultCurrency": "USD",
+          "defaultPriceMinor": 6000,
+          "regionalPrices": {
+            "USD": 6000
+          },
+          "trialDays": null,
+          "trialAutoRenews": true,
+          "popular": false
+        },
+        {
+          "id": "business-monthly",
+          "label": "Business",
+          "cycle": "monthly",
+          "defaultCurrency": "USD",
+          "defaultPriceMinor": 1000,
+          "regionalPrices": {
+            "USD": 1000
+          },
+          "trialDays": null,
+          "trialAutoRenews": true,
+          "popular": false
+        }
+      ]
+    },
+    {
+      "slug": "obsidian-sync",
+      "name": "Obsidian Sync",
+      "aliases": [
+        "obsidian"
+      ],
+      "category": "productivity",
+      "region": "global",
+      "brandColor": "#7C3AED",
+      "textColor": "#FFFFFF",
+      "monogram": "OB",
+      "cancelUrl": "https://obsidian.md/account/billing",
+      "cancelStepsHint": "Account -> Billing -> Manage -> Cancel",
+      "plans": [
+        {
+          "id": "standard-monthly",
+          "label": "Sync Standard",
+          "cycle": "monthly",
+          "defaultCurrency": "USD",
+          "defaultPriceMinor": 500,
+          "regionalPrices": {
+            "USD": 500
+          },
+          "trialDays": null,
+          "trialAutoRenews": true,
+          "popular": true
+        },
+        {
+          "id": "standard-yearly",
+          "label": "Sync Standard (Yearly)",
+          "cycle": "yearly",
+          "defaultCurrency": "USD",
+          "defaultPriceMinor": 4800,
+          "regionalPrices": {
+            "USD": 4800
+          },
+          "trialDays": null,
+          "trialAutoRenews": true,
+          "popular": false
+        },
+        {
+          "id": "plus-monthly",
+          "label": "Sync Plus",
+          "cycle": "monthly",
+          "defaultCurrency": "USD",
+          "defaultPriceMinor": 1000,
+          "regionalPrices": {
+            "USD": 1000
+          },
+          "trialDays": null,
+          "trialAutoRenews": true,
+          "popular": false
+        },
+        {
+          "id": "publish-monthly",
+          "label": "Publish",
+          "cycle": "monthly",
+          "defaultCurrency": "USD",
+          "defaultPriceMinor": 1000,
+          "regionalPrices": {
+            "USD": 1000
+          },
+          "trialDays": null,
+          "trialAutoRenews": true,
+          "popular": false
+        }
+      ]
+    },
+    {
+      "slug": "zoom",
+      "name": "Zoom Workplace",
+      "aliases": [
+        "zoom",
+        "zoom pro"
+      ],
+      "category": "productivity",
+      "region": "global",
+      "brandColor": "#2D8CFF",
+      "textColor": "#FFFFFF",
+      "monogram": "ZM",
+      "cancelUrl": "https://zoom.us/billing",
+      "cancelStepsHint": "Account Management -> Billing -> Cancel Plan",
+      "plans": [
+        {
+          "id": "pro-monthly",
+          "label": "Pro",
+          "cycle": "monthly",
+          "defaultCurrency": "USD",
+          "defaultPriceMinor": 1699,
+          "regionalPrices": {
+            "USD": 1699
+          },
+          "trialDays": null,
+          "trialAutoRenews": true,
+          "popular": true
+        },
+        {
+          "id": "pro-yearly",
+          "label": "Pro (Yearly)",
+          "cycle": "yearly",
+          "defaultCurrency": "USD",
+          "defaultPriceMinor": 15990,
+          "regionalPrices": {
+            "USD": 15990
+          },
+          "trialDays": null,
+          "trialAutoRenews": true,
+          "popular": false
+        },
+        {
+          "id": "business-monthly",
+          "label": "Business",
+          "cycle": "monthly",
+          "defaultCurrency": "USD",
+          "defaultPriceMinor": 2199,
+          "regionalPrices": {
+            "USD": 2199
+          },
+          "trialDays": null,
+          "trialAutoRenews": true,
+          "popular": false
+        }
+      ]
+    },
+    {
+      "slug": "icloud",
+      "name": "iCloud+",
+      "aliases": [
+        "icloud plus",
+        "apple icloud"
+      ],
+      "category": "cloud",
+      "region": "global",
+      "brandColor": "#3693F3",
+      "textColor": "#FFFFFF",
+      "monogram": "iC",
+      "cancelUrl": "https://support.apple.com/en-us/118428",
+      "cancelStepsHint": "Apple ID Settings -> iCloud -> Manage Plan -> Downgrade",
+      "plans": [
+        {
+          "id": "50gb-monthly",
+          "label": "50 GB",
+          "cycle": "monthly",
+          "defaultCurrency": "USD",
+          "defaultPriceMinor": 99,
+          "regionalPrices": {
+            "USD": 99,
+            "PHP": 5900,
+            "EUR": 99,
+            "GBP": 99,
+            "CAD": 129,
+            "AUD": 149,
+            "JPY": 180,
+            "SGD": 148,
+            "INR": 7500
+          },
+          "trialDays": null,
+          "trialAutoRenews": true,
+          "popular": false
+        },
+        {
+          "id": "200gb-monthly",
+          "label": "200 GB",
+          "cycle": "monthly",
+          "defaultCurrency": "USD",
+          "defaultPriceMinor": 299,
+          "regionalPrices": {
+            "USD": 299,
+            "PHP": 19900,
+            "EUR": 299,
+            "GBP": 299,
+            "CAD": 399,
+            "AUD": 449,
+            "JPY": 540,
+            "SGD": 398,
+            "INR": 21900
+          },
+          "trialDays": null,
+          "trialAutoRenews": true,
+          "popular": true
+        },
+        {
+          "id": "2tb-monthly",
+          "label": "2 TB",
+          "cycle": "monthly",
+          "defaultCurrency": "USD",
+          "defaultPriceMinor": 999,
+          "regionalPrices": {
+            "USD": 999,
+            "PHP": 69900,
+            "EUR": 999,
+            "GBP": 899,
+            "CAD": 1299,
+            "AUD": 1499,
+            "JPY": 1800,
+            "SGD": 1398,
+            "INR": 74900
+          },
+          "trialDays": null,
+          "trialAutoRenews": true,
+          "popular": false
+        },
+        {
+          "id": "6tb-monthly",
+          "label": "6 TB",
+          "cycle": "monthly",
+          "defaultCurrency": "USD",
+          "defaultPriceMinor": 2999,
+          "regionalPrices": {
+            "USD": 2999,
+            "PHP": 199000,
+            "EUR": 2999,
+            "GBP": 2699,
+            "CAD": 3999,
+            "AUD": 4499,
+            "JPY": 5500,
+            "SGD": 4298
+          },
+          "trialDays": null,
+          "trialAutoRenews": true,
+          "popular": false
+        },
+        {
+          "id": "12tb-monthly",
+          "label": "12 TB",
+          "cycle": "monthly",
+          "defaultCurrency": "USD",
+          "defaultPriceMinor": 5999,
+          "regionalPrices": {
+            "USD": 5999,
+            "PHP": 399000,
+            "EUR": 5999,
+            "GBP": 5499,
+            "CAD": 7999,
+            "AUD": 8999,
+            "JPY": 11000,
+            "SGD": 8498
+          },
+          "trialDays": null,
+          "trialAutoRenews": true,
+          "popular": false
+        }
+      ]
+    },
+    {
+      "slug": "google-one",
+      "name": "Google One",
+      "aliases": [
+        "google drive",
+        "g1"
+      ],
+      "category": "cloud",
+      "region": "global",
+      "brandColor": "#4285F4",
+      "textColor": "#FFFFFF",
+      "monogram": "G1",
+      "cancelUrl": "https://one.google.com/settings",
+      "cancelStepsHint": "Settings -> Cancel Membership",
+      "plans": [
+        {
+          "id": "100gb-monthly",
+          "label": "Basic 100 GB",
+          "cycle": "monthly",
+          "defaultCurrency": "USD",
+          "defaultPriceMinor": 199,
+          "regionalPrices": {
+            "USD": 199,
+            "EUR": 199,
+            "GBP": 179,
+            "CAD": 279,
+            "AUD": 249,
+            "JPY": 290,
+            "SGD": 279,
+            "INR": 13000
+          },
+          "trialDays": 30,
+          "trialAutoRenews": true,
+          "popular": true
+        },
+        {
+          "id": "100gb-yearly",
+          "label": "Basic 100 GB (Yearly)",
+          "cycle": "yearly",
+          "defaultCurrency": "USD",
+          "defaultPriceMinor": 1999,
+          "regionalPrices": {
+            "USD": 1999,
+            "EUR": 1999,
+            "GBP": 1999,
+            "JPY": 2900,
+            "INR": 130000
+          },
+          "trialDays": null,
+          "trialAutoRenews": true,
+          "popular": false
+        },
+        {
+          "id": "200gb-monthly",
+          "label": "Standard 200 GB",
+          "cycle": "monthly",
+          "defaultCurrency": "USD",
+          "defaultPriceMinor": 299,
+          "regionalPrices": {
+            "USD": 299,
+            "EUR": 299,
+            "SGD": 698
+          },
+          "trialDays": null,
+          "trialAutoRenews": true,
+          "popular": false
+        },
+        {
+          "id": "2tb-monthly",
+          "label": "2 TB / AI Pro",
+          "cycle": "monthly",
+          "defaultCurrency": "USD",
+          "defaultPriceMinor": 1999,
+          "regionalPrices": {
+            "USD": 1999,
+            "EUR": 999,
+            "GBP": 799,
+            "CAD": 1399,
+            "AUD": 1499,
+            "JPY": 1450,
+            "INR": 74900
+          },
+          "trialDays": null,
+          "trialAutoRenews": true,
+          "popular": false
+        }
+      ]
+    },
+    {
+      "slug": "dropbox",
+      "name": "Dropbox",
+      "aliases": [
+        "dropbox plus"
+      ],
+      "category": "cloud",
+      "region": "global",
+      "brandColor": "#0061FF",
+      "textColor": "#FFFFFF",
+      "monogram": "DB",
+      "cancelUrl": "https://www.dropbox.com/account/plan",
+      "cancelStepsHint": "Settings -> Plan -> Cancel Plan",
+      "plans": [
+        {
+          "id": "plus-monthly",
+          "label": "Plus 2 TB",
+          "cycle": "monthly",
+          "defaultCurrency": "USD",
+          "defaultPriceMinor": 1199,
+          "regionalPrices": {
+            "USD": 1199
+          },
+          "trialDays": 30,
+          "trialAutoRenews": true,
+          "popular": true
+        },
+        {
+          "id": "plus-yearly",
+          "label": "Plus 2 TB (Yearly)",
+          "cycle": "yearly",
+          "defaultCurrency": "USD",
+          "defaultPriceMinor": 11988,
+          "regionalPrices": {
+            "USD": 11988
+          },
+          "trialDays": null,
+          "trialAutoRenews": true,
+          "popular": false
+        },
+        {
+          "id": "standard-monthly",
+          "label": "Standard Teams",
+          "cycle": "monthly",
+          "defaultCurrency": "USD",
+          "defaultPriceMinor": 1800,
+          "regionalPrices": {
+            "USD": 1800
+          },
+          "trialDays": null,
+          "trialAutoRenews": true,
+          "popular": false
+        },
+        {
+          "id": "advanced-monthly",
+          "label": "Advanced Teams",
+          "cycle": "monthly",
+          "defaultCurrency": "USD",
+          "defaultPriceMinor": 3000,
+          "regionalPrices": {
+            "USD": 3000
+          },
+          "trialDays": null,
+          "trialAutoRenews": true,
+          "popular": false
+        }
+      ]
+    },
+    {
+      "slug": "proton",
+      "name": "Proton",
+      "aliases": [
+        "protonmail",
+        "proton vpn",
+        "proton unlimited"
+      ],
+      "category": "cloud",
+      "region": "global",
+      "brandColor": "#6D4AFF",
+      "textColor": "#FFFFFF",
+      "monogram": "PR",
+      "cancelUrl": "https://account.proton.me/u/0/mail/subscription",
+      "cancelStepsHint": "Dashboard -> Subscription -> Downgrade to Free",
+      "plans": [
+        {
+          "id": "mail-plus-monthly",
+          "label": "Mail Plus",
+          "cycle": "monthly",
+          "defaultCurrency": "EUR",
+          "defaultPriceMinor": 499,
+          "regionalPrices": {
+            "EUR": 499
+          },
+          "trialDays": null,
+          "trialAutoRenews": true,
+          "popular": false
+        },
+        {
+          "id": "vpn-plus-monthly",
+          "label": "VPN Plus",
+          "cycle": "monthly",
+          "defaultCurrency": "USD",
+          "defaultPriceMinor": 999,
+          "regionalPrices": {
+            "USD": 999
+          },
+          "trialDays": null,
+          "trialAutoRenews": true,
+          "popular": false
+        },
+        {
+          "id": "unlimited-monthly",
+          "label": "Proton Unlimited",
+          "cycle": "monthly",
+          "defaultCurrency": "USD",
+          "defaultPriceMinor": 1299,
+          "regionalPrices": {
+            "USD": 1299
+          },
+          "trialDays": null,
+          "trialAutoRenews": true,
+          "popular": true
+        },
+        {
+          "id": "unlimited-yearly",
+          "label": "Proton Unlimited (Yearly)",
+          "cycle": "yearly",
+          "defaultCurrency": "USD",
+          "defaultPriceMinor": 11988,
+          "regionalPrices": {
+            "USD": 11988
+          },
+          "trialDays": null,
+          "trialAutoRenews": true,
+          "popular": false
+        },
+        {
+          "id": "family-monthly",
+          "label": "Proton Family",
+          "cycle": "monthly",
+          "defaultCurrency": "USD",
+          "defaultPriceMinor": 2499,
+          "regionalPrices": {
+            "USD": 2499
+          },
+          "trialDays": null,
+          "trialAutoRenews": true,
+          "popular": false
+        }
+      ]
+    },
+    {
+      "slug": "nordvpn",
+      "name": "NordVPN",
+      "aliases": [
+        "nord"
+      ],
+      "category": "cloud",
+      "region": "global",
+      "brandColor": "#4687FF",
+      "textColor": "#FFFFFF",
+      "monogram": "NV",
+      "cancelUrl": "https://my.nordaccount.com/billing/subscriptions/",
+      "cancelStepsHint": "Billing -> Subscriptions -> Cancel Auto-Renewal",
+      "plans": [
+        {
+          "id": "monthly",
+          "label": "Monthly",
+          "cycle": "monthly",
+          "defaultCurrency": "USD",
+          "defaultPriceMinor": 1299,
+          "regionalPrices": {
+            "USD": 1299
+          },
+          "trialDays": 30,
+          "trialAutoRenews": true,
+          "popular": true
+        },
+        {
+          "id": "yearly",
+          "label": "1-Year Plan",
+          "cycle": "yearly",
+          "defaultCurrency": "USD",
+          "defaultPriceMinor": 5988,
+          "regionalPrices": {
+            "USD": 5988
+          },
+          "trialDays": null,
+          "trialAutoRenews": true,
+          "popular": false
+        }
+      ]
+    },
+    {
+      "slug": "globe-postpaid",
+      "name": "Globe Postpaid",
+      "aliases": [
+        "globe",
+        "globe plan"
+      ],
+      "category": "telecom",
+      "region": "ph",
+      "brandColor": "#0056A3",
+      "textColor": "#FFFFFF",
+      "monogram": "GL",
+      "cancelUrl": "https://www.globe.com.ph/help/postpaid",
+      "cancelStepsHint": "GlobeOne App -> Plan Details -> Manage / Terminate",
+      "plans": [
+        {
+          "id": "gplan-999",
+          "label": "GPlan 999",
+          "cycle": "monthly",
+          "defaultCurrency": "PHP",
+          "defaultPriceMinor": 99900,
+          "regionalPrices": {
+            "PHP": 99900
+          },
+          "trialDays": null,
+          "trialAutoRenews": true,
+          "popular": true
+        },
+        {
+          "id": "gplan-1499",
+          "label": "GPlan 1499",
+          "cycle": "monthly",
+          "defaultCurrency": "PHP",
+          "defaultPriceMinor": 149900,
+          "regionalPrices": {
+            "PHP": 149900
+          },
+          "trialDays": null,
+          "trialAutoRenews": true,
+          "popular": false
+        },
+        {
+          "id": "gplan-1999",
+          "label": "GPlan 1999",
+          "cycle": "monthly",
+          "defaultCurrency": "PHP",
+          "defaultPriceMinor": 199900,
+          "regionalPrices": {
+            "PHP": 199900
+          },
+          "trialDays": null,
+          "trialAutoRenews": true,
+          "popular": false
+        },
+        {
+          "id": "gplan-2499",
+          "label": "GPlan 2499",
+          "cycle": "monthly",
+          "defaultCurrency": "PHP",
+          "defaultPriceMinor": 249900,
+          "regionalPrices": {
+            "PHP": 249900
+          },
+          "trialDays": null,
+          "trialAutoRenews": true,
+          "popular": false
+        }
+      ]
+    },
+    {
+      "slug": "globe-fiber",
+      "name": "Globe AT HOME GFiber",
+      "aliases": [
+        "globe fiber",
+        "gfiber",
+        "globe at home fiber"
+      ],
+      "category": "telecom",
+      "region": "ph",
+      "brandColor": "#0072CE",
+      "textColor": "#FFFFFF",
+      "monogram": "GF",
+      "cancelUrl": "https://www.globe.com.ph/broadband",
+      "cancelStepsHint": "GlobeOne App -> Broadband -> Request Disconnection",
+      "plans": [
+        {
+          "id": "gfiber-1499",
+          "label": "GFiber Plan 1499 (300 Mbps)",
+          "cycle": "monthly",
+          "defaultCurrency": "PHP",
+          "defaultPriceMinor": 149900,
+          "regionalPrices": {
+            "PHP": 149900
+          },
+          "trialDays": null,
+          "trialAutoRenews": true,
+          "popular": true
+        },
+        {
+          "id": "gfiber-prepaid-weekly",
+          "label": "GFiber Prepaid Weekly",
+          "cycle": "weekly",
+          "defaultCurrency": "PHP",
+          "defaultPriceMinor": 24900,
+          "regionalPrices": {
+            "PHP": 24900
+          },
+          "trialDays": null,
+          "trialAutoRenews": true,
+          "popular": false
+        },
+        {
+          "id": "gfiber-prepaid-yearly",
+          "label": "GFiber Prepaid Annual",
+          "cycle": "yearly",
+          "defaultCurrency": "PHP",
+          "defaultPriceMinor": 699900,
+          "regionalPrices": {
+            "PHP": 699900
+          },
+          "trialDays": null,
+          "trialAutoRenews": true,
+          "popular": false
+        }
+      ]
+    },
+    {
+      "slug": "smart-postpaid",
+      "name": "Smart Postpaid",
+      "aliases": [
+        "smart",
+        "smart plan"
+      ],
+      "category": "telecom",
+      "region": "ph",
+      "brandColor": "#009E49",
+      "textColor": "#FFFFFF",
+      "monogram": "SM",
+      "cancelUrl": "https://smart.com.ph/Postpaid",
+      "cancelStepsHint": "Smart App -> Account -> Manage Plan",
+      "plans": [
+        {
+          "id": "plan-799",
+          "label": "Plan+ 799",
+          "cycle": "monthly",
+          "defaultCurrency": "PHP",
+          "defaultPriceMinor": 79900,
+          "regionalPrices": {
+            "PHP": 79900
+          },
+          "trialDays": null,
+          "trialAutoRenews": true,
+          "popular": false
+        },
+        {
+          "id": "plan-999",
+          "label": "Plan+ 999",
+          "cycle": "monthly",
+          "defaultCurrency": "PHP",
+          "defaultPriceMinor": 99900,
+          "regionalPrices": {
+            "PHP": 99900
+          },
+          "trialDays": null,
+          "trialAutoRenews": true,
+          "popular": true
+        },
+        {
+          "id": "plan-1499",
+          "label": "Plan+ 1499",
+          "cycle": "monthly",
+          "defaultCurrency": "PHP",
+          "defaultPriceMinor": 149900,
+          "regionalPrices": {
+            "PHP": 149900
+          },
+          "trialDays": null,
+          "trialAutoRenews": true,
+          "popular": false
+        },
+        {
+          "id": "plan-1999",
+          "label": "Plan+ 1999",
+          "cycle": "monthly",
+          "defaultCurrency": "PHP",
+          "defaultPriceMinor": 199900,
+          "regionalPrices": {
+            "PHP": 199900
+          },
+          "trialDays": null,
+          "trialAutoRenews": true,
+          "popular": false
+        },
+        {
+          "id": "plan-2499",
+          "label": "Plan+ 2499 Unli 5G",
+          "cycle": "monthly",
+          "defaultCurrency": "PHP",
+          "defaultPriceMinor": 249900,
+          "regionalPrices": {
+            "PHP": 249900
+          },
+          "trialDays": null,
+          "trialAutoRenews": true,
+          "popular": false
+        }
+      ]
+    },
+    {
+      "slug": "pldt-fiber",
+      "name": "PLDT Home Fiber",
+      "aliases": [
+        "pldt",
+        "pldt home"
+      ],
+      "category": "telecom",
+      "region": "ph",
+      "brandColor": "#E11D48",
+      "textColor": "#FFFFFF",
+      "monogram": "PL",
+      "cancelUrl": "https://pldthome.com/support",
+      "cancelStepsHint": "MyPLDT Smart -> Account -> Billing & Cancellation",
+      "plans": [
+        {
+          "id": "unli-999",
+          "label": "Fiber Unli 999",
+          "cycle": "monthly",
+          "defaultCurrency": "PHP",
+          "defaultPriceMinor": 99900,
+          "regionalPrices": {
+            "PHP": 99900
+          },
+          "trialDays": null,
+          "trialAutoRenews": true,
+          "popular": false
+        },
+        {
+          "id": "unli-1499",
+          "label": "Fiber Unli All 1499 (200 Mbps)",
+          "cycle": "monthly",
+          "defaultCurrency": "PHP",
+          "defaultPriceMinor": 149900,
+          "regionalPrices": {
+            "PHP": 149900
+          },
+          "trialDays": null,
+          "trialAutoRenews": true,
+          "popular": true
+        },
+        {
+          "id": "unli-1899",
+          "label": "Fiber Unli All 1899 (400 Mbps)",
+          "cycle": "monthly",
+          "defaultCurrency": "PHP",
+          "defaultPriceMinor": 189900,
+          "regionalPrices": {
+            "PHP": 189900
+          },
+          "trialDays": null,
+          "trialAutoRenews": true,
+          "popular": false
+        },
+        {
+          "id": "unli-2599",
+          "label": "Fiber Unli All 2599 (800 Mbps)",
+          "cycle": "monthly",
+          "defaultCurrency": "PHP",
+          "defaultPriceMinor": 259900,
+          "regionalPrices": {
+            "PHP": 259900
+          },
+          "trialDays": null,
+          "trialAutoRenews": true,
+          "popular": false
+        },
+        {
+          "id": "prepaid-yearly",
+          "label": "Fiber Prepaid Annual",
+          "cycle": "yearly",
+          "defaultCurrency": "PHP",
+          "defaultPriceMinor": 699900,
+          "regionalPrices": {
+            "PHP": 699900
+          },
+          "trialDays": null,
+          "trialAutoRenews": true,
+          "popular": false
+        }
+      ]
+    },
+    {
+      "slug": "converge-fiberx",
+      "name": "Converge FiberX",
+      "aliases": [
+        "converge",
+        "fiberx"
+      ],
+      "category": "telecom",
+      "region": "ph",
+      "brandColor": "#0F766E",
+      "textColor": "#FFFFFF",
+      "monogram": "CX",
+      "cancelUrl": "https://www.convergeict.com/support/",
+      "cancelStepsHint": "GoFiber App -> Account -> Support -> Disconnection",
+      "plans": [
+        {
+          "id": "play-1349",
+          "label": "Super FiberX Play (200 Mbps)",
+          "cycle": "monthly",
+          "defaultCurrency": "PHP",
+          "defaultPriceMinor": 134900,
+          "regionalPrices": {
+            "PHP": 134900
+          },
+          "trialDays": null,
+          "trialAutoRenews": true,
+          "popular": false
+        },
+        {
+          "id": "max-1599",
+          "label": "Super FiberX Max (400 Mbps)",
+          "cycle": "monthly",
+          "defaultCurrency": "PHP",
+          "defaultPriceMinor": 159900,
+          "regionalPrices": {
+            "PHP": 159900
+          },
+          "trialDays": null,
+          "trialAutoRenews": true,
+          "popular": true
+        },
+        {
+          "id": "tod-1699",
+          "label": "Time of Day 1699",
+          "cycle": "monthly",
+          "defaultCurrency": "PHP",
+          "defaultPriceMinor": 169900,
+          "regionalPrices": {
+            "PHP": 169900
+          },
+          "trialDays": null,
+          "trialAutoRenews": true,
+          "popular": false
+        },
+        {
+          "id": "prime-2099",
+          "label": "Prime (800 Mbps)",
+          "cycle": "monthly",
+          "defaultCurrency": "PHP",
+          "defaultPriceMinor": 209900,
+          "regionalPrices": {
+            "PHP": 209900
+          },
+          "trialDays": null,
+          "trialAutoRenews": true,
+          "popular": false
+        },
+        {
+          "id": "ultra-2599",
+          "label": "Ultra (1 Gbps)",
+          "cycle": "monthly",
+          "defaultCurrency": "PHP",
+          "defaultPriceMinor": 259900,
+          "regionalPrices": {
+            "PHP": 259900
+          },
+          "trialDays": null,
+          "trialAutoRenews": true,
+          "popular": false
+        }
+      ]
+    },
+    {
+      "slug": "dito-postpaid",
+      "name": "DITO Postpaid",
+      "aliases": [
+        "dito"
+      ],
+      "category": "telecom",
+      "region": "ph",
+      "brandColor": "#B91C1C",
+      "textColor": "#FFFFFF",
+      "monogram": "DT",
+      "cancelUrl": "https://dito.ph/support",
+      "cancelStepsHint": "DITO App -> Postpaid -> Manage Plan",
+      "plans": [
+        {
+          "id": "flex-388",
+          "label": "FLEXPlan 388",
+          "cycle": "monthly",
+          "defaultCurrency": "PHP",
+          "defaultPriceMinor": 38800,
+          "regionalPrices": {
+            "PHP": 38800
+          },
+          "trialDays": null,
+          "trialAutoRenews": true,
+          "popular": false
+        },
+        {
+          "id": "flex-588",
+          "label": "FLEXPlan 588",
+          "cycle": "monthly",
+          "defaultCurrency": "PHP",
+          "defaultPriceMinor": 58800,
+          "regionalPrices": {
+            "PHP": 58800
+          },
+          "trialDays": null,
+          "trialAutoRenews": true,
+          "popular": true
+        },
+        {
+          "id": "flex-888",
+          "label": "FLEXPlan 888",
+          "cycle": "monthly",
+          "defaultCurrency": "PHP",
+          "defaultPriceMinor": 88800,
+          "regionalPrices": {
+            "PHP": 88800
+          },
+          "trialDays": null,
+          "trialAutoRenews": true,
+          "popular": false
+        },
+        {
+          "id": "flex-1288",
+          "label": "FLEXPlan 1288",
+          "cycle": "monthly",
+          "defaultCurrency": "PHP",
+          "defaultPriceMinor": 128800,
+          "regionalPrices": {
+            "PHP": 128800
+          },
+          "trialDays": null,
+          "trialAutoRenews": true,
+          "popular": false
+        },
+        {
+          "id": "flex-1688",
+          "label": "FLEXPlan 1688",
+          "cycle": "monthly",
+          "defaultCurrency": "PHP",
+          "defaultPriceMinor": 168800,
+          "regionalPrices": {
+            "PHP": 168800
+          },
+          "trialDays": null,
+          "trialAutoRenews": true,
+          "popular": false
+        }
+      ]
+    },
+    {
+      "slug": "sky-fiber",
+      "name": "SKY TruFiber",
+      "aliases": [
+        "sky",
+        "skycable",
+        "sky fiber"
+      ],
+      "category": "telecom",
+      "region": "ph",
+      "brandColor": "#0284C7",
+      "textColor": "#FFFFFF",
+      "monogram": "SK",
+      "cancelUrl": "https://www.mysky.com.ph/support",
+      "cancelStepsHint": "MySKY Portal -> Account -> Disconnection Request",
+      "plans": [
+        {
+          "id": "plan-999",
+          "label": "Plan 999 (100 Mbps)",
+          "cycle": "monthly",
+          "defaultCurrency": "PHP",
+          "defaultPriceMinor": 99900,
+          "regionalPrices": {
+            "PHP": 99900
+          },
+          "trialDays": null,
+          "trialAutoRenews": true,
+          "popular": false
+        },
+        {
+          "id": "plan-1500",
+          "label": "Plan 1500 (300 Mbps)",
+          "cycle": "monthly",
+          "defaultCurrency": "PHP",
+          "defaultPriceMinor": 150000,
+          "regionalPrices": {
+            "PHP": 150000
+          },
+          "trialDays": null,
+          "trialAutoRenews": true,
+          "popular": true
+        },
+        {
+          "id": "plan-2000",
+          "label": "Plan 2000 (500 Mbps)",
+          "cycle": "monthly",
+          "defaultCurrency": "PHP",
+          "defaultPriceMinor": 200000,
+          "regionalPrices": {
+            "PHP": 200000
+          },
+          "trialDays": null,
+          "trialAutoRenews": true,
+          "popular": false
+        },
+        {
+          "id": "plan-2500",
+          "label": "Plan 2500 (700 Mbps)",
+          "cycle": "monthly",
+          "defaultCurrency": "PHP",
+          "defaultPriceMinor": 250000,
+          "regionalPrices": {
+            "PHP": 250000
+          },
+          "trialDays": null,
+          "trialAutoRenews": true,
+          "popular": false
+        },
+        {
+          "id": "plan-3500",
+          "label": "Plan 3500 (1 Gbps)",
+          "cycle": "monthly",
+          "defaultCurrency": "PHP",
+          "defaultPriceMinor": 350000,
+          "regionalPrices": {
+            "PHP": 350000
+          },
+          "trialDays": null,
+          "trialAutoRenews": true,
+          "popular": false
+        }
+      ]
+    },
+    {
+      "slug": "grab-unlimited",
+      "name": "GrabUnlimited",
+      "aliases": [
+        "grab",
+        "grab unlimited"
+      ],
+      "category": "shopping",
+      "region": "ph",
+      "brandColor": "#00B14F",
+      "textColor": "#FFFFFF",
+      "monogram": "GU",
+      "cancelUrl": "https://help.grab.com/passenger/en-ph/",
+      "cancelStepsHint": "Grab App -> Subscriptions -> GrabUnlimited -> Cancel",
+      "plans": [
+        {
+          "id": "monthly",
+          "label": "Monthly",
+          "cycle": "monthly",
+          "defaultCurrency": "PHP",
+          "defaultPriceMinor": 8800,
+          "regionalPrices": {
+            "PHP": 8800
+          },
+          "trialDays": 30,
+          "trialAutoRenews": true,
+          "popular": true
+        },
+        {
+          "id": "yearly",
+          "label": "Yearly",
+          "cycle": "yearly",
+          "defaultCurrency": "PHP",
+          "defaultPriceMinor": 57600,
+          "regionalPrices": {
+            "PHP": 57600
+          },
+          "trialDays": null,
+          "trialAutoRenews": true,
+          "popular": false
+        }
+      ]
+    },
+    {
+      "slug": "foodpanda-pro",
+      "name": "foodpanda pandapro",
+      "aliases": [
+        "foodpanda",
+        "pandapro",
+        "foodpanda pro"
+      ],
+      "category": "shopping",
+      "region": "ph",
+      "brandColor": "#D70F64",
+      "textColor": "#FFFFFF",
+      "monogram": "FP",
+      "cancelUrl": "https://www.foodpanda.ph/contents/pandapro",
+      "cancelStepsHint": "Foodpanda App -> pandapro -> Cancel Subscription",
+      "plans": [
+        {
+          "id": "monthly",
+          "label": "Monthly",
+          "cycle": "monthly",
+          "defaultCurrency": "PHP",
+          "defaultPriceMinor": 14900,
+          "regionalPrices": {
+            "PHP": 14900
+          },
+          "trialDays": 30,
+          "trialAutoRenews": true,
+          "popular": true
+        }
+      ]
+    },
+    {
+      "slug": "anytime-fitness-ph",
+      "name": "Anytime Fitness",
+      "aliases": [
+        "anytime fitness",
+        "af ph",
+        "anytime fitness ph"
+      ],
+      "category": "fitness",
+      "region": "ph",
+      "brandColor": "#6B21A8",
+      "textColor": "#FFFFFF",
+      "monogram": "AF",
+      "cancelUrl": "https://www.anytimefitness.ph/",
+      "cancelStepsHint": "Contact home club 30 days prior to billing cycle",
+      "plans": [
+        {
+          "id": "ph-monthly",
+          "label": "PH Monthly Contract",
+          "cycle": "monthly",
+          "defaultCurrency": "PHP",
+          "defaultPriceMinor": 250000,
+          "regionalPrices": {
+            "PHP": 250000
+          },
+          "trialDays": null,
+          "trialAutoRenews": true,
+          "popular": true
+        }
+      ]
+    },
+    {
+      "slug": "viu",
+      "name": "Viu",
+      "aliases": [
+        "viu",
+        "viu ph",
+        "viu premium"
+      ],
+      "category": "streaming",
+      "region": "ph",
+      "brandColor": "#FACC15",
+      "textColor": "#181715",
+      "monogram": "VU",
+      "cancelUrl": "https://www.viu.com/ott/ph/en/account",
+      "cancelStepsHint": "Account -> Subscription -> Cancel Auto-Renew",
+      "plans": [
+        {
+          "id": "premium-monthly",
+          "label": "Premium",
+          "cycle": "monthly",
+          "defaultCurrency": "PHP",
+          "defaultPriceMinor": 12900,
+          "regionalPrices": {
+            "PHP": 12900
+          },
+          "trialDays": 7,
+          "trialAutoRenews": true,
+          "popular": true
+        }
+      ]
+    },
+    {
+      "slug": "bilibili",
+      "name": "Bilibili",
+      "aliases": [
+        "bili",
+        "bilibili ph",
+        "bilibili premium"
+      ],
+      "category": "streaming",
+      "region": "ph",
+      "brandColor": "#00A1D6",
+      "textColor": "#FFFFFF",
+      "monogram": "BL",
+      "cancelUrl": "https://www.bilibili.tv/en/account",
+      "cancelStepsHint": "Account -> Premium -> Cancel Auto-Renewal",
+      "plans": [
+        {
+          "id": "premium-monthly",
+          "label": "Premium",
+          "cycle": "monthly",
+          "defaultCurrency": "PHP",
+          "defaultPriceMinor": 14900,
+          "regionalPrices": {
+            "PHP": 14900
+          },
+          "trialDays": null,
+          "trialAutoRenews": true,
+          "popular": true
+        }
+      ]
+    },
+    {
+      "slug": "gcash-insure",
+      "name": "GCash GInsure",
+      "aliases": [
+        "gcash",
+        "ginsure"
+      ],
+      "category": "insurance",
+      "region": "ph",
+      "brandColor": "#007DFE",
+      "textColor": "#FFFFFF",
+      "monogram": "GC",
+      "cancelUrl": "https://help.gcash.com/hc/en-us",
+      "cancelStepsHint": "GCash App -> GInsure -> My Policies -> Cancel",
+      "plans": [
+        {
+          "id": "policy-monthly",
+          "label": "Monthly Policy",
+          "cycle": "monthly",
+          "defaultCurrency": "PHP",
+          "defaultPriceMinor": 19900,
+          "regionalPrices": {
+            "PHP": 19900
+          },
+          "trialDays": null,
+          "trialAutoRenews": true,
+          "popular": true
+        }
+      ]
+    },
+    {
+      "slug": "nba-league-pass",
+      "name": "NBA League Pass",
+      "aliases": [
+        "nba",
+        "league pass"
+      ],
+      "category": "streaming",
+      "region": "global",
+      "brandColor": "#1D428A",
+      "textColor": "#FFFFFF",
+      "monogram": "NBA",
+      "cancelUrl": "https://www.nba.com/account/subscriptions",
+      "cancelStepsHint": "NBA Account -> Subscriptions -> Cancel",
+      "plans": [
+        {
+          "id": "nbatv-monthly",
+          "label": "NBA TV 24/7",
+          "cycle": "monthly",
+          "defaultCurrency": "USD",
+          "defaultPriceMinor": 899,
+          "regionalPrices": {
+            "USD": 899
+          },
+          "trialDays": 7,
+          "trialAutoRenews": true,
+          "popular": false
+        },
+        {
+          "id": "team-pass-monthly",
+          "label": "Team Pass",
+          "cycle": "monthly",
+          "defaultCurrency": "USD",
+          "defaultPriceMinor": 1399,
+          "regionalPrices": {
+            "USD": 1399
+          },
+          "trialDays": 7,
+          "trialAutoRenews": true,
+          "popular": false
+        },
+        {
+          "id": "standard-monthly",
+          "label": "League Pass Standard",
+          "cycle": "monthly",
+          "defaultCurrency": "USD",
+          "defaultPriceMinor": 1699,
+          "regionalPrices": {
+            "USD": 1699
+          },
+          "trialDays": 7,
+          "trialAutoRenews": true,
+          "popular": true
+        },
+        {
+          "id": "standard-yearly",
+          "label": "League Pass Standard (Season)",
+          "cycle": "yearly",
+          "defaultCurrency": "USD",
+          "defaultPriceMinor": 10999,
+          "regionalPrices": {
+            "USD": 10999
+          },
+          "trialDays": null,
+          "trialAutoRenews": true,
+          "popular": false
+        },
+        {
+          "id": "premium-monthly",
+          "label": "League Pass Premium",
+          "cycle": "monthly",
+          "defaultCurrency": "USD",
+          "defaultPriceMinor": 2499,
+          "regionalPrices": {
+            "USD": 2499
+          },
+          "trialDays": 7,
+          "trialAutoRenews": true,
+          "popular": false
+        }
+      ]
+    },
+    {
+      "slug": "ps-plus",
+      "name": "PlayStation Plus",
+      "aliases": [
+        "playstation",
+        "psn",
+        "ps plus"
+      ],
+      "category": "gaming",
+      "region": "global",
+      "brandColor": "#003791",
+      "textColor": "#FFFFFF",
+      "monogram": "PS",
+      "cancelUrl": "https://www.playstation.com/en-us/support/store/cancel-ps-store-subscription/",
+      "cancelStepsHint": "Account Management -> Subscriptions -> Cancel",
+      "plans": [
+        {
+          "id": "essential-monthly",
+          "label": "Essential",
+          "cycle": "monthly",
+          "defaultCurrency": "USD",
+          "defaultPriceMinor": 1099,
+          "regionalPrices": {
+            "USD": 1099
+          },
+          "trialDays": null,
+          "trialAutoRenews": true,
+          "popular": true
+        },
+        {
+          "id": "essential-quarterly",
+          "label": "Essential (3 Months)",
+          "cycle": "quarterly",
+          "defaultCurrency": "USD",
+          "defaultPriceMinor": 2799,
+          "regionalPrices": {
+            "USD": 2799
+          },
+          "trialDays": null,
+          "trialAutoRenews": true,
+          "popular": false
+        },
+        {
+          "id": "essential-yearly",
+          "label": "Essential (Yearly)",
+          "cycle": "yearly",
+          "defaultCurrency": "USD",
+          "defaultPriceMinor": 7999,
+          "regionalPrices": {
+            "USD": 7999
+          },
+          "trialDays": null,
+          "trialAutoRenews": true,
+          "popular": false
+        },
+        {
+          "id": "extra-monthly",
+          "label": "Extra",
+          "cycle": "monthly",
+          "defaultCurrency": "USD",
+          "defaultPriceMinor": 1699,
+          "regionalPrices": {
+            "USD": 1699
+          },
+          "trialDays": null,
+          "trialAutoRenews": true,
+          "popular": false
+        },
+        {
+          "id": "extra-yearly",
+          "label": "Extra (Yearly)",
+          "cycle": "yearly",
+          "defaultCurrency": "USD",
+          "defaultPriceMinor": 13499,
+          "regionalPrices": {
+            "USD": 13499
+          },
+          "trialDays": null,
+          "trialAutoRenews": true,
+          "popular": false
+        },
+        {
+          "id": "premium-monthly",
+          "label": "Deluxe / Premium",
+          "cycle": "monthly",
+          "defaultCurrency": "USD",
+          "defaultPriceMinor": 1999,
+          "regionalPrices": {
+            "USD": 1999
+          },
+          "trialDays": null,
+          "trialAutoRenews": true,
+          "popular": false
+        }
+      ]
+    },
+    {
+      "slug": "xbox-game-pass",
+      "name": "Xbox Game Pass",
+      "aliases": [
+        "xbox",
+        "game pass",
+        "gamepass"
+      ],
+      "category": "gaming",
+      "region": "global",
+      "brandColor": "#107C10",
+      "textColor": "#FFFFFF",
+      "monogram": "XB",
+      "cancelUrl": "https://account.microsoft.com/services",
+      "cancelStepsHint": "Services & Subscriptions -> Game Pass -> Cancel",
+      "plans": [
+        {
+          "id": "core-monthly",
+          "label": "Core",
+          "cycle": "monthly",
+          "defaultCurrency": "USD",
+          "defaultPriceMinor": 999,
+          "regionalPrices": {
+            "USD": 999
+          },
+          "trialDays": 14,
+          "trialAutoRenews": true,
+          "popular": false
+        },
+        {
+          "id": "core-yearly",
+          "label": "Core (Yearly)",
+          "cycle": "yearly",
+          "defaultCurrency": "USD",
+          "defaultPriceMinor": 7499,
+          "regionalPrices": {
+            "USD": 7499
+          },
+          "trialDays": null,
+          "trialAutoRenews": true,
+          "popular": false
+        },
+        {
+          "id": "pc-monthly",
+          "label": "PC Game Pass",
+          "cycle": "monthly",
+          "defaultCurrency": "USD",
+          "defaultPriceMinor": 1399,
+          "regionalPrices": {
+            "USD": 1399
+          },
+          "trialDays": 14,
+          "trialAutoRenews": true,
+          "popular": true
+        },
+        {
+          "id": "ultimate-monthly",
+          "label": "Ultimate",
+          "cycle": "monthly",
+          "defaultCurrency": "USD",
+          "defaultPriceMinor": 2299,
+          "regionalPrices": {
+            "USD": 2299
+          },
+          "trialDays": null,
+          "trialAutoRenews": true,
+          "popular": false
+        }
+      ]
+    },
+    {
+      "slug": "nintendo-online",
+      "name": "Nintendo Switch Online",
+      "aliases": [
+        "nintendo",
+        "nso"
+      ],
+      "category": "gaming",
+      "region": "global",
+      "brandColor": "#E60012",
+      "textColor": "#FFFFFF",
+      "monogram": "NS",
+      "cancelUrl": "https://ec.nintendo.com/my/membership",
+      "cancelStepsHint": "Nintendo eShop -> Nintendo Switch Online -> Turn Off Renewal",
+      "plans": [
+        {
+          "id": "individual-monthly",
+          "label": "Individual (Monthly)",
+          "cycle": "monthly",
+          "defaultCurrency": "USD",
+          "defaultPriceMinor": 399,
+          "regionalPrices": {
+            "USD": 399,
+            "PHP": 14900
+          },
+          "trialDays": 7,
+          "trialAutoRenews": true,
+          "popular": false
+        },
+        {
+          "id": "individual-quarterly",
+          "label": "Individual (3 Months)",
+          "cycle": "quarterly",
+          "defaultCurrency": "USD",
+          "defaultPriceMinor": 799,
+          "regionalPrices": {
+            "USD": 799,
+            "PHP": 39900
+          },
+          "trialDays": null,
+          "trialAutoRenews": true,
+          "popular": false
+        },
+        {
+          "id": "individual-yearly",
+          "label": "Individual (Yearly)",
+          "cycle": "yearly",
+          "defaultCurrency": "USD",
+          "defaultPriceMinor": 1999,
+          "regionalPrices": {
+            "USD": 1999,
+            "PHP": 89900
+          },
+          "trialDays": 7,
+          "trialAutoRenews": true,
+          "popular": true
+        },
+        {
+          "id": "family-yearly",
+          "label": "Family (Yearly)",
+          "cycle": "yearly",
+          "defaultCurrency": "USD",
+          "defaultPriceMinor": 3499,
+          "regionalPrices": {
+            "USD": 3499,
+            "PHP": 169900
+          },
+          "trialDays": null,
+          "trialAutoRenews": true,
+          "popular": false
+        },
+        {
+          "id": "expansion-individual-yearly",
+          "label": "Individual + Expansion Pack",
+          "cycle": "yearly",
+          "defaultCurrency": "USD",
+          "defaultPriceMinor": 4999,
+          "regionalPrices": {
+            "USD": 4999,
+            "PHP": 179900
+          },
+          "trialDays": null,
+          "trialAutoRenews": true,
+          "popular": false
+        },
+        {
+          "id": "expansion-family-yearly",
+          "label": "Family + Expansion Pack",
+          "cycle": "yearly",
+          "defaultCurrency": "USD",
+          "defaultPriceMinor": 7999,
+          "regionalPrices": {
+            "USD": 7999,
+            "PHP": 329900
+          },
+          "trialDays": null,
+          "trialAutoRenews": true,
+          "popular": false
+        }
+      ]
+    },
+    {
+      "slug": "discord-nitro",
+      "name": "Discord",
+      "aliases": [
+        "discord",
+        "nitro",
+        "discord nitro"
+      ],
+      "category": "gaming",
+      "region": "global",
+      "brandColor": "#5865F2",
+      "textColor": "#FFFFFF",
+      "monogram": "DN",
+      "cancelUrl": "https://discord.com/settings/subscriptions",
+      "cancelStepsHint": "User Settings -> Subscriptions -> Cancel",
+      "plans": [
+        {
+          "id": "nitro-basic-monthly",
+          "label": "Nitro Basic",
+          "cycle": "monthly",
+          "defaultCurrency": "USD",
+          "defaultPriceMinor": 299,
+          "regionalPrices": {
+            "USD": 299
+          },
+          "trialDays": null,
+          "trialAutoRenews": true,
+          "popular": false
+        },
+        {
+          "id": "nitro-basic-yearly",
+          "label": "Nitro Basic (Yearly)",
+          "cycle": "yearly",
+          "defaultCurrency": "USD",
+          "defaultPriceMinor": 2999,
+          "regionalPrices": {
+            "USD": 2999
+          },
+          "trialDays": null,
+          "trialAutoRenews": true,
+          "popular": false
+        },
+        {
+          "id": "nitro-monthly",
+          "label": "Nitro",
+          "cycle": "monthly",
+          "defaultCurrency": "USD",
+          "defaultPriceMinor": 999,
+          "regionalPrices": {
+            "USD": 999
+          },
+          "trialDays": null,
+          "trialAutoRenews": true,
+          "popular": true
+        },
+        {
+          "id": "nitro-yearly",
+          "label": "Nitro (Yearly)",
+          "cycle": "yearly",
+          "defaultCurrency": "USD",
+          "defaultPriceMinor": 9999,
+          "regionalPrices": {
+            "USD": 9999
+          },
+          "trialDays": null,
+          "trialAutoRenews": true,
+          "popular": false
+        }
+      ]
+    },
+    {
+      "slug": "patreon",
+      "name": "Patreon",
+      "aliases": [
+        "patreon"
+      ],
+      "category": "news",
+      "region": "global",
+      "brandColor": "#FF424D",
+      "textColor": "#FFFFFF",
+      "monogram": "PT",
+      "cancelUrl": "https://www.patreon.com/settings/memberships",
+      "cancelStepsHint": "Memberships -> Edit -> Cancel Membership",
+      "plans": [
+        {
+          "id": "tier-5-monthly",
+          "label": "Creator Pledge ($5)",
+          "cycle": "monthly",
+          "defaultCurrency": "USD",
+          "defaultPriceMinor": 500,
+          "regionalPrices": {
+            "USD": 500
+          },
+          "trialDays": null,
+          "trialAutoRenews": true,
+          "popular": true
+        },
+        {
+          "id": "tier-10-monthly",
+          "label": "Creator Pledge ($10)",
+          "cycle": "monthly",
+          "defaultCurrency": "USD",
+          "defaultPriceMinor": 1000,
+          "regionalPrices": {
+            "USD": 1000
+          },
+          "trialDays": null,
+          "trialAutoRenews": true,
+          "popular": false
+        }
+      ]
+    },
+    {
+      "slug": "nyt",
+      "name": "New York Times",
+      "aliases": [
+        "new york times",
+        "nytimes"
+      ],
+      "category": "news",
+      "region": "global",
+      "brandColor": "#181715",
+      "textColor": "#FFFFFF",
+      "monogram": "NYT",
+      "cancelUrl": "https://myaccount.nytimes.com/seg/subscription",
+      "cancelStepsHint": "Account -> Subscription Overview -> Cancel Subscription",
+      "plans": [
+        {
+          "id": "promo-monthly",
+          "label": "Intro Promo",
+          "cycle": "monthly",
+          "defaultCurrency": "USD",
+          "defaultPriceMinor": 400,
+          "regionalPrices": {
+            "USD": 400
+          },
+          "trialDays": null,
+          "trialAutoRenews": true,
+          "popular": false
+        },
+        {
+          "id": "all-access-monthly",
+          "label": "All Access Digital",
+          "cycle": "monthly",
+          "defaultCurrency": "USD",
+          "defaultPriceMinor": 2500,
+          "regionalPrices": {
+            "USD": 2500
+          },
+          "trialDays": null,
+          "trialAutoRenews": true,
+          "popular": true
+        }
+      ]
+    },
+    {
+      "slug": "duolingo",
+      "name": "Duolingo",
+      "aliases": [
+        "duolingo",
+        "duo",
+        "duolingo super"
+      ],
+      "category": "fitness",
+      "region": "global",
+      "brandColor": "#58CC02",
+      "textColor": "#181715",
+      "monogram": "DU",
+      "cancelUrl": "https://www.duolingo.com/settings/plus",
+      "cancelStepsHint": "Settings -> Manage Plan -> Cancel Subscription",
+      "plans": [
+        {
+          "id": "super-monthly",
+          "label": "Super Individual",
+          "cycle": "monthly",
+          "defaultCurrency": "USD",
+          "defaultPriceMinor": 1299,
+          "regionalPrices": {
+            "USD": 1299
+          },
+          "trialDays": 14,
+          "trialAutoRenews": true,
+          "popular": true
+        },
+        {
+          "id": "super-yearly",
+          "label": "Super Individual (Yearly)",
+          "cycle": "yearly",
+          "defaultCurrency": "USD",
+          "defaultPriceMinor": 8400,
+          "regionalPrices": {
+            "USD": 8400
+          },
+          "trialDays": null,
+          "trialAutoRenews": true,
+          "popular": false
+        },
+        {
+          "id": "family-yearly",
+          "label": "Super Family (up to 6)",
+          "cycle": "yearly",
+          "defaultCurrency": "USD",
+          "defaultPriceMinor": 11999,
+          "regionalPrices": {
+            "USD": 11999
+          },
+          "trialDays": null,
+          "trialAutoRenews": true,
+          "popular": false
+        }
+      ]
+    },
+    {
+      "slug": "strava",
+      "name": "Strava",
+      "aliases": [
+        "strava pro"
+      ],
+      "category": "fitness",
+      "region": "global",
+      "brandColor": "#FC4C02",
+      "textColor": "#FFFFFF",
+      "monogram": "ST",
+      "cancelUrl": "https://www.strava.com/account",
+      "cancelStepsHint": "Settings -> My Account -> Cancel Subscription",
+      "plans": [
+        {
+          "id": "individual-monthly",
+          "label": "Individual",
+          "cycle": "monthly",
+          "defaultCurrency": "USD",
+          "defaultPriceMinor": 1199,
+          "regionalPrices": {
+            "USD": 1199
+          },
+          "trialDays": 30,
+          "trialAutoRenews": true,
+          "popular": true
+        },
+        {
+          "id": "individual-yearly",
+          "label": "Individual (Yearly)",
+          "cycle": "yearly",
+          "defaultCurrency": "USD",
+          "defaultPriceMinor": 7999,
+          "regionalPrices": {
+            "USD": 7999
+          },
+          "trialDays": null,
+          "trialAutoRenews": true,
+          "popular": false
+        },
+        {
+          "id": "student-yearly",
+          "label": "Student (Yearly)",
+          "cycle": "yearly",
+          "defaultCurrency": "USD",
+          "defaultPriceMinor": 3999,
+          "regionalPrices": {
+            "USD": 3999
+          },
+          "trialDays": null,
+          "trialAutoRenews": true,
+          "popular": false
+        },
+        {
+          "id": "family-yearly",
+          "label": "Family (up to 4)",
+          "cycle": "yearly",
+          "defaultCurrency": "USD",
+          "defaultPriceMinor": 13999,
+          "regionalPrices": {
+            "USD": 13999
+          },
+          "trialDays": null,
+          "trialAutoRenews": true,
+          "popular": false
+        }
+      ]
+    },
+    {
+      "slug": "amazon-prime",
+      "name": "Amazon Prime",
+      "aliases": [
+        "prime",
+        "amazon"
+      ],
+      "category": "shopping",
+      "region": "global",
+      "brandColor": "#00A8E1",
+      "textColor": "#FFFFFF",
+      "monogram": "AZ",
+      "cancelUrl": "https://www.amazon.com/mc",
+      "cancelStepsHint": "Prime Membership -> Manage Membership -> End Membership",
+      "plans": [
+        {
+          "id": "full-monthly",
+          "label": "Full Membership",
+          "cycle": "monthly",
+          "defaultCurrency": "USD",
+          "defaultPriceMinor": 1499,
+          "regionalPrices": {
+            "USD": 1499,
+            "EUR": 899,
+            "GBP": 899
+          },
+          "trialDays": 30,
+          "trialAutoRenews": true,
+          "popular": true
+        },
+        {
+          "id": "full-yearly",
+          "label": "Full Membership (Yearly)",
+          "cycle": "yearly",
+          "defaultCurrency": "USD",
+          "defaultPriceMinor": 13900,
+          "regionalPrices": {
+            "USD": 13900,
+            "EUR": 8990,
+            "GBP": 9500
+          },
+          "trialDays": null,
+          "trialAutoRenews": true,
+          "popular": false
+        },
+        {
+          "id": "student-monthly",
+          "label": "Student / Young Adult",
+          "cycle": "monthly",
+          "defaultCurrency": "USD",
+          "defaultPriceMinor": 749,
+          "regionalPrices": {
+            "USD": 749,
+            "EUR": 349,
+            "GBP": 449
+          },
+          "trialDays": null,
+          "trialAutoRenews": true,
+          "popular": false
+        },
+        {
+          "id": "student-yearly",
+          "label": "Student (Yearly)",
+          "cycle": "yearly",
+          "defaultCurrency": "USD",
+          "defaultPriceMinor": 6900,
+          "regionalPrices": {
+            "USD": 6900,
+            "GBP": 4749
+          },
+          "trialDays": null,
+          "trialAutoRenews": true,
+          "popular": false
+        }
+      ]
+    },
+    {
+      "slug": "twitch-turbo",
+      "name": "Twitch",
+      "aliases": [
+        "twitch",
+        "twitch turbo"
+      ],
+      "category": "gaming",
+      "region": "global",
+      "brandColor": "#9146FF",
+      "textColor": "#FFFFFF",
+      "monogram": "TW",
+      "cancelUrl": "https://www.twitch.tv/subscriptions",
+      "cancelStepsHint": "Subscriptions -> Twitch Turbo -> Don't Renew",
+      "plans": [
+        {
+          "id": "channel-sub-monthly",
+          "label": "Channel Sub (Tier 1)",
+          "cycle": "monthly",
+          "defaultCurrency": "USD",
+          "defaultPriceMinor": 599,
+          "regionalPrices": {
+            "USD": 599
+          },
+          "trialDays": null,
+          "trialAutoRenews": true,
+          "popular": false
+        },
+        {
+          "id": "turbo-monthly",
+          "label": "Twitch Turbo",
+          "cycle": "monthly",
+          "defaultCurrency": "USD",
+          "defaultPriceMinor": 1199,
+          "regionalPrices": {
+            "USD": 1199
+          },
+          "trialDays": null,
+          "trialAutoRenews": true,
+          "popular": true
+        }
+      ]
+    },
+    {
+      "slug": "apple-one",
+      "name": "Apple One",
+      "aliases": [
+        "apple bundle"
+      ],
+      "category": "streaming",
+      "region": "global",
+      "brandColor": "#181715",
+      "textColor": "#FFFFFF",
+      "monogram": "A1",
+      "cancelUrl": "https://support.apple.com/en-us/118428",
+      "cancelStepsHint": "Settings -> Apple Account -> Subscriptions -> Apple One",
+      "plans": [
+        {
+          "id": "individual-monthly",
+          "label": "Individual (50 GB)",
+          "cycle": "monthly",
+          "defaultCurrency": "USD",
+          "defaultPriceMinor": 2195,
+          "regionalPrices": {
+            "USD": 2195,
+            "PHP": 49900,
+            "EUR": 1995,
+            "JPY": 1200,
+            "INR": 19500
+          },
+          "trialDays": 30,
+          "trialAutoRenews": true,
+          "popular": true
+        },
+        {
+          "id": "family-monthly",
+          "label": "Family (200 GB)",
+          "cycle": "monthly",
+          "defaultCurrency": "USD",
+          "defaultPriceMinor": 2595,
+          "regionalPrices": {
+            "USD": 2595,
+            "PHP": 62900,
+            "EUR": 2595,
+            "JPY": 1980,
+            "INR": 36500
+          },
+          "trialDays": null,
+          "trialAutoRenews": true,
+          "popular": false
+        },
+        {
+          "id": "premier-monthly",
+          "label": "Premier (2 TB)",
+          "cycle": "monthly",
+          "defaultCurrency": "USD",
+          "defaultPriceMinor": 3795,
+          "regionalPrices": {
+            "USD": 3795,
+            "EUR": 3495
+          },
+          "trialDays": null,
+          "trialAutoRenews": true,
+          "popular": false
+        }
+      ]
+    },
+    {
+      "slug": "starlink",
+      "name": "Starlink",
+      "aliases": [
+        "spacex starlink",
+        "starlink internet"
+      ],
+      "category": "utilities",
+      "region": "global",
+      "brandColor": "#181715",
+      "textColor": "#FFFFFF",
+      "monogram": "SL",
+      "cancelUrl": "https://www.starlink.com/",
+      "cancelStepsHint": "Starlink Account -> Manage Service -> Cancel Service",
+      "plans": [
+        {
+          "id": "residential-monthly",
+          "label": "Residential",
+          "cycle": "monthly",
+          "defaultCurrency": "USD",
+          "defaultPriceMinor": 8500,
+          "regionalPrices": {
+            "USD": 8500,
+            "PHP": 409900
+          },
+          "trialDays": null,
+          "trialAutoRenews": true,
+          "popular": true
+        },
+        {
+          "id": "residential-max-monthly",
+          "label": "Residential Max",
+          "cycle": "monthly",
+          "defaultCurrency": "USD",
+          "defaultPriceMinor": 13000,
+          "regionalPrices": {
+            "USD": 13000
+          },
+          "trialDays": null,
+          "trialAutoRenews": true,
+          "popular": false
+        },
+        {
+          "id": "roam-100gb-monthly",
+          "label": "Roam 100 GB",
+          "cycle": "monthly",
+          "defaultCurrency": "USD",
+          "defaultPriceMinor": 5500,
+          "regionalPrices": {
+            "USD": 5500,
+            "PHP": 329900
+          },
+          "trialDays": null,
+          "trialAutoRenews": true,
+          "popular": false
+        },
+        {
+          "id": "roam-unlimited-monthly",
+          "label": "Roam Unlimited",
+          "cycle": "monthly",
+          "defaultCurrency": "USD",
+          "defaultPriceMinor": 17500,
+          "regionalPrices": {
+            "USD": 17500,
+            "PHP": 599900
+          },
+          "trialDays": null,
+          "trialAutoRenews": true,
+          "popular": false
+        }
+      ]
+    },
+    {
+      "slug": "expressvpn",
+      "name": "ExpressVPN",
+      "aliases": [
+        "express vpn"
+      ],
+      "category": "cloud",
+      "region": "global",
+      "brandColor": "#DA3940",
+      "textColor": "#FFFFFF",
+      "monogram": "EV",
+      "cancelUrl": "https://www.expressvpn.com/sign-in",
+      "cancelStepsHint": "My Subscription -> Turn Off Automatic Renewal",
+      "plans": [
+        {
+          "id": "monthly",
+          "label": "Monthly",
+          "cycle": "monthly",
+          "defaultCurrency": "USD",
+          "defaultPriceMinor": 1295,
+          "regionalPrices": {
+            "USD": 1295
+          },
+          "trialDays": null,
+          "trialAutoRenews": true,
+          "popular": true
+        },
+        {
+          "id": "yearly",
+          "label": "Annual Plan",
+          "cycle": "yearly",
+          "defaultCurrency": "USD",
+          "defaultPriceMinor": 9995,
+          "regionalPrices": {
+            "USD": 9995
+          },
+          "trialDays": null,
+          "trialAutoRenews": true,
+          "popular": false
+        }
+      ]
+    },
+    {
+      "slug": "surfshark",
+      "name": "Surfshark",
+      "aliases": [
+        "surfshark vpn"
+      ],
+      "category": "cloud",
+      "region": "global",
+      "brandColor": "#1E90FF",
+      "textColor": "#FFFFFF",
+      "monogram": "SS",
+      "cancelUrl": "https://my.surfshark.com/",
+      "cancelStepsHint": "Subscription -> Cancel Auto-Renewal",
+      "plans": [
+        {
+          "id": "starter-monthly",
+          "label": "Starter Monthly",
+          "cycle": "monthly",
+          "defaultCurrency": "USD",
+          "defaultPriceMinor": 1545,
+          "regionalPrices": {
+            "USD": 1545
+          },
+          "trialDays": null,
+          "trialAutoRenews": true,
+          "popular": true
+        },
+        {
+          "id": "starter-yearly",
+          "label": "Starter Annual",
+          "cycle": "yearly",
+          "defaultCurrency": "USD",
+          "defaultPriceMinor": 4788,
+          "regionalPrices": {
+            "USD": 4788
+          },
+          "trialDays": null,
+          "trialAutoRenews": true,
+          "popular": false
+        }
+      ]
+    },
+    {
+      "slug": "mullvad",
+      "name": "Mullvad VPN",
+      "aliases": [
+        "mullvad"
+      ],
+      "category": "cloud",
+      "region": "global",
+      "brandColor": "#294D73",
+      "textColor": "#FFFFFF",
+      "monogram": "MV",
+      "cancelUrl": "https://mullvad.net/",
+      "cancelStepsHint": "Account -> Subscriptions -> Cancel",
+      "plans": [
+        {
+          "id": "flat-monthly",
+          "label": "Flat Rate",
+          "cycle": "monthly",
+          "defaultCurrency": "EUR",
+          "defaultPriceMinor": 500,
+          "regionalPrices": {
+            "EUR": 500,
+            "USD": 550
+          },
+          "trialDays": null,
+          "trialAutoRenews": true,
+          "popular": true
+        }
+      ]
+    },
+    {
+      "slug": "roblox",
+      "name": "Roblox",
+      "aliases": [
+        "roblox plus",
+        "roblox premium"
+      ],
+      "category": "gaming",
+      "region": "global",
+      "brandColor": "#181715",
+      "textColor": "#FFFFFF",
+      "monogram": "RB",
+      "cancelUrl": "https://www.roblox.com/my/settings#!/billing",
+      "cancelStepsHint": "Settings -> Billing -> Cancel Renewal",
+      "plans": [
+        {
+          "id": "plus-monthly",
+          "label": "Roblox Plus",
+          "cycle": "monthly",
+          "defaultCurrency": "USD",
+          "defaultPriceMinor": 499,
+          "regionalPrices": {
+            "USD": 499
+          },
+          "trialDays": null,
+          "trialAutoRenews": true,
+          "popular": true
+        }
+      ]
+    },
+    {
+      "slug": "ea-play",
+      "name": "EA Play",
+      "aliases": [
+        "ea",
+        "electronic arts"
+      ],
+      "category": "gaming",
+      "region": "global",
+      "brandColor": "#FF4747",
+      "textColor": "#FFFFFF",
+      "monogram": "EA",
+      "cancelUrl": "https://myaccount.ea.com/cp-ui/subscriptions/index",
+      "cancelStepsHint": "EA Account -> Subscriptions -> Cancel Membership",
+      "plans": [
+        {
+          "id": "standard-monthly",
+          "label": "Standard",
+          "cycle": "monthly",
+          "defaultCurrency": "USD",
+          "defaultPriceMinor": 599,
+          "regionalPrices": {
+            "USD": 599
+          },
+          "trialDays": null,
+          "trialAutoRenews": true,
+          "popular": true
+        },
+        {
+          "id": "standard-yearly",
+          "label": "Standard (Yearly)",
+          "cycle": "yearly",
+          "defaultCurrency": "USD",
+          "defaultPriceMinor": 3999,
+          "regionalPrices": {
+            "USD": 3999
+          },
+          "trialDays": null,
+          "trialAutoRenews": true,
+          "popular": false
+        },
+        {
+          "id": "pro-monthly",
+          "label": "EA Play Pro (PC)",
+          "cycle": "monthly",
+          "defaultCurrency": "USD",
+          "defaultPriceMinor": 1699,
+          "regionalPrices": {
+            "USD": 1699
+          },
+          "trialDays": null,
+          "trialAutoRenews": true,
+          "popular": false
+        },
+        {
+          "id": "pro-yearly",
+          "label": "EA Play Pro (Yearly)",
+          "cycle": "yearly",
+          "defaultCurrency": "USD",
+          "defaultPriceMinor": 11999,
+          "regionalPrices": {
+            "USD": 11999
+          },
+          "trialDays": null,
+          "trialAutoRenews": true,
+          "popular": false
+        }
+      ]
+    },
+    {
+      "slug": "geforce-now",
+      "name": "GeForce NOW",
+      "aliases": [
+        "nvidia",
+        "geforce"
+      ],
+      "category": "gaming",
+      "region": "global",
+      "brandColor": "#76B900",
+      "textColor": "#181715",
+      "monogram": "GFN",
+      "cancelUrl": "https://www.nvidia.com/en-us/account/",
+      "cancelStepsHint": "NVIDIA Account -> Subscriptions -> Manage -> Cancel",
+      "plans": [
+        {
+          "id": "performance-monthly",
+          "label": "Performance",
+          "cycle": "monthly",
+          "defaultCurrency": "USD",
+          "defaultPriceMinor": 999,
+          "regionalPrices": {
+            "USD": 999
+          },
+          "trialDays": null,
+          "trialAutoRenews": true,
+          "popular": true
+        },
+        {
+          "id": "performance-yearly",
+          "label": "Performance (Yearly)",
+          "cycle": "yearly",
+          "defaultCurrency": "USD",
+          "defaultPriceMinor": 9999,
+          "regionalPrices": {
+            "USD": 9999
+          },
+          "trialDays": null,
+          "trialAutoRenews": true,
+          "popular": false
+        },
+        {
+          "id": "ultimate-monthly",
+          "label": "Ultimate",
+          "cycle": "monthly",
+          "defaultCurrency": "USD",
+          "defaultPriceMinor": 1999,
+          "regionalPrices": {
+            "USD": 1999
+          },
+          "trialDays": null,
+          "trialAutoRenews": true,
+          "popular": false
+        },
+        {
+          "id": "ultimate-yearly",
+          "label": "Ultimate (Yearly)",
+          "cycle": "yearly",
+          "defaultCurrency": "USD",
+          "defaultPriceMinor": 19999,
+          "regionalPrices": {
+            "USD": 19999
+          },
+          "trialDays": null,
+          "trialAutoRenews": true,
+          "popular": false
+        }
+      ]
+    },
+    {
+      "slug": "x-premium",
+      "name": "X",
+      "aliases": [
+        "twitter",
+        "twitter blue",
+        "x premium"
+      ],
+      "category": "news",
+      "region": "global",
+      "brandColor": "#181715",
+      "textColor": "#FFFFFF",
+      "monogram": "X",
+      "cancelUrl": "https://twitter.com/settings/premium",
+      "cancelStepsHint": "Premium -> Manage Subscription -> Cancel",
+      "plans": [
+        {
+          "id": "plus-monthly",
+          "label": "Plus",
+          "cycle": "monthly",
+          "defaultCurrency": "USD",
+          "defaultPriceMinor": 800,
+          "regionalPrices": {
+            "USD": 800
+          },
+          "trialDays": null,
+          "trialAutoRenews": true,
+          "popular": false
+        },
+        {
+          "id": "plus-yearly",
+          "label": "Plus (Yearly)",
+          "cycle": "yearly",
+          "defaultCurrency": "USD",
+          "defaultPriceMinor": 8000,
+          "regionalPrices": {
+            "USD": 8000
+          },
+          "trialDays": null,
+          "trialAutoRenews": true,
+          "popular": false
+        },
+        {
+          "id": "premium-monthly",
+          "label": "Premium",
+          "cycle": "monthly",
+          "defaultCurrency": "USD",
+          "defaultPriceMinor": 3000,
+          "regionalPrices": {
+            "USD": 3000
+          },
+          "trialDays": null,
+          "trialAutoRenews": true,
+          "popular": true
+        },
+        {
+          "id": "premium-yearly",
+          "label": "Premium (Yearly)",
+          "cycle": "yearly",
+          "defaultCurrency": "USD",
+          "defaultPriceMinor": 30000,
+          "regionalPrices": {
+            "USD": 30000
+          },
+          "trialDays": null,
+          "trialAutoRenews": true,
+          "popular": false
+        }
+      ]
+    },
+    {
+      "slug": "linkedin-premium",
+      "name": "LinkedIn Premium",
+      "aliases": [
+        "linkedin"
+      ],
+      "category": "productivity",
+      "region": "global",
+      "brandColor": "#0A66C2",
+      "textColor": "#FFFFFF",
+      "monogram": "LI",
+      "cancelUrl": "https://www.linkedin.com/psettings/subscriptions",
+      "cancelStepsHint": "Settings -> Subscriptions & Payments -> Cancel",
+      "plans": [
+        {
+          "id": "career-monthly",
+          "label": "Career",
+          "cycle": "monthly",
+          "defaultCurrency": "USD",
+          "defaultPriceMinor": 3999,
+          "regionalPrices": {
+            "USD": 3999
+          },
+          "trialDays": 30,
+          "trialAutoRenews": true,
+          "popular": true
+        },
+        {
+          "id": "career-yearly",
+          "label": "Career (Yearly)",
+          "cycle": "yearly",
+          "defaultCurrency": "USD",
+          "defaultPriceMinor": 23988,
+          "regionalPrices": {
+            "USD": 23988
+          },
+          "trialDays": null,
+          "trialAutoRenews": true,
+          "popular": false
+        },
+        {
+          "id": "business-monthly",
+          "label": "Business",
+          "cycle": "monthly",
+          "defaultCurrency": "USD",
+          "defaultPriceMinor": 6999,
+          "regionalPrices": {
+            "USD": 6999
+          },
+          "trialDays": null,
+          "trialAutoRenews": true,
+          "popular": false
+        },
+        {
+          "id": "business-yearly",
+          "label": "Business (Yearly)",
+          "cycle": "yearly",
+          "defaultCurrency": "USD",
+          "defaultPriceMinor": 53988,
+          "regionalPrices": {
+            "USD": 53988
+          },
+          "trialDays": null,
+          "trialAutoRenews": true,
+          "popular": false
+        }
+      ]
+    },
+    {
+      "slug": "headspace",
+      "name": "Headspace",
+      "aliases": [
+        "headspace meditation"
+      ],
+      "category": "fitness",
+      "region": "global",
+      "brandColor": "#F47D31",
+      "textColor": "#FFFFFF",
+      "monogram": "HS",
+      "cancelUrl": "https://www.headspace.com/my-account",
+      "cancelStepsHint": "Account -> Manage Subscription -> Cancel",
+      "plans": [
+        {
+          "id": "monthly",
+          "label": "Monthly",
+          "cycle": "monthly",
+          "defaultCurrency": "USD",
+          "defaultPriceMinor": 1299,
+          "regionalPrices": {
+            "USD": 1299
+          },
+          "trialDays": 14,
+          "trialAutoRenews": true,
+          "popular": false
+        },
+        {
+          "id": "solo-yearly",
+          "label": "Solo Annual",
+          "cycle": "yearly",
+          "defaultCurrency": "USD",
+          "defaultPriceMinor": 6999,
+          "regionalPrices": {
+            "USD": 6999
+          },
+          "trialDays": 14,
+          "trialAutoRenews": true,
+          "popular": true
+        },
+        {
+          "id": "family-yearly",
+          "label": "Family Annual",
+          "cycle": "yearly",
+          "defaultCurrency": "USD",
+          "defaultPriceMinor": 9999,
+          "regionalPrices": {
+            "USD": 9999
+          },
+          "trialDays": null,
+          "trialAutoRenews": true,
+          "popular": false
+        },
+        {
+          "id": "student-yearly",
+          "label": "Student Annual",
+          "cycle": "yearly",
+          "defaultCurrency": "USD",
+          "defaultPriceMinor": 999,
+          "regionalPrices": {
+            "USD": 999
+          },
+          "trialDays": null,
+          "trialAutoRenews": true,
+          "popular": false
+        }
+      ]
+    },
+    {
+      "slug": "calm",
+      "name": "Calm",
+      "aliases": [
+        "calm app"
+      ],
+      "category": "fitness",
+      "region": "global",
+      "brandColor": "#1E66D0",
+      "textColor": "#FFFFFF",
+      "monogram": "CM",
+      "cancelUrl": "https://www.calm.com/settings",
+      "cancelStepsHint": "Settings -> Manage Subscription -> Cancel",
+      "plans": [
+        {
+          "id": "monthly",
+          "label": "Monthly",
+          "cycle": "monthly",
+          "defaultCurrency": "USD",
+          "defaultPriceMinor": 1499,
+          "regionalPrices": {
+            "USD": 1499
+          },
+          "trialDays": 7,
+          "trialAutoRenews": true,
+          "popular": false
+        },
+        {
+          "id": "yearly",
+          "label": "Annual",
+          "cycle": "yearly",
+          "defaultCurrency": "USD",
+          "defaultPriceMinor": 6999,
+          "regionalPrices": {
+            "USD": 6999
+          },
+          "trialDays": 7,
+          "trialAutoRenews": true,
+          "popular": true
+        },
+        {
+          "id": "family-yearly",
+          "label": "Family Annual",
+          "cycle": "yearly",
+          "defaultCurrency": "USD",
+          "defaultPriceMinor": 11999,
+          "regionalPrices": {
+            "USD": 11999
+          },
+          "trialDays": null,
+          "trialAutoRenews": true,
+          "popular": false
+        }
+      ]
+    },
+    {
+      "slug": "kindle-unlimited",
+      "name": "Kindle Unlimited",
+      "aliases": [
+        "kindle",
+        "ku"
+      ],
+      "category": "news",
+      "region": "global",
+      "brandColor": "#FF9900",
+      "textColor": "#181715",
+      "monogram": "KU",
+      "cancelUrl": "https://www.amazon.com/hz/myk/primeio/home",
+      "cancelStepsHint": "Memberships & Subscriptions -> Cancel Kindle Unlimited",
+      "plans": [
+        {
+          "id": "standard-monthly",
+          "label": "Standard",
+          "cycle": "monthly",
+          "defaultCurrency": "USD",
+          "defaultPriceMinor": 1199,
+          "regionalPrices": {
+            "USD": 1199
+          },
+          "trialDays": 30,
+          "trialAutoRenews": true,
+          "popular": true
+        }
+      ]
+    },
+    {
+      "slug": "everand",
+      "name": "Everand",
+      "aliases": [
+        "everand (scribd)",
+        "scribd"
+      ],
+      "category": "news",
+      "region": "global",
+      "brandColor": "#1E7B85",
+      "textColor": "#FFFFFF",
+      "monogram": "EV",
+      "cancelUrl": "https://www.everand.com/account",
+      "cancelStepsHint": "Your Account -> Subscription -> End My Subscription",
+      "plans": [
+        {
+          "id": "standard-monthly",
+          "label": "Standard",
+          "cycle": "monthly",
+          "defaultCurrency": "USD",
+          "defaultPriceMinor": 1199,
+          "regionalPrices": {
+            "USD": 1199
+          },
+          "trialDays": 30,
+          "trialAutoRenews": true,
+          "popular": true
+        },
+        {
+          "id": "plus-monthly",
+          "label": "Plus",
+          "cycle": "monthly",
+          "defaultCurrency": "USD",
+          "defaultPriceMinor": 1699,
+          "regionalPrices": {
+            "USD": 1699
+          },
+          "trialDays": null,
+          "trialAutoRenews": true,
+          "popular": false
+        }
+      ]
+    },
+    {
+      "slug": "walmart-plus",
+      "name": "Walmart+",
+      "aliases": [
+        "walmart",
+        "walmart plus"
+      ],
+      "category": "shopping",
+      "region": "global",
+      "brandColor": "#0071CE",
+      "textColor": "#FFFFFF",
+      "monogram": "W+",
+      "cancelUrl": "https://www.walmart.com/plus",
+      "cancelStepsHint": "Walmart+ Account -> Manage Membership -> Cancel",
+      "plans": [
+        {
+          "id": "monthly",
+          "label": "Monthly",
+          "cycle": "monthly",
+          "defaultCurrency": "USD",
+          "defaultPriceMinor": 1295,
+          "regionalPrices": {
+            "USD": 1295
+          },
+          "trialDays": 30,
+          "trialAutoRenews": true,
+          "popular": true
+        },
+        {
+          "id": "yearly",
+          "label": "Annual",
+          "cycle": "yearly",
+          "defaultCurrency": "USD",
+          "defaultPriceMinor": 9800,
+          "regionalPrices": {
+            "USD": 9800
+          },
+          "trialDays": null,
+          "trialAutoRenews": true,
+          "popular": false
+        }
+      ]
+    },
+    {
+      "slug": "backblaze",
+      "name": "Backblaze",
+      "aliases": [
+        "backblaze backup"
+      ],
+      "category": "cloud",
+      "region": "global",
+      "brandColor": "#E21F26",
+      "textColor": "#FFFFFF",
+      "monogram": "BB",
+      "cancelUrl": "https://secure.backblaze.com/user_settings.htm",
+      "cancelStepsHint": "My Settings -> Cancel Subscription",
+      "plans": [
+        {
+          "id": "monthly",
+          "label": "Personal Backup (Monthly)",
+          "cycle": "monthly",
+          "defaultCurrency": "USD",
+          "defaultPriceMinor": 900,
+          "regionalPrices": {
+            "USD": 900
+          },
+          "trialDays": 15,
+          "trialAutoRenews": true,
+          "popular": false
+        },
+        {
+          "id": "yearly",
+          "label": "Personal Backup (Yearly)",
+          "cycle": "yearly",
+          "defaultCurrency": "USD",
+          "defaultPriceMinor": 9900,
+          "regionalPrices": {
+            "USD": 9900
+          },
+          "trialDays": null,
+          "trialAutoRenews": true,
+          "popular": true
+        }
+      ]
+    },
+    {
+      "slug": "pcloud",
+      "name": "pCloud",
+      "aliases": [
+        "pcloud drive"
+      ],
+      "category": "cloud",
+      "region": "global",
+      "brandColor": "#00B6D6",
+      "textColor": "#FFFFFF",
+      "monogram": "PC",
+      "cancelUrl": "https://my.pcloud.com/",
+      "cancelStepsHint": "Settings -> Subscription -> Cancel Auto-Renew",
+      "plans": [
+        {
+          "id": "500gb-yearly",
+          "label": "500 GB (Yearly)",
+          "cycle": "yearly",
+          "defaultCurrency": "USD",
+          "defaultPriceMinor": 4999,
+          "regionalPrices": {
+            "USD": 4999
+          },
+          "trialDays": null,
+          "trialAutoRenews": true,
+          "popular": true
+        },
+        {
+          "id": "2tb-yearly",
+          "label": "2 TB (Yearly)",
+          "cycle": "yearly",
+          "defaultCurrency": "USD",
+          "defaultPriceMinor": 9999,
+          "regionalPrices": {
+            "USD": 9999
+          },
+          "trialDays": null,
+          "trialAutoRenews": true,
+          "popular": false
+        }
+      ]
+    },
+    {
+      "slug": "uber-one",
+      "name": "Uber One",
+      "aliases": [
+        "uber",
+        "uber eats"
+      ],
+      "category": "transport",
+      "region": "global",
+      "brandColor": "#181715",
+      "textColor": "#FFFFFF",
+      "monogram": "UO",
+      "cancelUrl": "https://www.uber.com/us/en/u/uber-one/",
+      "cancelStepsHint": "Uber App -> Uber One -> Manage Membership -> End Membership",
+      "plans": [
+        {
+          "id": "monthly",
+          "label": "Monthly",
+          "cycle": "monthly",
+          "defaultCurrency": "USD",
+          "defaultPriceMinor": 999,
+          "regionalPrices": {
+            "USD": 999
+          },
+          "trialDays": 30,
+          "trialAutoRenews": true,
+          "popular": true
+        },
+        {
+          "id": "yearly",
+          "label": "Annual",
+          "cycle": "yearly",
+          "defaultCurrency": "USD",
+          "defaultPriceMinor": 9600,
+          "regionalPrices": {
+            "USD": 9600
+          },
+          "trialDays": null,
+          "trialAutoRenews": true,
+          "popular": false
+        },
+        {
+          "id": "student-monthly",
+          "label": "Student (Monthly)",
+          "cycle": "monthly",
+          "defaultCurrency": "USD",
+          "defaultPriceMinor": 499,
+          "regionalPrices": {
+            "USD": 499
+          },
+          "trialDays": null,
+          "trialAutoRenews": true,
+          "popular": false
+        },
+        {
+          "id": "student-yearly",
+          "label": "Student (Annual)",
+          "cycle": "yearly",
+          "defaultCurrency": "USD",
+          "defaultPriceMinor": 4800,
+          "regionalPrices": {
+            "USD": 4800
+          },
+          "trialDays": null,
+          "trialAutoRenews": true,
+          "popular": false
+        }
+      ]
+    },
+    {
+      "slug": "costco",
+      "name": "Costco Membership",
+      "aliases": [
+        "costco",
+        "costco gold star"
+      ],
+      "category": "shopping",
+      "region": "global",
+      "brandColor": "#E31837",
+      "textColor": "#FFFFFF",
+      "monogram": "CO",
+      "cancelUrl": "https://www.costco.com/join-costco.html",
+      "cancelStepsHint": "Costco Account -> Membership -> Cancel Auto-Renewal",
+      "plans": [
+        {
+          "id": "gold-star-yearly",
+          "label": "Gold Star (Yearly)",
+          "cycle": "yearly",
+          "defaultCurrency": "USD",
+          "defaultPriceMinor": 6500,
+          "regionalPrices": {
+            "USD": 6500
+          },
+          "trialDays": null,
+          "trialAutoRenews": true,
+          "popular": true
+        },
+        {
+          "id": "business-yearly",
+          "label": "Business (Yearly)",
+          "cycle": "yearly",
+          "defaultCurrency": "USD",
+          "defaultPriceMinor": 6500,
+          "regionalPrices": {
+            "USD": 6500
+          },
+          "trialDays": null,
+          "trialAutoRenews": true,
+          "popular": false
+        },
+        {
+          "id": "executive-yearly",
+          "label": "Executive (Yearly)",
+          "cycle": "yearly",
+          "defaultCurrency": "USD",
+          "defaultPriceMinor": 13000,
+          "regionalPrices": {
+            "USD": 13000
+          },
+          "trialDays": null,
+          "trialAutoRenews": true,
+          "popular": false
+        }
+      ]
+    },
+    {
+      "slug": "medium",
+      "name": "Medium",
+      "aliases": [
+        "medium membership"
+      ],
+      "category": "news",
+      "region": "global",
+      "brandColor": "#181715",
+      "textColor": "#FFFFFF",
+      "monogram": "MD",
+      "cancelUrl": "https://medium.com/me/settings/membership",
+      "cancelStepsHint": "Settings -> Membership -> Cancel Membership",
+      "plans": [
+        {
+          "id": "member-monthly",
+          "label": "Member",
+          "cycle": "monthly",
+          "defaultCurrency": "USD",
+          "defaultPriceMinor": 500,
+          "regionalPrices": {
+            "USD": 500
+          },
+          "trialDays": null,
+          "trialAutoRenews": true,
+          "popular": true
+        },
+        {
+          "id": "member-yearly",
+          "label": "Member (Yearly)",
+          "cycle": "yearly",
+          "defaultCurrency": "USD",
+          "defaultPriceMinor": 5000,
+          "regionalPrices": {
+            "USD": 5000
+          },
+          "trialDays": null,
+          "trialAutoRenews": true,
+          "popular": false
+        },
+        {
+          "id": "pro-writer-monthly",
+          "label": "Pro Writer",
+          "cycle": "monthly",
+          "defaultCurrency": "USD",
+          "defaultPriceMinor": 1000,
+          "regionalPrices": {
+            "USD": 1000
+          },
+          "trialDays": null,
+          "trialAutoRenews": true,
+          "popular": false
+        },
+        {
+          "id": "friend-monthly",
+          "label": "Friend of Medium",
+          "cycle": "monthly",
+          "defaultCurrency": "USD",
+          "defaultPriceMinor": 1500,
+          "regionalPrices": {
+            "USD": 1500
+          },
+          "trialDays": null,
+          "trialAutoRenews": true,
+          "popular": false
+        }
+      ]
+    }
+  ]
+}

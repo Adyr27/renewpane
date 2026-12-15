@@ -1,45 +1,118 @@
 use iced::border::Radius;
 use iced::widget::{
-    button, column, container, row, scrollable, slider, stack, text, text_input, toggler, Space,
+    button, column, container, pick_list, row, scrollable, slider, stack, text, text_input,
+    toggler, Space,
 };
 use iced::{Alignment, Border, Element, Length, Padding};
+use subradar_core::catalog::services::{CatalogRegistry, CatalogSource};
 use subradar_core::domain::settings::{
-    AppCloseBehavior, GlassAccentId, GlassPresetId, QualityTierOverride, TextScale, UserSettings,
+    AppCloseBehavior, GlassAccentId, GlassPresetId, TextScale, UserSettings,
 };
 use subradar_core::fx::currencies::CURRENCIES;
 use subradar_core::fx::staleness::FxStalenessState;
 
-use crate::glass::quality::EffectiveQualityTier;
 use crate::glass::uniforms::GlassElevation;
 use crate::message::{Message, SettingsTab};
-use crate::theme::palette::{hex_to_color, with_alpha, AMBER, CRIMSON, GRAPHITE_950, PAPER, SLATE};
+use crate::theme::palette::{hex_to_color, with_alpha, AMBER, GRAPHITE_950, PAPER, SLATE};
 use crate::theme::presets::ResolvedTheme;
 use crate::ui::gliding_capsule::{gliding_item_button_style, GlidingCapsuleGroup};
+use crate::ui::update_banner::UpdateUiState;
 use crate::ui::{
-    eclipse_fold_svg, font_medium, font_semibold, glass_card, glass_text_input_style,
-    pill_button_style, segmented_well_style, slider_style, slim_scrollable_style,
-    slim_vertical_direction, toggler_style,
+    chevron_svg, eclipse_fold_svg, font_medium, font_semibold, glass_card,
+    glass_pick_list_menu_style, glass_pick_list_style, glass_text_input_style, pill_button_style,
+    segmented_well_style, slider_style, slim_scrollable_style, slim_vertical_direction,
+    toggler_style, ChevronDir,
 };
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct QuietTimeOption {
+    pub hhmm: Option<String>,
+    pub label: String,
+}
+
+impl std::fmt::Display for QuietTimeOption {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(&self.label)
+    }
+}
+
+pub fn format_hhmm_to_12h(raw: &str) -> Option<String> {
+    let trimmed = raw.trim();
+    let (h_str, m_str) = trimmed.split_once(':')?;
+    let h: u32 = h_str.parse().ok()?;
+    let m: u32 = m_str.parse().ok()?;
+    if h > 23 || m > 59 {
+        return None;
+    }
+    let period = if h < 12 { "AM" } else { "PM" };
+    let h12 = match h % 12 {
+        0 => 12,
+        v => v,
+    };
+    Some(format!("{h12}:{m:02} {period}"))
+}
+
+fn build_quiet_time_options(current: Option<&str>) -> (Vec<QuietTimeOption>, QuietTimeOption) {
+    let mut opts = Vec::with_capacity(26);
+    opts.push(QuietTimeOption {
+        hhmm: None,
+        label: "Off".to_string(),
+    });
+    for hour in 0..24u32 {
+        let hhmm = format!("{hour:02}:00");
+        let label = format_hhmm_to_12h(&hhmm).unwrap_or_else(|| hhmm.clone());
+        opts.push(QuietTimeOption {
+            hhmm: Some(hhmm),
+            label,
+        });
+    }
+    let selected = match current.and_then(|c| {
+        let trimmed = c.trim();
+        format_hhmm_to_12h(trimmed).map(|label| QuietTimeOption {
+            hhmm: Some(trimmed.to_string()),
+            label,
+        })
+    }) {
+        Some(sel) => {
+            if !opts.iter().any(|o| o.hhmm == sel.hhmm) {
+                opts.push(sel.clone());
+            }
+            sel
+        }
+        None => opts[0].clone(),
+    };
+    (opts, selected)
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum CatalogRefreshUiState {
+    Idle,
+    Refreshing,
+    Refreshed { count: usize },
+    BlockedOffline,
+    Failed(String),
+}
 
 #[allow(clippy::too_many_arguments)]
 pub fn view_settings<'a>(
     theme: &ResolvedTheme,
     settings: &'a UserSettings,
     active_tab: SettingsTab,
-    effective_tier: EffectiveQualityTier,
+    settings_advanced_open: bool,
     currency_search: &'a str,
     hourly_rate_input: &'a str,
-    quiet_start_input: &'a str,
-    quiet_end_input: &'a str,
     recording_hotkey: bool,
     hotkey_conflict: Option<&'a str>,
     reduced_motion: bool,
     fx_staleness: &FxStalenessState,
+    catalog: &'a CatalogRegistry,
+    catalog_refresh_state: &'a CatalogRefreshUiState,
+    update_state: &'a UpdateUiState,
 ) -> Element<'a, Message> {
     let tabs: [(SettingsTab, &'static str); 3] = [
         (SettingsTab::General, "General"),
         (SettingsTab::AppearanceAndGlass, "Appearance & Glass"),
-        (SettingsTab::BackupAndData, "Backup & Data"),
+        (SettingsTab::BackupAndData, "Backup & Privacy"),
     ];
     let active_tab_idx = tabs.iter().position(|(t, _)| *t == active_tab).unwrap_or(0);
 
@@ -53,7 +126,7 @@ pub fn view_settings<'a>(
                 font_medium()
             }))
             .width(Length::Fill)
-            .height(Length::Fixed(42.0))
+            .height(Length::Fixed(44.0))
             .align_y(Alignment::Center)
             .padding([0, 14]),
         )
@@ -87,13 +160,13 @@ pub fn view_settings<'a>(
     let sidebar_footer = if settings.strict_offline {
         "Offline Mode Active"
     } else {
-        "Local PC Storage"
+        "Saved on this computer"
     };
 
     let sidebar = container(
         column![
             text("Settings")
-                .size(theme.scale_font(18.0))
+                .size(theme.scale_font(20.0))
                 .font(font_semibold())
                 .color(theme.primary_ink),
             sidebar_tabs,
@@ -132,23 +205,24 @@ pub fn view_settings<'a>(
     let tab_title = match active_tab {
         SettingsTab::General => "General",
         SettingsTab::AppearanceAndGlass => "Appearance & Glass",
-        SettingsTab::BackupAndData => "Backup & Data",
+        SettingsTab::BackupAndData => "Backup & Privacy",
     };
 
     let right_header = container(
         row![
             text(tab_title)
-                .size(theme.scale_font(18.0))
+                .size(theme.scale_font(20.0))
                 .font(font_semibold())
                 .color(theme.primary_ink),
             Space::with_width(Length::Fill),
             button(
                 text("Close")
-                    .size(theme.scale_font(14.0))
+                    .size(theme.scale_font(15.0))
                     .font(font_medium())
                     .color(theme.primary_ink)
             )
-            .padding([7, 14])
+            .height(Length::Fixed(40.0))
+            .padding([8, 16])
             .style(pill_button_style(
                 theme.recessed_well,
                 theme.primary_ink,
@@ -170,18 +244,22 @@ pub fn view_settings<'a>(
         SettingsTab::General => view_general_tab(
             theme,
             settings,
+            settings_advanced_open,
             currency_search,
             hourly_rate_input,
-            quiet_start_input,
-            quiet_end_input,
             recording_hotkey,
             hotkey_conflict,
             reduced_motion,
+            update_state,
         ),
-        SettingsTab::AppearanceAndGlass => {
-            view_appearance_tab(theme, settings, effective_tier, reduced_motion)
-        }
-        SettingsTab::BackupAndData => view_backup_tab(theme, settings, fx_staleness),
+        SettingsTab::AppearanceAndGlass => view_appearance_tab(theme, settings, reduced_motion),
+        SettingsTab::BackupAndData => view_backup_tab(
+            theme,
+            settings,
+            fx_staleness,
+            catalog,
+            catalog_refresh_state,
+        ),
     };
 
     let right_pane = container(
@@ -201,7 +279,7 @@ pub fn view_settings<'a>(
             .style(slim_scrollable_style(theme))
             .height(Length::Fill),
         ]
-        .spacing(10)
+        .spacing(12)
         .height(Length::Fill),
     )
     .width(Length::Fill)
@@ -218,7 +296,7 @@ pub fn view_settings<'a>(
         GlassElevation::FloatingModal,
         None,
     )
-    .width(Length::Fixed(880.0));
+    .width(Length::Fixed(890.0));
 
     container(modal)
         .width(Length::Fill)
@@ -234,7 +312,7 @@ pub fn view_settings<'a>(
 
 fn section_heading<'a>(theme: &ResolvedTheme, title: &'static str) -> Element<'a, Message> {
     text(title)
-        .size(theme.scale_font(13.0))
+        .size(theme.scale_font(14.0))
         .font(font_semibold())
         .color(theme.muted_ink)
         .into()
@@ -244,13 +322,13 @@ fn section_heading<'a>(theme: &ResolvedTheme, title: &'static str) -> Element<'a
 fn view_general_tab<'a>(
     theme: &ResolvedTheme,
     settings: &'a UserSettings,
+    settings_advanced_open: bool,
     currency_search: &'a str,
     hourly_rate_input: &'a str,
-    quiet_start_input: &'a str,
-    quiet_end_input: &'a str,
     recording_hotkey: bool,
     hotkey_conflict: Option<&'a str>,
     reduced_motion: bool,
+    update_state: &'a UpdateUiState,
 ) -> Element<'a, Message> {
     let ctrl_r = theme.control_radius();
     let well_r = theme.well_radius();
@@ -279,7 +357,8 @@ fn view_general_tab<'a>(
                     .align_x(iced::alignment::Horizontal::Center),
             )
             .width(Length::Fill)
-            .padding([7, 8]);
+            .height(Length::Fixed(40.0))
+            .padding([8, 8]);
             let btn = if active {
                 btn.style(theme.active_pill_style(ctrl_r))
             } else {
@@ -298,62 +377,28 @@ fn view_general_tab<'a>(
     }
 
     let currency_section = column![
-        section_heading(theme, "CURRENCY & HOURS OF WORK"),
+        section_heading(theme, "Home Currency"),
         row![
             text(format!(
-                "Home Currency: {}",
+                "Selected: {}",
                 settings.synced.home_currency.as_str()
             ))
-            .size(theme.scale_font(15.0))
+            .size(theme.scale_font(16.0))
             .font(font_medium())
             .color(theme.primary_ink),
             Space::with_width(12),
-            text_input("Filter 160 currencies (USD, PHP, EUR...)", currency_search)
+            text_input("Search 160 currencies (USD, PHP, EUR...)", currency_search)
                 .on_input(Message::CurrencySearchChanged)
                 .size(theme.scale_font(14.0))
-                .padding([6, 10])
+                .padding([8, 12])
                 .style(glass_text_input_style(theme)),
         ]
         .align_y(Alignment::Center),
         curr_grid,
-        row![
-            text("Hourly Wage (e.g. 25.00)")
-                .size(theme.scale_font(15.0))
-                .color(theme.primary_ink),
-            Space::with_width(Length::Fill),
-            text_input("e.g. 25.00", hourly_rate_input)
-                .on_input(Message::HourlyRateInputChanged)
-                .size(theme.scale_font(14.0))
-                .padding([6, 10])
-                .width(Length::Fixed(116.0))
-                .style(glass_text_input_style(theme)),
-            button(
-                text("Apply")
-                    .size(theme.scale_font(14.0))
-                    .font(font_medium())
-                    .color(theme.accent_text())
-            )
-            .padding([7, 14])
-            .style(theme.active_pill_style(ctrl_r))
-            .on_press(Message::ApplyHourlyRate),
-        ]
-        .spacing(8)
-        .align_y(Alignment::Center),
-        row![
-            text("Show amounts in hours of work")
-                .size(theme.scale_font(15.0))
-                .color(theme.primary_ink),
-            Space::with_width(Length::Fill),
-            toggler(settings.synced.hours_of_work.enabled)
-                .spacing(0.0)
-                .style(toggler_style(theme))
-                .on_toggle(|_| Message::ToggleHoursMode),
-        ]
-        .align_y(Alignment::Center),
     ]
     .spacing(10);
 
-    // Text Size selector wrapped in GlidingCapsuleGroup
+    // Text Size selector
     let text_scales = [TextScale::Normal, TextScale::Large];
     let text_scale_idx = usize::from(settings.text_scale == TextScale::Large);
     let mut scale_row = row![].spacing(4);
@@ -369,7 +414,7 @@ fn view_general_tab<'a>(
                         font_medium()
                     }),
             )
-            .padding([6, 14])
+            .padding([7, 16])
             .style(gliding_item_button_style(
                 if active {
                     theme.accent_text()
@@ -390,10 +435,211 @@ fn view_general_tab<'a>(
     .padding(4)
     .style(segmented_well_style(theme, well_r));
 
-    // Close (x) Behavior wrapped in GlidingCapsuleGroup
-    let close_min = settings.close_behavior == AppCloseBehavior::MinimizeToTray;
-    let close_group =
-        container(
+    let current_ver = env!("CARGO_PKG_VERSION");
+    let update_status_text = match update_state {
+        UpdateUiState::Idle => format!("Current version: v{current_ver}"),
+        UpdateUiState::Checking { .. } => "Checking GitHub for updates...".to_string(),
+        UpdateUiState::UpToDate { latest } => {
+            format!("You are up to date (v{latest}).")
+        }
+        UpdateUiState::Available { manifest, .. } => {
+            format!("New version ready: v{}", manifest.version)
+        }
+        UpdateUiState::Downloading { version } => {
+            format!("Downloading SubRadar v{version}...")
+        }
+        UpdateUiState::Applying { version } => {
+            format!("Restarting into SubRadar v{version}...")
+        }
+        UpdateUiState::Failed { message, .. } => message.clone(),
+    };
+
+    let check_now_btn = button(
+        text("Check Now")
+            .size(theme.scale_font(14.0))
+            .font(font_medium())
+            .color(if settings.strict_offline {
+                theme.muted_ink
+            } else {
+                theme.primary_ink
+            }),
+    )
+    .height(Length::Fixed(40.0))
+    .padding([8, 16])
+    .style(pill_button_style(
+        if settings.strict_offline {
+            with_alpha(theme.recessed_well, 0.45)
+        } else {
+            theme.recessed_well
+        },
+        if settings.strict_offline {
+            theme.muted_ink
+        } else {
+            theme.primary_ink
+        },
+        ctrl_r,
+    ));
+    let check_now_btn = if settings.strict_offline
+        || matches!(
+            update_state,
+            UpdateUiState::Checking { .. }
+                | UpdateUiState::Downloading { .. }
+                | UpdateUiState::Applying { .. }
+        ) {
+        check_now_btn
+    } else {
+        check_now_btn.on_press(Message::CheckForUpdatesManual)
+    };
+
+    let (quiet_start_opts, quiet_start_sel) =
+        build_quiet_time_options(settings.quiet_hours_start.as_deref());
+    let (quiet_end_opts, quiet_end_sel) =
+        build_quiet_time_options(settings.quiet_hours_end.as_deref());
+
+    let quiet_row = row![
+        text("Quiet Hours (No Alerts Between)")
+            .size(theme.scale_font(16.0))
+            .color(theme.primary_ink),
+        Space::with_width(Length::Fill),
+        pick_list(quiet_start_opts, Some(quiet_start_sel), |opt| {
+            Message::QuietStartPicked(opt.hhmm)
+        })
+        .text_size(theme.scale_font(14.0))
+        .padding([7, 12])
+        .width(Length::Fixed(118.0))
+        .style(glass_pick_list_style(theme))
+        .menu_style(glass_pick_list_menu_style(theme)),
+        text("to")
+            .size(theme.scale_font(14.0))
+            .color(theme.muted_ink),
+        pick_list(quiet_end_opts, Some(quiet_end_sel), |opt| {
+            Message::QuietEndPicked(opt.hhmm)
+        })
+        .text_size(theme.scale_font(14.0))
+        .padding([7, 12])
+        .width(Length::Fixed(118.0))
+        .style(glass_pick_list_style(theme))
+        .menu_style(glass_pick_list_menu_style(theme)),
+    ]
+    .spacing(8)
+    .align_y(Alignment::Center);
+
+    let everyday_section = column![
+        section_heading(theme, "Display, Updates & Alerts"),
+        row![
+            text("Text Size")
+                .size(theme.scale_font(16.0))
+                .color(theme.primary_ink),
+            Space::with_width(Length::Fill),
+            text_size_group,
+        ]
+        .align_y(Alignment::Center),
+        row![
+            text("Start with Windows")
+                .size(theme.scale_font(16.0))
+                .color(theme.primary_ink),
+            Space::with_width(Length::Fill),
+            toggler(settings.start_with_windows)
+                .spacing(0.0)
+                .style(toggler_style(theme))
+                .on_toggle(Message::ToggleStartWithWindows),
+        ]
+        .align_y(Alignment::Center),
+        row![
+            column![
+                text("Automatic Updates")
+                    .size(theme.scale_font(16.0))
+                    .color(theme.primary_ink),
+                text(update_status_text)
+                    .size(theme.scale_font(13.0))
+                    .color(theme.muted_ink),
+            ]
+            .spacing(2)
+            .width(Length::Fill),
+            check_now_btn,
+            Space::with_width(10),
+            toggler(settings.auto_check_updates)
+                .spacing(0.0)
+                .style(toggler_style(theme))
+                .on_toggle(Message::ToggleAutoCheckUpdates),
+        ]
+        .align_y(Alignment::Center),
+        quiet_row,
+        row![
+            text("Reduced Motion")
+                .size(theme.scale_font(16.0))
+                .color(theme.primary_ink),
+            Space::with_width(Length::Fill),
+            toggler(reduced_motion)
+                .spacing(0.0)
+                .style(toggler_style(theme))
+                .on_toggle(Message::ToggleReducedMotion),
+        ]
+        .align_y(Alignment::Center),
+        row![
+            text("Welcome Guide")
+                .size(theme.scale_font(16.0))
+                .color(theme.primary_ink),
+            Space::with_width(Length::Fill),
+            button(
+                text("Replay Guide")
+                    .size(theme.scale_font(14.0))
+                    .font(font_medium())
+                    .color(theme.primary_ink)
+            )
+            .height(Length::Fixed(40.0))
+            .padding([8, 16])
+            .style(pill_button_style(
+                theme.recessed_well,
+                theme.primary_ink,
+                ctrl_r
+            ))
+            .on_press(Message::ReplayTutorial),
+        ]
+        .align_y(Alignment::Center),
+    ]
+    .spacing(14);
+
+    // Collapsed Advanced Section
+    let adv_toggle_btn = button(
+        row![
+            chevron_svg(
+                if settings_advanced_open {
+                    ChevronDir::Down
+                } else {
+                    ChevronDir::Right
+                },
+                theme.primary_ink,
+                12.0,
+            ),
+            Space::with_width(6),
+            text("Advanced")
+                .size(theme.scale_font(15.0))
+                .font(font_semibold())
+                .color(theme.primary_ink),
+            Space::with_width(Length::Fill),
+            text("Keyboard shortcut, close button, hours of work")
+                .size(theme.scale_font(13.0))
+                .color(theme.muted_ink),
+        ]
+        .align_y(Alignment::Center)
+        .width(Length::Fill),
+    )
+    .width(Length::Fill)
+    .height(Length::Fixed(44.0))
+    .padding([10, 14])
+    .style(pill_button_style(
+        theme.recessed_well,
+        theme.primary_ink,
+        well_r,
+    ))
+    .on_press(Message::ToggleSettingsAdvanced);
+
+    let mut adv_col = column![adv_toggle_btn].spacing(10);
+
+    if settings_advanced_open {
+        let close_min = settings.close_behavior == AppCloseBehavior::MinimizeToTray;
+        let close_group = container(
             GlidingCapsuleGroup::new(
                 row![
                     button(text("Minimize to Tray").size(theme.scale_font(14.0)).font(
@@ -443,141 +689,122 @@ fn view_general_tab<'a>(
         .padding(4)
         .style(segmented_well_style(theme, well_r));
 
-    let hotkey_label = if recording_hotkey {
-        "Press Modifier + Key (Esc)...".to_string()
-    } else {
-        settings.global_hotkey.clone()
-    };
+        let hotkey_label = if recording_hotkey {
+            "Press Modifier + Key (Esc)...".to_string()
+        } else {
+            settings.global_hotkey.clone()
+        };
 
-    let conflict_banner: Element<'a, Message> = if let Some(err) = hotkey_conflict {
-        let banner_fg = theme.primary_ink;
-        container(text(err).size(theme.scale_font(13.0)).color(banner_fg))
-            .padding([7, 12])
-            .style(move |_| container::Style {
-                background: Some(with_alpha(AMBER, 0.22).into()),
-                border: Border {
-                    color: AMBER,
-                    width: 1.0,
-                    radius: ctrl_r.into(),
-                },
-                ..Default::default()
-            })
-            .into()
-    } else {
-        Space::with_height(0).into()
-    };
-
-    let windows_section = column![
-        section_heading(theme, "DISPLAY & WINDOWS INTEGRATION"),
-        row![
-            text("Text Size")
-                .size(theme.scale_font(15.0))
-                .color(theme.primary_ink),
-            Space::with_width(Length::Fill),
-            text_size_group,
-        ]
-        .align_y(Alignment::Center),
-        row![
-            text("Close (×) Behavior")
-                .size(theme.scale_font(15.0))
-                .color(theme.primary_ink),
-            Space::with_width(Length::Fill),
-            close_group,
-        ]
-        .align_y(Alignment::Center),
-        row![
-            text("Start with Windows")
-                .size(theme.scale_font(15.0))
-                .color(theme.primary_ink),
-            Space::with_width(Length::Fill),
-            toggler(settings.start_with_windows)
-                .spacing(0.0)
-                .style(toggler_style(theme))
-                .on_toggle(Message::ToggleStartWithWindows),
-        ]
-        .align_y(Alignment::Center),
-        row![
-            text("Reduced Motion")
-                .size(theme.scale_font(15.0))
-                .color(theme.primary_ink),
-            Space::with_width(Length::Fill),
-            toggler(reduced_motion)
-                .spacing(0.0)
-                .style(toggler_style(theme))
-                .on_toggle(Message::ToggleReducedMotion),
-        ]
-        .align_y(Alignment::Center),
-        row![
-            text("Global Hotkey")
-                .size(theme.scale_font(15.0))
-                .color(theme.primary_ink),
-            Space::with_width(Length::Fill),
-            {
-                let btn = button(
-                    text(hotkey_label)
-                        .size(theme.scale_font(14.0))
-                        .font(font_medium())
-                        .color(if recording_hotkey {
-                            theme.accent_text()
-                        } else {
-                            theme.primary_ink
-                        }),
-                )
-                .padding([7, 14]);
-                let btn = if recording_hotkey {
-                    btn.style(theme.active_pill_style(ctrl_r))
-                } else {
-                    btn.style(pill_button_style(
-                        theme.recessed_well,
-                        theme.primary_ink,
-                        ctrl_r,
-                    ))
-                };
-                btn.on_press(if recording_hotkey {
-                    Message::CancelHotkeyRecord
-                } else {
-                    Message::StartHotkeyRecord
+        let conflict_banner: Element<'a, Message> = if let Some(err) = hotkey_conflict {
+            let banner_fg = theme.primary_ink;
+            container(text(err).size(theme.scale_font(13.0)).color(banner_fg))
+                .padding([7, 12])
+                .style(move |_| container::Style {
+                    background: Some(with_alpha(AMBER, 0.22).into()),
+                    border: Border {
+                        color: AMBER,
+                        width: 1.0,
+                        radius: ctrl_r.into(),
+                    },
+                    ..Default::default()
                 })
-            },
-        ]
-        .align_y(Alignment::Center),
-        conflict_banner,
-        row![
-            text("Quiet Hours (24h HH:MM)")
-                .size(theme.scale_font(15.0))
-                .color(theme.primary_ink),
-            Space::with_width(Length::Fill),
-            text_input("22:00", quiet_start_input)
-                .on_input(Message::QuietStartChanged)
-                .size(theme.scale_font(14.0))
-                .padding([6, 8])
-                .width(Length::Fixed(76.0))
-                .style(glass_text_input_style(theme)),
-            text("to")
-                .size(theme.scale_font(14.0))
-                .color(theme.muted_ink),
-            text_input("08:00", quiet_end_input)
-                .on_input(Message::QuietEndChanged)
-                .size(theme.scale_font(14.0))
-                .padding([6, 8])
-                .width(Length::Fixed(76.0))
-                .style(glass_text_input_style(theme)),
-            button(
-                text("Save")
-                    .size(theme.scale_font(14.0))
-                    .font(font_medium())
-                    .color(theme.accent_text())
-            )
-            .padding([7, 14])
-            .style(theme.active_pill_style(ctrl_r))
-            .on_press(Message::ApplyQuietHours),
-        ]
-        .spacing(8)
-        .align_y(Alignment::Center),
-    ]
-    .spacing(12);
+                .into()
+        } else {
+            Space::with_height(0).into()
+        };
 
-    column![currency_section, windows_section]
+        let adv_body = container(
+            column![
+                row![
+                    text("Keyboard Shortcut (Quick View)")
+                        .size(theme.scale_font(15.0))
+                        .color(theme.primary_ink),
+                    Space::with_width(Length::Fill),
+                    {
+                        let btn = button(
+                            text(hotkey_label)
+                                .size(theme.scale_font(14.0))
+                                .font(font_medium())
+                                .color(if recording_hotkey {
+                                    theme.accent_text()
+                                } else {
+                                    theme.primary_ink
+                                }),
+                        )
+                        .height(Length::Fixed(40.0))
+                        .padding([8, 14]);
+                        let btn = if recording_hotkey {
+                            btn.style(theme.active_pill_style(ctrl_r))
+                        } else {
+                            btn.style(pill_button_style(
+                                theme.recessed_well,
+                                theme.primary_ink,
+                                ctrl_r,
+                            ))
+                        };
+                        btn.on_press(if recording_hotkey {
+                            Message::CancelHotkeyRecord
+                        } else {
+                            Message::StartHotkeyRecord
+                        })
+                    },
+                ]
+                .align_y(Alignment::Center),
+                conflict_banner,
+                row![
+                    text("Close Button Behavior")
+                        .size(theme.scale_font(15.0))
+                        .color(theme.primary_ink),
+                    Space::with_width(Length::Fill),
+                    close_group,
+                ]
+                .align_y(Alignment::Center),
+                row![
+                    text("Hourly Wage (for Hours of Work)")
+                        .size(theme.scale_font(15.0))
+                        .color(theme.primary_ink),
+                    Space::with_width(Length::Fill),
+                    text_input("e.g. 25.00", hourly_rate_input)
+                        .on_input(Message::HourlyRateInputChanged)
+                        .size(theme.scale_font(14.0))
+                        .padding([7, 10])
+                        .width(Length::Fixed(116.0))
+                        .style(glass_text_input_style(theme)),
+                    button(
+                        text("Apply")
+                            .size(theme.scale_font(14.0))
+                            .font(font_medium())
+                            .color(theme.accent_text())
+                    )
+                    .height(Length::Fixed(40.0))
+                    .padding([8, 14])
+                    .style(theme.active_pill_style(ctrl_r))
+                    .on_press(Message::ApplyHourlyRate),
+                ]
+                .spacing(8)
+                .align_y(Alignment::Center),
+                row![
+                    text("Show as Hours of Work")
+                        .size(theme.scale_font(15.0))
+                        .color(theme.primary_ink),
+                    Space::with_width(Length::Fill),
+                    toggler(settings.synced.hours_of_work.enabled)
+                        .spacing(0.0)
+                        .style(toggler_style(theme))
+                        .on_toggle(|_| Message::ToggleHoursMode),
+                ]
+                .align_y(Alignment::Center),
+            ]
+            .spacing(12),
+        )
+        .padding(14)
+        .width(Length::Fill)
+        .style(segmented_well_style(theme, well_r));
+
+        adv_col = adv_col.push(adv_body);
+    }
+
+    column![currency_section, everyday_section, adv_col]
         .spacing(20)
         .into()
 }
@@ -585,7 +812,6 @@ fn view_general_tab<'a>(
 fn view_appearance_tab<'a>(
     theme: &ResolvedTheme,
     settings: &'a UserSettings,
-    effective_tier: EffectiveQualityTier,
     reduced_motion: bool,
 ) -> Element<'a, Message> {
     let cfg = &settings.glass_uniforms;
@@ -593,11 +819,10 @@ fn view_appearance_tab<'a>(
     let well_r = theme.well_radius();
     let card_r = theme.card_radius();
     let modal_r = theme.modal_radius();
-    let small_r = (ctrl_r * 0.75).round();
 
-    // 1. Live Mini Glass Preview at the VERY TOP
+    // 1. Live Glass Preview (ZERO middots!)
     let summary_chip_text = format!(
-        "{} · {}",
+        "{} ({})",
         settings.glass_preset.spec().label,
         settings.glass_accent.label()
     );
@@ -643,22 +868,6 @@ fn view_appearance_tab<'a>(
         }
     });
 
-    let trial_bomb_badge = container(
-        text("2d trial")
-            .size(theme.scale_font(13.0))
-            .font(font_semibold())
-            .color(PAPER),
-    )
-    .padding([3, 9])
-    .style(move |_| container::Style {
-        background: Some(CRIMSON.into()),
-        border: Border {
-            radius: small_r.into(),
-            ..Default::default()
-        },
-        ..Default::default()
-    });
-
     let preview_card = glass_card(
         theme,
         column![
@@ -678,29 +887,27 @@ fn view_appearance_tab<'a>(
                     .size(theme.scale_font(15.0))
                     .font(font_medium())
                     .color(theme.primary_ink),
-                text("· ₱549.00/mo")
+                text("₱449.00 per month")
                     .size(theme.scale_font(14.0))
                     .color(theme.muted_ink),
                 Space::with_width(Length::Fill),
                 active_badge,
-                trial_bomb_badge,
             ]
-            .spacing(8)
+            .spacing(10)
             .align_y(Alignment::Center),
         ]
-        .spacing(5),
-        [9, 14],
+        .spacing(6),
+        [10, 14],
         card_r,
         GlassElevation::Card,
         None,
     )
     .width(Length::Fill);
 
-    // Subtle dual-tone architectural swatch behind the preview card so Opacity/Blur/Radius read live
     let preview_h = if theme.text_scale == TextScale::Large {
-        94.0
+        98.0
     } else {
-        82.0
+        86.0
     };
     let (sw_a, sw_b, sw_c, sw_d) = if theme.spec.is_light {
         (
@@ -784,7 +991,7 @@ fn view_appearance_tab<'a>(
     .width(Length::Fill)
     .height(Length::Fixed(preview_h));
 
-    // 2. Theme Preset (4 pills in GlidingCapsuleGroup)
+    // 2. 4 Surface Themes
     let presets = GlassPresetId::all();
     let preset_idx = presets
         .iter()
@@ -807,7 +1014,7 @@ fn view_appearance_tab<'a>(
                     .align_x(iced::alignment::Horizontal::Center),
             )
             .width(Length::Fill)
-            .padding([7, 6])
+            .padding([6, 6])
             .style(gliding_item_button_style(
                 if active {
                     theme.accent_text()
@@ -829,7 +1036,7 @@ fn view_appearance_tab<'a>(
     .padding(4)
     .style(segmented_well_style(theme, well_r));
 
-    // 3. Glass Accent (5 pills with colored 10px swatch dot in GlidingCapsuleGroup)
+    // 3. 5 Glass Accents
     let accents = GlassAccentId::all();
     let accent_idx = accents
         .iter()
@@ -871,7 +1078,7 @@ fn view_appearance_tab<'a>(
                 .center_x(Length::Fill),
             )
             .width(Length::Fill)
-            .padding([7, 4])
+            .padding([6, 4])
             .style(gliding_item_button_style(
                 if active {
                     theme.accent_text()
@@ -893,7 +1100,7 @@ fn view_appearance_tab<'a>(
     .padding(4)
     .style(segmented_well_style(theme, well_r));
 
-    // 4. Live Glass Sliders
+    // 4. ONLY 5 trimmed glass sliders
     let slider_row = |label: &'static str,
                       value_label: String,
                       range: std::ops::RangeInclusive<f32>,
@@ -920,66 +1127,17 @@ fn view_appearance_tab<'a>(
         .spacing(1)
     };
 
-    let light_deg = cfg.light_angle_rad.to_degrees().rem_euclid(360.0);
-
-    // 5. Shader Quality Tier (4 pills in GlidingCapsuleGroup)
-    let tiers = [
-        (QualityTierOverride::Auto, "Auto"),
-        (QualityTierOverride::Tier1, "Tier 1"),
-        (QualityTierOverride::Tier2, "Tier 2"),
-        (QualityTierOverride::Tier3, "Tier 3"),
-    ];
-    let tier_idx = tiers
-        .iter()
-        .position(|(m, _)| *m == settings.quality_tier_override)
-        .unwrap_or(0);
-    let mut tier_row = row![].spacing(4);
-    for (mode, label) in tiers {
-        let active = settings.quality_tier_override == mode;
-        tier_row = tier_row.push(
-            button(
-                text(label)
-                    .size(theme.scale_font(13.0))
-                    .font(if active {
-                        font_semibold()
-                    } else {
-                        font_medium()
-                    })
-                    .width(Length::Fill)
-                    .align_x(iced::alignment::Horizontal::Center),
-            )
-            .width(Length::Fill)
-            .padding([6, 8])
-            .style(gliding_item_button_style(
-                if active {
-                    theme.accent_text()
-                } else {
-                    theme.muted_ink
-                },
-                theme.primary_ink,
-            ))
-            .on_press(Message::SetQualityTier(mode)),
-        );
-    }
-    let tier_group = container(
-        GlidingCapsuleGroup::new(tier_row, theme.capsule_style(ctrl_r))
-            .active(Some(tier_idx))
-            .capsule_radius(Some(ctrl_r))
-            .reduced_motion(reduced_motion),
-    )
-    .width(Length::Fill)
-    .padding(4)
-    .style(segmented_well_style(theme, well_r));
+    let depth_pct = ((cfg.ior - 1.0) / 0.55 * 100.0).clamp(0.0, 100.0).round();
 
     column![
         preview_showcase,
-        column![section_heading(theme, "THEME PRESET"), preset_group].spacing(5),
-        column![section_heading(theme, "GLASS ACCENT"), accent_group].spacing(5),
+        column![section_heading(theme, "Surface Theme"), preset_group].spacing(4),
+        column![section_heading(theme, "Glass Accent"), accent_group].spacing(4),
         column![
-            section_heading(theme, "BACKDROP"),
+            section_heading(theme, "Backdrop & Highlight"),
             row![
                 text("Radar Backdrop")
-                    .size(theme.scale_font(15.0))
+                    .size(theme.scale_font(16.0))
                     .color(theme.primary_ink),
                 Space::with_width(Length::Fill),
                 toggler(settings.radar_backdrop)
@@ -989,20 +1147,20 @@ fn view_appearance_tab<'a>(
             ]
             .align_y(Alignment::Center),
             row![
-                text("ASCII Dividers")
-                    .size(theme.scale_font(15.0))
+                text("Cursor Specular Track")
+                    .size(theme.scale_font(16.0))
                     .color(theme.primary_ink),
                 Space::with_width(Length::Fill),
-                toggler(settings.ascii_mode)
+                toggler(cfg.cursor_track)
                     .spacing(0.0)
                     .style(toggler_style(theme))
-                    .on_toggle(Message::ToggleAsciiMode),
+                    .on_toggle(Message::ToggleCursorTrack),
             ]
             .align_y(Alignment::Center),
         ]
-        .spacing(3),
+        .spacing(5),
         column![
-            section_heading(theme, "LIVE GLASS MATERIAL"),
+            section_heading(theme, "Glass Material"),
             slider_row(
                 "Glass Opacity",
                 format!("{:.0}%", cfg.smoke_alpha * 100.0),
@@ -1020,7 +1178,7 @@ fn view_appearance_tab<'a>(
                 Message::SetBlurPx,
             ),
             slider_row(
-                "Corner Radius",
+                "Corner Roundness",
                 format!("{:.0}px", cfg.corner_radius),
                 0.0..=28.0,
                 cfg.corner_radius,
@@ -1028,7 +1186,7 @@ fn view_appearance_tab<'a>(
                 Message::SetCornerRadius,
             ),
             slider_row(
-                "Specular Rim",
+                "Edge Shine",
                 format!("{:.0}%", cfg.rim_intensity * 100.0),
                 0.00..=1.00,
                 cfg.rim_intensity,
@@ -1036,78 +1194,32 @@ fn view_appearance_tab<'a>(
                 Message::SetRimIntensity,
             ),
             slider_row(
-                "Refraction (IOR)",
-                format!("{:.2}", cfg.ior),
+                "Glass Depth",
+                format!("{depth_pct:.0}%"),
                 1.00..=1.55,
                 cfg.ior,
                 0.01,
                 Message::SetIor,
             ),
-            slider_row(
-                "Chromatic Dispersion",
-                format!("{:.0}%", cfg.dispersion * 100.0),
-                0.00..=1.00,
-                cfg.dispersion,
-                0.02,
-                Message::SetDispersion,
-            ),
-            slider_row(
-                "Micro-Grain",
-                format!("{:.1}%", cfg.grain_amount * 100.0),
-                0.000..=0.100,
-                cfg.grain_amount,
-                0.005,
-                Message::SetGrainAmount,
-            ),
-            slider_row(
-                "Light Angle",
-                format!("{:.0}°", light_deg),
-                0.0..=360.0,
-                light_deg,
-                5.0,
-                Message::SetLightAngle,
-            ),
-            row![
-                text("Cursor Specular Track")
-                    .size(theme.scale_font(15.0))
-                    .color(theme.primary_ink),
-                Space::with_width(Length::Fill),
-                toggler(cfg.cursor_track)
-                    .spacing(0.0)
-                    .style(toggler_style(theme))
-                    .on_toggle(Message::ToggleCursorTrack),
-            ]
-            .align_y(Alignment::Center),
         ]
-        .spacing(4),
-        column![
-            row![
-                section_heading(theme, "SHADER QUALITY TIER"),
-                Space::with_width(Length::Fill),
-                text(effective_tier.label())
-                    .size(theme.scale_font(13.0))
-                    .color(theme.muted_ink),
-            ]
-            .align_y(Alignment::Center),
-            tier_group,
-            row![
-                Space::with_width(Length::Fill),
-                button(
-                    text("Reset Preset")
-                        .size(theme.scale_font(14.0))
-                        .font(font_medium())
-                        .color(theme.primary_ink)
-                )
-                .padding([7, 14])
-                .style(pill_button_style(
-                    theme.recessed_well,
-                    theme.primary_ink,
-                    ctrl_r
-                ))
-                .on_press(Message::ResetActivePreset),
-            ],
-        ]
-        .spacing(6),
+        .spacing(3),
+        row![
+            Space::with_width(Length::Fill),
+            button(
+                text("Reset Preset")
+                    .size(theme.scale_font(14.0))
+                    .font(font_medium())
+                    .color(theme.primary_ink)
+            )
+            .height(Length::Fixed(36.0))
+            .padding([6, 14])
+            .style(pill_button_style(
+                theme.recessed_well,
+                theme.primary_ink,
+                ctrl_r
+            ))
+            .on_press(Message::ResetActivePreset),
+        ],
     ]
     .spacing(6)
     .into()
@@ -1117,52 +1229,108 @@ fn view_backup_tab<'a>(
     theme: &ResolvedTheme,
     settings: &'a UserSettings,
     fx_staleness: &FxStalenessState,
+    catalog: &'a CatalogRegistry,
+    catalog_refresh_state: &'a CatalogRefreshUiState,
 ) -> Element<'a, Message> {
     let ctrl_r = theme.control_radius();
     let fx_label = match fx_staleness {
         FxStalenessState::Fresh { age_hours } => {
-            format!("Currency rates: updated {age_hours}h ago")
+            format!("Exchange rates: updated {age_hours}h ago")
         }
         FxStalenessState::Stale { age_hours } => {
-            format!("Currency rates: {age_hours}h old (update available)")
+            format!("Exchange rates: {age_hours}h old (refresh available)")
         }
-        FxStalenessState::BundledOffline => "Currency rates: built-in offline rates".to_string(),
-        FxStalenessState::Refreshing => "Currency rates: updating...".to_string(),
+        FxStalenessState::BundledOffline => "Exchange rates: built-in rates".to_string(),
+        FxStalenessState::Refreshing => "Exchange rates: updating...".to_string(),
         FxStalenessState::RefreshBlockedStrictOffline => {
-            "Currency rates: offline mode active".to_string()
+            "Exchange rates: paused while Offline Mode is on".to_string()
         }
         FxStalenessState::RefreshFailed { last_error } => {
-            format!("Currency rates: update failed ({last_error})")
+            format!("Exchange rates: update failed ({last_error})")
         }
+    };
+
+    let catalog_status_label = match catalog_refresh_state {
+        CatalogRefreshUiState::Refreshing => "Plan catalog: updating...".to_string(),
+        CatalogRefreshUiState::Refreshed { count } => {
+            format!("Plan catalog: updated ({count} providers)")
+        }
+        CatalogRefreshUiState::BlockedOffline => {
+            "Plan catalog: paused while Offline Mode is on".to_string()
+        }
+        CatalogRefreshUiState::Failed(err) => {
+            format!("Plan catalog: update failed ({err})")
+        }
+        CatalogRefreshUiState::Idle => match catalog.source() {
+            CatalogSource::Embedded => format!(
+                "Plan catalog: {} built-in providers (updated {})",
+                catalog.services().len(),
+                catalog.updated_at()
+            ),
+            CatalogSource::CachedRemote { updated_at, .. }
+            | CatalogSource::LiveRemote { updated_at, .. } => format!(
+                "Plan catalog: {} providers (updated {})",
+                catalog.services().len(),
+                updated_at
+            ),
+        },
+    };
+
+    let refresh_disabled = settings.strict_offline
+        || matches!(catalog_refresh_state, CatalogRefreshUiState::Refreshing)
+        || matches!(fx_staleness, FxStalenessState::Refreshing);
+
+    let refresh_btn = button(
+        text(if settings.strict_offline {
+            "Refresh Plan Catalog & Rates (Offline)"
+        } else {
+            "Refresh Plan Catalog & Rates"
+        })
+        .size(theme.scale_font(14.0))
+        .font(font_medium())
+        .color(if refresh_disabled {
+            theme.muted_ink
+        } else {
+            theme.primary_ink
+        }),
+    )
+    .height(Length::Fixed(42.0))
+    .padding([9, 16])
+    .style(pill_button_style(
+        if refresh_disabled {
+            with_alpha(theme.recessed_well, 0.45)
+        } else {
+            theme.recessed_well
+        },
+        if refresh_disabled {
+            theme.muted_ink
+        } else {
+            theme.primary_ink
+        },
+        ctrl_r,
+    ));
+
+    let refresh_btn = if refresh_disabled {
+        refresh_btn
+    } else {
+        refresh_btn.on_press(Message::RefreshCatalogAndRates)
     };
 
     column![
         column![
-            section_heading(theme, "BACKUPS & CALENDAR"),
-            text("Your bills stay safely on this PC. Export a backup file anytime to move or restore your data.")
+            section_heading(theme, "Backups & Calendar"),
+            text("Your bills stay privately on this computer. Save a backup file anytime to move or restore your list.")
                 .size(theme.scale_font(15.0))
                 .color(theme.muted_ink),
             row![
                 button(
-                    text("Import Backup (.json)")
+                    text("Save Backup (.json)")
                         .size(theme.scale_font(14.0))
                         .font(font_medium())
                         .color(theme.primary_ink)
                 )
-                .padding([8, 14])
-                .style(pill_button_style(
-                    theme.recessed_well,
-                    theme.primary_ink,
-                    ctrl_r
-                ))
-                .on_press(Message::ImportWebJson),
-                button(
-                    text("Export Backup (.json)")
-                        .size(theme.scale_font(14.0))
-                        .font(font_medium())
-                        .color(theme.primary_ink)
-                )
-                .padding([8, 14])
+                .height(Length::Fixed(42.0))
+                .padding([9, 14])
                 .style(pill_button_style(
                     theme.recessed_well,
                     theme.primary_ink,
@@ -1170,12 +1338,27 @@ fn view_backup_tab<'a>(
                 ))
                 .on_press(Message::ExportBackupJson),
                 button(
+                    text("Restore Backup (.json)")
+                        .size(theme.scale_font(14.0))
+                        .font(font_medium())
+                        .color(theme.primary_ink)
+                )
+                .height(Length::Fixed(42.0))
+                .padding([9, 14])
+                .style(pill_button_style(
+                    theme.recessed_well,
+                    theme.primary_ink,
+                    ctrl_r
+                ))
+                .on_press(Message::ImportWebJson),
+                button(
                     text("Export Calendar (.ics)")
                         .size(theme.scale_font(14.0))
                         .font(font_medium())
                         .color(theme.primary_ink)
                 )
-                .padding([8, 14])
+                .height(Length::Fixed(42.0))
+                .padding([9, 14])
                 .style(pill_button_style(
                     theme.recessed_well,
                     theme.primary_ink,
@@ -1185,16 +1368,16 @@ fn view_backup_tab<'a>(
             ]
             .spacing(8),
         ]
-        .spacing(10),
+        .spacing(12),
         column![
-            section_heading(theme, "PRIVACY & CURRENCY RATES"),
+            section_heading(theme, "Privacy & Catalog"),
             row![
                 column![
-                    text("Strict Offline Mode")
-                        .size(theme.scale_font(15.0))
+                    text("Offline Mode")
+                        .size(theme.scale_font(16.0))
                         .font(font_medium())
                         .color(theme.primary_ink),
-                    text("Blocks all internet requests (currency rates stay offline).")
+                    text("Block all internet connections for updates, plan prices, and exchange rates.")
                         .size(theme.scale_font(14.0))
                         .color(theme.muted_ink),
                 ]
@@ -1206,53 +1389,77 @@ fn view_backup_tab<'a>(
                     .on_toggle(Message::ToggleStrictOffline),
             ]
             .align_y(Alignment::Center),
-            row![
+            column![
+                text(catalog_status_label)
+                    .size(theme.scale_font(14.0))
+                    .color(theme.muted_ink),
                 text(fx_label)
                     .size(theme.scale_font(14.0))
                     .color(theme.muted_ink),
-                Space::with_width(Length::Fill),
-                button(
-                    text("Refresh Rates")
-                        .size(theme.scale_font(14.0))
-                        .font(font_medium())
-                        .color(theme.primary_ink)
-                )
-                .padding([7, 14])
-                .style(pill_button_style(
-                    theme.recessed_well,
-                    theme.primary_ink,
-                    ctrl_r
-                ))
-                .on_press(Message::RefreshFx),
+                Space::with_height(4),
+                refresh_btn,
             ]
-            .align_y(Alignment::Center),
+            .spacing(4),
         ]
         .spacing(12),
-        column![
-            section_heading(theme, "ONBOARDING"),
-            row![
-                text("Guided Walkthrough")
-                    .size(theme.scale_font(15.0))
-                    .color(theme.primary_ink),
-                Space::with_width(Length::Fill),
-                button(
-                    text("Replay Tutorial")
-                        .size(theme.scale_font(14.0))
-                        .font(font_medium())
-                        .color(theme.primary_ink)
-                )
-                .padding([7, 14])
-                .style(pill_button_style(
-                    theme.recessed_well,
-                    theme.primary_ink,
-                    ctrl_r
-                ))
-                .on_press(Message::ReplayTutorial),
-            ]
-            .align_y(Alignment::Center),
-        ]
-        .spacing(10),
     ]
-    .spacing(20)
+    .spacing(22)
     .into()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use subradar_core::domain::ids::IsoTimestamp;
+
+    #[test]
+    fn settings_ui_state_helpers_for_advanced_and_update_banner() {
+        let now = IsoTimestamp::parse("2026-12-15T12:00:00Z").unwrap();
+        let settings = UserSettings::default_new(now);
+        assert!(settings.auto_check_updates);
+
+        // UpdateUiState::Available with dismissed=false shows banner; dismissed=true hides it
+        let manifest = subradar_core::net::updater::UpdateManifest {
+            version: subradar_core::net::updater::SemVer {
+                major: 1,
+                minor: 2,
+                patch: 0,
+            },
+            tag_name: "v1.2.0".to_string(),
+            release_page_url: "https://github.com/Adyr27/subradar/releases/tag/v1.2.0".to_string(),
+            binary_download_url:
+                "https://github.com/Adyr27/subradar/releases/download/v1.2.0/SubRadar.exe"
+                    .to_string(),
+            binary_size_bytes: None,
+            checksums_download_url:
+                "https://github.com/Adyr27/subradar/releases/download/v1.2.0/SHA256SUMS.txt"
+                    .to_string(),
+            release_notes: String::new(),
+        };
+        let theme = ResolvedTheme::from_preset(GlassPresetId::LiquidGlass, 0.48);
+
+        let avail_visible = UpdateUiState::Available {
+            manifest: manifest.clone(),
+            dismissed: false,
+        };
+        let visible = crate::ui::update_banner::view_update_banner(&theme, &avail_visible);
+        assert!(visible.is_some());
+
+        let avail_hidden = UpdateUiState::Available {
+            manifest,
+            dismissed: true,
+        };
+        let hidden = crate::ui::update_banner::view_update_banner(&theme, &avail_hidden);
+        assert!(hidden.is_none());
+    }
+
+    #[test]
+    fn quiet_hours_12h_formatting_converts_24h_cleanly() {
+        assert_eq!(format_hhmm_to_12h("22:00").as_deref(), Some("10:00 PM"));
+        assert_eq!(format_hhmm_to_12h("08:00").as_deref(), Some("8:00 AM"));
+        assert_eq!(format_hhmm_to_12h("00:00").as_deref(), Some("12:00 AM"));
+        assert_eq!(format_hhmm_to_12h("12:00").as_deref(), Some("12:00 PM"));
+        assert_eq!(format_hhmm_to_12h("13:30").as_deref(), Some("1:30 PM"));
+        assert!(format_hhmm_to_12h("25:00").is_none());
+    }
 }

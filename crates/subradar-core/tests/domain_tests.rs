@@ -162,6 +162,7 @@ fn billing_math_totals_radar_and_hours_of_work() {
             trial_ends_on: date("2026-12-15"),
             post_trial_cycle: RecurringCycleKind::Monthly,
             post_trial_amount_minor: minor(1999),
+            auto_renews: true,
         },
         SubscriptionStatus::Active,
     );
@@ -198,6 +199,7 @@ fn trial_fuse_state_transitions_and_defuse() {
             trial_ends_on: date("2026-12-15"),
             post_trial_cycle: RecurringCycleKind::Monthly,
             post_trial_amount_minor: minor(5999),
+            auto_renews: true,
         },
         SubscriptionStatus::Active,
     );
@@ -427,16 +429,16 @@ fn backup_json_roundtrip_and_strict_validation() {
     );
     let json = export_backup_json(&settings, std::slice::from_ref(&sub), now).unwrap();
     let parsed = parse_backup_json(&json).unwrap();
-    assert_eq!(parsed.schema_version, 1);
+    assert_eq!(parsed.schema_version, 2);
     assert_eq!(parsed.app, "subradar");
     assert_eq!(parsed.subscriptions.len(), 1);
     assert_eq!(parsed.subscriptions[0].name, "Spotify");
 
     // Reject wrong schemaVersion
-    let bad_ver = json.replace("\"schemaVersion\": 1", "\"schemaVersion\": 2");
+    let bad_ver = json.replace("\"schemaVersion\": 2", "\"schemaVersion\": 3");
     assert!(matches!(
         parse_backup_json(&bad_ver),
-        Err(BackupError::UnsupportedSchemaVersion(2))
+        Err(BackupError::UnsupportedSchemaVersion(3))
     ));
 
     // Reject wrong app

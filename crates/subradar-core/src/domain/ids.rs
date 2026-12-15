@@ -25,6 +25,8 @@ pub enum ValidationError {
     UnsafeUrl(String),
     #[error("invalid hex color (expected #RRGGBB): {0}")]
     InvalidHexColor(String),
+    #[error("invalid billing interval ({every}): {reason}")]
+    InvalidBillingInterval { every: u16, reason: &'static str },
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]

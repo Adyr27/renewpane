@@ -12,8 +12,8 @@ mod ui;
 use std::time::{Duration, Instant};
 
 use iced::{window, Size};
-use subradar_core::catalog::brand_icons::BRAND_ICONS;
-use subradar_core::catalog::services::CATALOG_SERVICES;
+use subradar_core::catalog::brand_icons::{BRAND_ICONS, CUSTOM_ICONS};
+use subradar_core::catalog::services::CatalogRegistry;
 use subradar_core::domain::settings::{
     GlassAccentId, GlassPresetId, GlassUniformConfig, QualityTierOverride,
 };
@@ -35,11 +35,17 @@ fn run_smoke_test() -> Result<(), String> {
     if ver < 1 {
         return Err(format!("unexpected schema version: {ver}"));
     }
-    if CATALOG_SERVICES.len() != 67 || BRAND_ICONS.len() != 67 || CURRENCIES.len() != 160 {
+    let catalog = CatalogRegistry::embedded();
+    if catalog.services().len() < 80
+        || BRAND_ICONS.len() != 87
+        || CUSTOM_ICONS.len() != 40
+        || CURRENCIES.len() != 160
+    {
         return Err(format!(
-            "catalog/currency parity mismatch: services={}, icons={}, currencies={}",
-            CATALOG_SERVICES.len(),
+            "catalog/currency parity mismatch: services={}, brand_icons={}, custom_icons={}, currencies={}",
+            catalog.services().len(),
             BRAND_ICONS.len(),
+            CUSTOM_ICONS.len(),
             CURRENCIES.len()
         ));
     }
@@ -85,9 +91,11 @@ fn run_smoke_test() -> Result<(), String> {
         return Err("Spring1D snap_immediate failed".to_string());
     }
     println!(
-        "SubRadar --smoke-test PASS | schema v{ver} | {} services | {} icons | {} currencies | GlassUniforms 112B | GlassCardUniforms 144B",
-        CATALOG_SERVICES.len(),
+        "SubRadar --smoke-test PASS | schema v{ver} | {} services | {} icons ({} brand + {} custom) | {} currencies | GlassUniforms 112B | GlassCardUniforms 144B",
+        catalog.services().len(),
+        BRAND_ICONS.len() + CUSTOM_ICONS.len(),
         BRAND_ICONS.len(),
+        CUSTOM_ICONS.len(),
         CURRENCIES.len()
     );
     Ok(())
@@ -118,6 +126,9 @@ fn main() -> iced::Result {
     }
 
     let screenshot_dir = parse_screenshot_suite_arg();
+    if screenshot_dir.is_none() {
+        crate::platform::updater::spawn_old_exe_cleanup_on_boot();
+    }
 
     iced::application("SubRadar", AppState::update, AppState::view)
         .style(AppState::appearance)

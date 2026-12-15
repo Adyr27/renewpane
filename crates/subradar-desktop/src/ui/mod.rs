@@ -1,19 +1,25 @@
+pub mod add_bill;
 pub mod cockpit;
 pub mod glass_frame;
 pub mod gliding_capsule;
-pub mod logo_shelf;
 pub mod mini_radar;
 pub mod settings;
 pub mod titlebar;
 pub mod tutorial;
+pub mod update_banner;
 
 use std::collections::HashMap;
-use std::sync::OnceLock;
+use std::sync::{Mutex, OnceLock};
 
-use iced::widget::{container, scrollable, shader, slider, svg, text, text_input, toggler};
+use iced::widget::{
+    container, overlay, pick_list, scrollable, shader, slider, svg, text_input, toggler,
+};
 use iced::{Border, Color, Element, Font, Length, Padding};
-use subradar_core::catalog::brand_icons::BRAND_ICONS;
+use subradar_core::catalog::brand_icons::{
+    default_icon_slug_for_category, get_custom_icon, BRAND_ICONS, CUSTOM_ICONS,
+};
 use subradar_core::catalog::eclipse_fold::{ECLIPSE_FOLD_SVG_DARK, ECLIPSE_FOLD_SVG_LIGHT};
+use subradar_core::domain::subscription::ServiceCategory;
 
 use crate::glass::pipeline::GlassCardProgram;
 use crate::glass::quality::EffectiveQualityTier;
@@ -26,6 +32,47 @@ use crate::ui::glass_frame::GlassFrame;
 static ECLIPSE_LIGHT_HANDLE: OnceLock<svg::Handle> = OnceLock::new();
 static ECLIPSE_DARK_HANDLE: OnceLock<svg::Handle> = OnceLock::new();
 static BRAND_ICON_CACHE: OnceLock<HashMap<(&'static str, bool), svg::Handle>> = OnceLock::new();
+type CustomTintedCache = OnceLock<Mutex<HashMap<(&'static str, u8, u8, u8), svg::Handle>>>;
+static CUSTOM_TINTED_CACHE: CustomTintedCache = OnceLock::new();
+type ChevronCache = OnceLock<Mutex<HashMap<(u8, u8, u8, u8), svg::Handle>>>;
+static CHEVRON_CACHE: ChevronCache = OnceLock::new();
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[repr(u8)]
+pub enum ChevronDir {
+    Down = 0,
+    Up = 1,
+    Right = 2,
+}
+
+pub fn chevron_svg<'a>(dir: ChevronDir, color: Color, size: f32) -> svg::Svg<'a> {
+    let r = (color.r * 255.0).round().clamp(0.0, 255.0) as u8;
+    let g = (color.g * 255.0).round().clamp(0.0, 255.0) as u8;
+    let b = (color.b * 255.0).round().clamp(0.0, 255.0) as u8;
+    let key = (dir as u8, r, g, b);
+    let cache = CHEVRON_CACHE.get_or_init(|| Mutex::new(HashMap::new()));
+    let handle = {
+        let mut guard = cache.lock().expect("chevron cache");
+        guard
+            .entry(key)
+            .or_insert_with(|| {
+                let hex = format!("#{r:02X}{g:02X}{b:02X}");
+                let points = match dir {
+                    ChevronDir::Down => "2.5,4 6,7.5 9.5,4",
+                    ChevronDir::Up => "2.5,8 6,4.5 9.5,8",
+                    ChevronDir::Right => "4,2.5 7.5,6 4,9.5",
+                };
+                let raw = format!(
+                    r##"<svg viewBox="0 0 12 12" fill="none" xmlns="http://www.w3.org/2000/svg"><polyline points="{points}" stroke="{hex}" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>"##
+                );
+                svg::Handle::from_memory(raw.into_bytes())
+            })
+            .clone()
+    };
+    svg::Svg::new(handle)
+        .width(Length::Fixed(size))
+        .height(Length::Fixed(size))
+}
 
 pub fn font_semibold() -> Font {
     Font {
@@ -37,22 +84,6 @@ pub fn font_semibold() -> Font {
 pub fn font_medium() -> Font {
     // Segoe UI on Windows lacks several currency/arrow glyphs under Weight::Medium in cosmic-text.
     Font::DEFAULT
-}
-
-pub fn derive_monogram(name: &str) -> String {
-    let mut chars = name
-        .split_whitespace()
-        .filter_map(|w| w.chars().next())
-        .take(2)
-        .collect::<String>();
-    if chars.is_empty() {
-        chars = name.chars().take(2).collect();
-    }
-    if chars.is_empty() {
-        "S".to_string()
-    } else {
-        chars.to_uppercase()
-    }
 }
 
 pub fn eclipse_fold_svg<'a>(is_light: bool, size: f32) -> svg::Svg<'a> {
@@ -99,10 +130,36 @@ fn brand_icon_cache() -> &'static HashMap<(&'static str, bool), svg::Handle> {
     })
 }
 
+pub fn custom_icon_svg<'a>(slug: &str, color: Color, size: f32) -> svg::Svg<'a> {
+    let entry = get_custom_icon(slug).unwrap_or(&CUSTOM_ICONS[0]);
+    let r = (color.r * 255.0).round().clamp(0.0, 255.0) as u8;
+    let g = (color.g * 255.0).round().clamp(0.0, 255.0) as u8;
+    let b = (color.b * 255.0).round().clamp(0.0, 255.0) as u8;
+    let key = (entry.slug, r, g, b);
+    let cache = CUSTOM_TINTED_CACHE.get_or_init(|| Mutex::new(HashMap::new()));
+    let handle = {
+        let mut guard = cache.lock().expect("custom icon cache");
+        guard
+            .entry(key)
+            .or_insert_with(|| {
+                let hex = format!("#{r:02X}{g:02X}{b:02X}");
+                let raw = format!(
+                    r#"<svg viewBox="{}" xmlns="http://www.w3.org/2000/svg"><path d="{}" fill="{}"/></svg>"#,
+                    entry.view_box, entry.path, hex
+                );
+                svg::Handle::from_memory(raw.into_bytes())
+            })
+            .clone()
+    };
+    svg::Svg::new(handle)
+        .width(Length::Fixed(size))
+        .height(Length::Fixed(size))
+}
+
 pub fn brand_icon_widget<'a>(
     slug: Option<&str>,
+    category: ServiceCategory,
     fallback_hex: &str,
-    fallback_monogram: &str,
     size: f32,
     is_light: bool,
 ) -> Element<'a, Message> {
@@ -115,31 +172,30 @@ pub fn brand_icon_widget<'a>(
         }
     }
 
+    let custom = slug
+        .and_then(get_custom_icon)
+        .or_else(|| get_custom_icon(default_icon_slug_for_category(category)))
+        .unwrap_or(&CUSTOM_ICONS[0]);
+
     let bg = hex_to_color(fallback_hex);
-    let label = fallback_monogram
-        .chars()
-        .take(2)
-        .collect::<String>()
-        .to_uppercase();
-    container(
-        text(label)
-            .size((size * 0.45).max(9.0))
-            .font(font_semibold())
-            .color(PAPER),
-    )
-    .width(Length::Fixed(size))
-    .height(Length::Fixed(size))
-    .center_x(Length::Fixed(size))
-    .center_y(Length::Fixed(size))
-    .style(move |_| container::Style {
-        background: Some(bg.into()),
-        border: Border {
-            radius: (size * 0.25).into(),
+    let bg_lum = 0.2126 * bg.r.powf(2.2) + 0.7152 * bg.g.powf(2.2) + 0.0722 * bg.b.powf(2.2);
+    let fg = if bg_lum > 0.36 { GRAPHITE } else { PAPER };
+    let icon_px = (size * 0.62).round().max(11.0);
+
+    container(custom_icon_svg(custom.slug, fg, icon_px))
+        .width(Length::Fixed(size))
+        .height(Length::Fixed(size))
+        .center_x(Length::Fixed(size))
+        .center_y(Length::Fixed(size))
+        .style(move |_| container::Style {
+            background: Some(bg.into()),
+            border: Border {
+                radius: (size * 0.25).into(),
+                ..Default::default()
+            },
             ..Default::default()
-        },
-        ..Default::default()
-    })
-    .into()
+        })
+        .into()
 }
 
 pub fn glass_card<'a>(
@@ -226,27 +282,6 @@ pub fn panel_container<'a>(
         (GlassElevation::Card, None)
     };
     glass_card(theme, content, padding, radius, elevation, accent)
-}
-
-pub fn ascii_divider<'a>(
-    theme: &ResolvedTheme,
-    label: &str,
-    ascii_mode: bool,
-) -> Element<'a, Message> {
-    let sz = theme.scale_font(13.0);
-    if ascii_mode {
-        text(format!("// {label}"))
-            .size(sz)
-            .font(font_medium())
-            .color(theme.muted_ink)
-            .into()
-    } else {
-        text(label.to_string())
-            .size(sz)
-            .font(font_semibold())
-            .color(theme.muted_ink)
-            .into()
-    }
 }
 
 pub fn slim_vertical_direction() -> scrollable::Direction {
@@ -386,11 +421,17 @@ pub fn segmented_well_style(
     theme: &ResolvedTheme,
     radius: f32,
 ) -> impl Fn(&iced::Theme) -> container::Style {
-    let bg = with_alpha(
-        theme.recessed_well,
-        if theme.spec.is_light { 0.72 } else { 0.65 },
-    );
-    let border_col = theme.hairline;
+    let (bg, border_col) = if theme.spec.is_light {
+        (
+            with_alpha(hex_to_color("#E2DDD2"), 0.92),
+            with_alpha(GRAPHITE, 0.18),
+        )
+    } else {
+        (
+            with_alpha(theme.recessed_well, 0.72),
+            with_alpha(PAPER, 0.12),
+        )
+    };
     move |_| container::Style {
         background: Some(bg.into()),
         border: Border {
@@ -399,6 +440,78 @@ pub fn segmented_well_style(
             radius: radius.into(),
         },
         ..Default::default()
+    }
+}
+
+pub fn glass_pick_list_style(
+    theme: &ResolvedTheme,
+) -> impl Fn(&iced::Theme, pick_list::Status) -> pick_list::Style {
+    let bg_idle = if theme.spec.is_light {
+        with_alpha(hex_to_color("#EAE5DB"), 0.90)
+    } else {
+        with_alpha(theme.recessed_well, 0.85)
+    };
+    let bg_hover = if theme.spec.is_light {
+        hex_to_color("#E4DFD4")
+    } else {
+        theme.recessed_well
+    };
+    let border_idle = if theme.spec.is_light {
+        with_alpha(GRAPHITE, 0.20)
+    } else {
+        with_alpha(PAPER, 0.14)
+    };
+    let border_open = theme.accent_border();
+    let text_color = theme.primary_ink;
+    let placeholder_color = theme.muted_ink;
+    let rad = theme.control_radius();
+    move |_, status| {
+        let (bg, border_color) = match status {
+            pick_list::Status::Opened => (bg_hover, border_open),
+            pick_list::Status::Hovered => (bg_hover, border_idle),
+            pick_list::Status::Active => (bg_idle, border_idle),
+        };
+        pick_list::Style {
+            text_color,
+            placeholder_color,
+            handle_color: text_color,
+            background: bg.into(),
+            border: Border {
+                color: border_color,
+                width: 1.0,
+                radius: rad.into(),
+            },
+        }
+    }
+}
+
+pub fn glass_pick_list_menu_style(
+    theme: &ResolvedTheme,
+) -> impl Fn(&iced::Theme) -> overlay::menu::Style {
+    let bg = if theme.spec.is_light {
+        PAPER
+    } else {
+        hex_to_color("#262523")
+    };
+    let border_col = if theme.spec.is_light {
+        with_alpha(GRAPHITE, 0.24)
+    } else {
+        with_alpha(PAPER, 0.20)
+    };
+    let text_color = theme.primary_ink;
+    let selected_background = theme.accent_color();
+    let selected_text_color = theme.accent_text();
+    let rad = theme.control_radius();
+    move |_| overlay::menu::Style {
+        background: bg.into(),
+        border: Border {
+            color: border_col,
+            width: 1.0,
+            radius: rad.into(),
+        },
+        text_color,
+        selected_text_color,
+        selected_background: selected_background.into(),
     }
 }
 
@@ -421,7 +534,7 @@ pub fn pill_button_style(
             background: Some(adj.into()),
             text_color: text_col,
             border: Border {
-                color: with_alpha(GRAPHITE, 0.12),
+                color: with_alpha(SLATE, 0.28),
                 width: 1.0,
                 radius: radius.into(),
             },

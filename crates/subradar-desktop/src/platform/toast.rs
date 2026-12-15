@@ -137,6 +137,7 @@ pub fn run_due_toast_checks(
         let (alert_type, title, body) = match &sub.cycle {
             BillingCycle::Trial {
                 post_trial_amount_minor,
+                auto_renews: true,
                 ..
             } => match derive_trial_fuse(sub, now_utc) {
                 TrialState::EndingSoon {
@@ -152,7 +153,7 @@ pub fn run_due_toast_checks(
                     let price = format_minor_amount(*post_trial_amount_minor, sub.currency_code);
                     (
                         atype,
-                        format!("Trial Bomb: {} ({hours_remaining}h left)", sub.name),
+                        format!("Free Trial Ending: {} ({hours_remaining}h left)", sub.name),
                         format!(
                             "Renews at {price} on {}. Click to cancel.",
                             due_date.format_iso()
@@ -165,8 +166,10 @@ pub fn run_due_toast_checks(
                 let price = format_minor_amount(sub.amount_minor, sub.currency_code);
                 let when = if days_away == 0 {
                     "today".to_string()
+                } else if days_away == 1 {
+                    "tomorrow".to_string()
                 } else {
-                    format!("in {days_away}d")
+                    format!("in {days_away} days")
                 };
                 (
                     AlertType::Renewal3d,

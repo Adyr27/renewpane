@@ -1,1106 +1,544 @@
-//! Auto-generated from Web v1 `src/shared/catalog/services.ts` (67 global + PH services).
+use std::collections::{HashMap, HashSet};
+use std::fs;
+use std::io::Write;
+use std::path::{Path, PathBuf};
 
+use serde::{Deserialize, Serialize};
+use thiserror::Error;
+
+use crate::domain::ids::{HexColor, IsoCurrencyCode, MinorUnitAmount, SafeHttpUrl, ServiceSlug};
 use crate::domain::subscription::{RecurringCycleKind, ServiceCategory};
+use crate::fx::convert::{convert_minor_amount, FxRateSnapshot};
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub const CATALOG_SCHEMA_VERSION: u32 = 1;
+pub const MAX_CATALOG_JSON_BYTES: usize = 2 * 1024 * 1024;
+pub const MAX_CATALOG_SERVICES: usize = 500;
+pub const MAX_PLANS_PER_SERVICE: usize = 24;
+pub const REMOTE_CATALOG_URL: &str =
+    "https://raw.githubusercontent.com/Adyr27/subradar/main/crates/subradar-core/src/catalog/catalog.json";
+
+const EMBEDDED_CATALOG_JSON: &str = include_str!("catalog.json");
+
+fn default_true() -> bool {
+    true
+}
+fn default_global_region() -> ServiceRegion {
+    ServiceRegion::Global
+}
+fn default_other_category() -> ServiceCategory {
+    ServiceCategory::Other
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
 pub enum ServiceRegion {
     Global,
     Ph,
+    #[serde(other)]
+    Other,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CatalogPlan {
+    pub id: String,
+    pub label: String,
+    pub cycle: RecurringCycleKind,
+    pub default_currency: String,
+    pub default_price_minor: i64,
+    #[serde(default)]
+    pub regional_prices: HashMap<String, i64>,
+    #[serde(default)]
+    pub trial_days: Option<u16>,
+    #[serde(default = "default_true")]
+    pub trial_auto_renews: bool,
+    #[serde(default)]
+    pub popular: bool,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct CatalogService {
-    pub slug: &'static str,
-    pub name: &'static str,
-    pub aliases: &'static [&'static str],
-    pub category: ServiceCategory,
-    pub region: ServiceRegion,
-    pub brand_color: &'static str,
-    pub text_color: &'static str,
-    pub monogram: &'static str,
-    pub cancel_url: &'static str,
-    pub cancel_steps_hint: &'static str,
-    pub default_price_minor: i64,
-    pub default_currency: &'static str,
-    pub default_cycle: RecurringCycleKind,
-    pub default_trial_days: Option<u16>,
+pub enum PriceResolutionSource {
+    LocalRegional,
+    ConvertedFromFx {
+        base_currency: IsoCurrencyCode,
+        base_minor: MinorUnitAmount,
+    },
+    DefaultFallback,
 }
 
-pub const CATALOG_SERVICES: &[CatalogService] = &[
-    CatalogService {
-        slug: "netflix",
-        name: "Netflix",
-        aliases: &["nf", "netflix ph"],
-        category: ServiceCategory::Streaming,
-        region: ServiceRegion::Global,
-        brand_color: "#E50914",
-        text_color: "#FFFFFF",
-        monogram: "N",
-        cancel_url: "https://www.netflix.com/cancelplan",
-        cancel_steps_hint: "Account -> Membership & Billing -> Cancel Membership",
-        default_price_minor: 1549,
-        default_currency: "USD",
-        default_cycle: RecurringCycleKind::Monthly,
-        default_trial_days: None,
-    },
-    CatalogService {
-        slug: "disney-plus",
-        name: "Disney+",
-        aliases: &["disney", "disney plus", "disneyplus"],
-        category: ServiceCategory::Streaming,
-        region: ServiceRegion::Global,
-        brand_color: "#113CCF",
-        text_color: "#FFFFFF",
-        monogram: "D+",
-        cancel_url: "https://www.disneyplus.com/account",
-        cancel_steps_hint: "Account -> Subscription -> Cancel Subscription",
-        default_price_minor: 1399,
-        default_currency: "USD",
-        default_cycle: RecurringCycleKind::Monthly,
-        default_trial_days: None,
-    },
-    CatalogService {
-        slug: "youtube-premium",
-        name: "YouTube Premium",
-        aliases: &["youtube", "yt premium", "ytp"],
-        category: ServiceCategory::Streaming,
-        region: ServiceRegion::Global,
-        brand_color: "#FF0000",
-        text_color: "#FFFFFF",
-        monogram: "YT",
-        cancel_url: "https://www.youtube.com/paid_memberships",
-        cancel_steps_hint: "Paid Memberships -> Manage -> Deactivate",
-        default_price_minor: 1399,
-        default_currency: "USD",
-        default_cycle: RecurringCycleKind::Monthly,
-        default_trial_days: Some(30),
-    },
-    CatalogService {
-        slug: "prime-video",
-        name: "Amazon Prime Video",
-        aliases: &["prime video", "amazon video"],
-        category: ServiceCategory::Streaming,
-        region: ServiceRegion::Global,
-        brand_color: "#00A8E1",
-        text_color: "#FFFFFF",
-        monogram: "PV",
-        cancel_url: "https://www.amazon.com/gp/video/settings",
-        cancel_steps_hint: "Account & Settings -> Your Membership -> End Membership",
-        default_price_minor: 899,
-        default_currency: "USD",
-        default_cycle: RecurringCycleKind::Monthly,
-        default_trial_days: Some(30),
-    },
-    CatalogService {
-        slug: "max",
-        name: "Max",
-        aliases: &["hbo", "hbo max", "max hbo"],
-        category: ServiceCategory::Streaming,
-        region: ServiceRegion::Global,
-        brand_color: "#002BE7",
-        text_color: "#FFFFFF",
-        monogram: "MAX",
-        cancel_url: "https://auth.max.com/subscription",
-        cancel_steps_hint: "Settings -> Subscription -> Cancel Your Subscription",
-        default_price_minor: 1699,
-        default_currency: "USD",
-        default_cycle: RecurringCycleKind::Monthly,
-        default_trial_days: None,
-    },
-    CatalogService {
-        slug: "apple-tv",
-        name: "Apple TV+",
-        aliases: &["apple tv", "apple tv plus", "atv+"],
-        category: ServiceCategory::Streaming,
-        region: ServiceRegion::Global,
-        brand_color: "#181715",
-        text_color: "#FFFFFF",
-        monogram: "TV",
-        cancel_url: "https://tv.apple.com/settings",
-        cancel_steps_hint: "Settings -> Subscriptions -> Cancel Free Trial / Subscription",
-        default_price_minor: 999,
-        default_currency: "USD",
-        default_cycle: RecurringCycleKind::Monthly,
-        default_trial_days: Some(7),
-    },
-    CatalogService {
-        slug: "crunchyroll",
-        name: "Crunchyroll",
-        aliases: &["cr", "anime"],
-        category: ServiceCategory::Streaming,
-        region: ServiceRegion::Global,
-        brand_color: "#F47521",
-        text_color: "#181715",
-        monogram: "CR",
-        cancel_url: "https://www.crunchyroll.com/account/membership",
-        cancel_steps_hint: "Membership Info -> Cancel Membership",
-        default_price_minor: 799,
-        default_currency: "USD",
-        default_cycle: RecurringCycleKind::Monthly,
-        default_trial_days: Some(7),
-    },
-    CatalogService {
-        slug: "hulu",
-        name: "Hulu",
-        aliases: &["hulu tv"],
-        category: ServiceCategory::Streaming,
-        region: ServiceRegion::Global,
-        brand_color: "#1CE783",
-        text_color: "#181715",
-        monogram: "HU",
-        cancel_url: "https://secure.hulu.com/account",
-        cancel_steps_hint: "Account -> Your Subscription -> Cancel",
-        default_price_minor: 999,
-        default_currency: "USD",
-        default_cycle: RecurringCycleKind::Monthly,
-        default_trial_days: Some(30),
-    },
-    CatalogService {
-        slug: "paramount-plus",
-        name: "Paramount+",
-        aliases: &["paramount", "paramount plus"],
-        category: ServiceCategory::Streaming,
-        region: ServiceRegion::Global,
-        brand_color: "#0064FF",
-        text_color: "#FFFFFF",
-        monogram: "P+",
-        cancel_url: "https://www.paramountplus.com/account/",
-        cancel_steps_hint: "Account -> Subscription & Billing -> Cancel Subscription",
-        default_price_minor: 799,
-        default_currency: "USD",
-        default_cycle: RecurringCycleKind::Monthly,
-        default_trial_days: Some(7),
-    },
-    CatalogService {
-        slug: "vivamax",
-        name: "Vivamax",
-        aliases: &["viva max"],
-        category: ServiceCategory::Streaming,
-        region: ServiceRegion::Ph,
-        brand_color: "#E11D48",
-        text_color: "#FFFFFF",
-        monogram: "VM",
-        cancel_url: "https://www.vivamax.net/account",
-        cancel_steps_hint: "Account -> Subscription -> Cancel Auto-Renew",
-        default_price_minor: 16900,
-        default_currency: "PHP",
-        default_cycle: RecurringCycleKind::Monthly,
-        default_trial_days: None,
-    },
-    CatalogService {
-        slug: "iwanttfc",
-        name: "iWantTFC",
-        aliases: &["iwant", "tfc"],
-        category: ServiceCategory::Streaming,
-        region: ServiceRegion::Ph,
-        brand_color: "#1D4ED8",
-        text_color: "#FFFFFF",
-        monogram: "iW",
-        cancel_url: "https://www.iwanttfc.com/account",
-        cancel_steps_hint: "Profile -> Subscription -> Cancel Plan",
-        default_price_minor: 12900,
-        default_currency: "PHP",
-        default_cycle: RecurringCycleKind::Monthly,
-        default_trial_days: None,
-    },
-    CatalogService {
-        slug: "cignal-play",
-        name: "Cignal Play",
-        aliases: &["cignal"],
-        category: ServiceCategory::Streaming,
-        region: ServiceRegion::Ph,
-        brand_color: "#DC2626",
-        text_color: "#FFFFFF",
-        monogram: "CP",
-        cancel_url: "https://cignalplay.com/account",
-        cancel_steps_hint: "Account -> Subscriptions -> Unsubscribe",
-        default_price_minor: 14900,
-        default_currency: "PHP",
-        default_cycle: RecurringCycleKind::Monthly,
-        default_trial_days: None,
-    },
-    CatalogService {
-        slug: "spotify",
-        name: "Spotify",
-        aliases: &["spotify premium", "spot"],
-        category: ServiceCategory::Music,
-        region: ServiceRegion::Global,
-        brand_color: "#1DB954",
-        text_color: "#181715",
-        monogram: "SP",
-        cancel_url: "https://www.spotify.com/account/subscription/cancel/",
-        cancel_steps_hint: "Account -> Your Plan -> Change or Cancel Plan",
-        default_price_minor: 1199,
-        default_currency: "USD",
-        default_cycle: RecurringCycleKind::Monthly,
-        default_trial_days: Some(30),
-    },
-    CatalogService {
-        slug: "apple-music",
-        name: "Apple Music",
-        aliases: &["amusic"],
-        category: ServiceCategory::Music,
-        region: ServiceRegion::Global,
-        brand_color: "#FA243C",
-        text_color: "#FFFFFF",
-        monogram: "AM",
-        cancel_url: "https://music.apple.com/account/settings",
-        cancel_steps_hint: "Account Settings -> Subscriptions -> Cancel Subscription",
-        default_price_minor: 1099,
-        default_currency: "USD",
-        default_cycle: RecurringCycleKind::Monthly,
-        default_trial_days: Some(30),
-    },
-    CatalogService {
-        slug: "youtube-music",
-        name: "YouTube Music",
-        aliases: &["yt music", "ytm"],
-        category: ServiceCategory::Music,
-        region: ServiceRegion::Global,
-        brand_color: "#FF0000",
-        text_color: "#FFFFFF",
-        monogram: "YM",
-        cancel_url: "https://www.youtube.com/paid_memberships",
-        cancel_steps_hint: "Paid Memberships -> Manage -> Cancel",
-        default_price_minor: 1099,
-        default_currency: "USD",
-        default_cycle: RecurringCycleKind::Monthly,
-        default_trial_days: Some(30),
-    },
-    CatalogService {
-        slug: "audible",
-        name: "Audible",
-        aliases: &["amazon audible"],
-        category: ServiceCategory::Music,
-        region: ServiceRegion::Global,
-        brand_color: "#F7991C",
-        text_color: "#181715",
-        monogram: "AU",
-        cancel_url: "https://www.audible.com/account/overview",
-        cancel_steps_hint: "Account Details -> Cancel Membership",
-        default_price_minor: 1495,
-        default_currency: "USD",
-        default_cycle: RecurringCycleKind::Monthly,
-        default_trial_days: Some(30),
-    },
-    CatalogService {
-        slug: "tidal",
-        name: "Tidal",
-        aliases: &["tidal hifi"],
-        category: ServiceCategory::Music,
-        region: ServiceRegion::Global,
-        brand_color: "#181715",
-        text_color: "#FFFFFF",
-        monogram: "TI",
-        cancel_url: "https://account.tidal.com/subscription",
-        cancel_steps_hint: "Subscription -> Cancel Subscription",
-        default_price_minor: 1099,
-        default_currency: "USD",
-        default_cycle: RecurringCycleKind::Monthly,
-        default_trial_days: Some(30),
-    },
-    CatalogService {
-        slug: "soundcloud",
-        name: "SoundCloud Go",
-        aliases: &["soundcloud", "sc go"],
-        category: ServiceCategory::Music,
-        region: ServiceRegion::Global,
-        brand_color: "#FF5500",
-        text_color: "#FFFFFF",
-        monogram: "SC",
-        cancel_url: "https://soundcloud.com/settings/subscription",
-        cancel_steps_hint: "Settings -> Subscription -> Cancel Plan",
-        default_price_minor: 999,
-        default_currency: "USD",
-        default_cycle: RecurringCycleKind::Monthly,
-        default_trial_days: Some(30),
-    },
-    CatalogService {
-        slug: "openai-chatgpt",
-        name: "ChatGPT Plus",
-        aliases: &["openai", "chatgpt", "gpt", "chatgpt pro"],
-        category: ServiceCategory::Ai,
-        region: ServiceRegion::Global,
-        brand_color: "#10A37F",
-        text_color: "#FFFFFF",
-        monogram: "GPT",
-        cancel_url: "https://chatgpt.com/#settings/Subscription",
-        cancel_steps_hint: "Settings -> Subscription -> Manage -> Cancel Plan",
-        default_price_minor: 2000,
-        default_currency: "USD",
-        default_cycle: RecurringCycleKind::Monthly,
-        default_trial_days: None,
-    },
-    CatalogService {
-        slug: "anthropic-claude",
-        name: "Claude Pro",
-        aliases: &["claude", "anthropic", "claude max"],
-        category: ServiceCategory::Ai,
-        region: ServiceRegion::Global,
-        brand_color: "#D97757",
-        text_color: "#FFFFFF",
-        monogram: "CL",
-        cancel_url: "https://claude.ai/settings/billing",
-        cancel_steps_hint: "Settings -> Billing -> Cancel Subscription",
-        default_price_minor: 2000,
-        default_currency: "USD",
-        default_cycle: RecurringCycleKind::Monthly,
-        default_trial_days: None,
-    },
-    CatalogService {
-        slug: "cursor",
-        name: "Cursor Pro",
-        aliases: &["cursor", "cursor ai"],
-        category: ServiceCategory::Ai,
-        region: ServiceRegion::Global,
-        brand_color: "#181715",
-        text_color: "#FFFFFF",
-        monogram: "CU",
-        cancel_url: "https://www.cursor.com/settings",
-        cancel_steps_hint: "Settings -> Manage Subscription -> Cancel Plan",
-        default_price_minor: 2000,
-        default_currency: "USD",
-        default_cycle: RecurringCycleKind::Monthly,
-        default_trial_days: Some(14),
-    },
-    CatalogService {
-        slug: "github-copilot",
-        name: "GitHub Copilot",
-        aliases: &["copilot", "github"],
-        category: ServiceCategory::Ai,
-        region: ServiceRegion::Global,
-        brand_color: "#24292F",
-        text_color: "#FFFFFF",
-        monogram: "GH",
-        cancel_url: "https://github.com/settings/billing",
-        cancel_steps_hint: "Settings -> Billing & plans -> Cancel Copilot",
-        default_price_minor: 1000,
-        default_currency: "USD",
-        default_cycle: RecurringCycleKind::Monthly,
-        default_trial_days: Some(30),
-    },
-    CatalogService {
-        slug: "perplexity",
-        name: "Perplexity Pro",
-        aliases: &["perplexity", "pplx"],
-        category: ServiceCategory::Ai,
-        region: ServiceRegion::Global,
-        brand_color: "#20808D",
-        text_color: "#FFFFFF",
-        monogram: "PX",
-        cancel_url: "https://www.perplexity.ai/settings/account",
-        cancel_steps_hint: "Settings -> Subscription -> Manage -> Cancel",
-        default_price_minor: 2000,
-        default_currency: "USD",
-        default_cycle: RecurringCycleKind::Monthly,
-        default_trial_days: None,
-    },
-    CatalogService {
-        slug: "midjourney",
-        name: "Midjourney",
-        aliases: &["mj"],
-        category: ServiceCategory::Ai,
-        region: ServiceRegion::Global,
-        brand_color: "#181715",
-        text_color: "#FFFFFF",
-        monogram: "MJ",
-        cancel_url: "https://www.midjourney.com/account",
-        cancel_steps_hint: "Manage Subscription -> Cancel Plan",
-        default_price_minor: 1000,
-        default_currency: "USD",
-        default_cycle: RecurringCycleKind::Monthly,
-        default_trial_days: None,
-    },
-    CatalogService {
-        slug: "vercel",
-        name: "Vercel Pro",
-        aliases: &["vercel"],
-        category: ServiceCategory::Ai,
-        region: ServiceRegion::Global,
-        brand_color: "#181715",
-        text_color: "#FFFFFF",
-        monogram: "VC",
-        cancel_url: "https://vercel.com/dashboard/settings/billing",
-        cancel_steps_hint: "Team Settings -> Billing -> Downgrade to Hobby",
-        default_price_minor: 2000,
-        default_currency: "USD",
-        default_cycle: RecurringCycleKind::Monthly,
-        default_trial_days: Some(14),
-    },
-    CatalogService {
-        slug: "linear",
-        name: "Linear",
-        aliases: &["linear app"],
-        category: ServiceCategory::Ai,
-        region: ServiceRegion::Global,
-        brand_color: "#5E6AD2",
-        text_color: "#FFFFFF",
-        monogram: "LN",
-        cancel_url: "https://linear.app/settings/billing",
-        cancel_steps_hint: "Workspace Settings -> Billing -> Downgrade Plan",
-        default_price_minor: 800,
-        default_currency: "USD",
-        default_cycle: RecurringCycleKind::Monthly,
-        default_trial_days: None,
-    },
-    CatalogService {
-        slug: "figma",
-        name: "Figma",
-        aliases: &["figma pro"],
-        category: ServiceCategory::Ai,
-        region: ServiceRegion::Global,
-        brand_color: "#F24E1E",
-        text_color: "#FFFFFF",
-        monogram: "FG",
-        cancel_url: "https://www.figma.com/settings",
-        cancel_steps_hint: "Team Settings -> Billing -> Downgrade to Starter",
-        default_price_minor: 1500,
-        default_currency: "USD",
-        default_cycle: RecurringCycleKind::Monthly,
-        default_trial_days: None,
-    },
-    CatalogService {
-        slug: "replit",
-        name: "Replit Core",
-        aliases: &["replit"],
-        category: ServiceCategory::Ai,
-        region: ServiceRegion::Global,
-        brand_color: "#F26207",
-        text_color: "#FFFFFF",
-        monogram: "RP",
-        cancel_url: "https://replit.com/account#billing",
-        cancel_steps_hint: "Account -> Billing -> Cancel Subscription",
-        default_price_minor: 2000,
-        default_currency: "USD",
-        default_cycle: RecurringCycleKind::Monthly,
-        default_trial_days: None,
-    },
-    CatalogService {
-        slug: "adobe-cc",
-        name: "Adobe Creative Cloud",
-        aliases: &["adobe", "adobe cc", "photoshop", "premiere"],
-        category: ServiceCategory::Productivity,
-        region: ServiceRegion::Global,
-        brand_color: "#FF0000",
-        text_color: "#FFFFFF",
-        monogram: "AD",
-        cancel_url: "https://account.adobe.com/plans",
-        cancel_steps_hint: "Plans -> Manage Plan -> Cancel Plan",
-        default_price_minor: 5999,
-        default_currency: "USD",
-        default_cycle: RecurringCycleKind::Monthly,
-        default_trial_days: Some(7),
-    },
-    CatalogService {
-        slug: "canva",
-        name: "Canva Pro",
-        aliases: &["canva"],
-        category: ServiceCategory::Productivity,
-        region: ServiceRegion::Global,
-        brand_color: "#00C4CC",
-        text_color: "#181715",
-        monogram: "CV",
-        cancel_url: "https://www.canva.com/settings/billing-and-plans",
-        cancel_steps_hint: "Billing & Plans -> Cancel Subscription",
-        default_price_minor: 1499,
-        default_currency: "USD",
-        default_cycle: RecurringCycleKind::Monthly,
-        default_trial_days: Some(30),
-    },
-    CatalogService {
-        slug: "notion",
-        name: "Notion",
-        aliases: &["notion plus", "notion ai"],
-        category: ServiceCategory::Productivity,
-        region: ServiceRegion::Global,
-        brand_color: "#181715",
-        text_color: "#FFFFFF",
-        monogram: "NT",
-        cancel_url: "https://www.notion.so/my-account",
-        cancel_steps_hint: "Settings -> Billing -> Downgrade to Free",
-        default_price_minor: 1000,
-        default_currency: "USD",
-        default_cycle: RecurringCycleKind::Monthly,
-        default_trial_days: None,
-    },
-    CatalogService {
-        slug: "microsoft-365",
-        name: "Microsoft 365",
-        aliases: &["office 365", "ms 365", "microsoft"],
-        category: ServiceCategory::Productivity,
-        region: ServiceRegion::Global,
-        brand_color: "#D83B01",
-        text_color: "#FFFFFF",
-        monogram: "M3",
-        cancel_url: "https://account.microsoft.com/services",
-        cancel_steps_hint: "Services & Subscriptions -> Manage -> Cancel",
-        default_price_minor: 699,
-        default_currency: "USD",
-        default_cycle: RecurringCycleKind::Monthly,
-        default_trial_days: Some(30),
-    },
-    CatalogService {
-        slug: "1password",
-        name: "1Password",
-        aliases: &["1p", "onepassword"],
-        category: ServiceCategory::Productivity,
-        region: ServiceRegion::Global,
-        brand_color: "#0094F5",
-        text_color: "#FFFFFF",
-        monogram: "1P",
-        cancel_url: "https://my.1password.com/profile",
-        cancel_steps_hint: "Billing -> Cancel Subscription",
-        default_price_minor: 299,
-        default_currency: "USD",
-        default_cycle: RecurringCycleKind::Monthly,
-        default_trial_days: Some(14),
-    },
-    CatalogService {
-        slug: "bitwarden",
-        name: "Bitwarden Premium",
-        aliases: &["bitwarden"],
-        category: ServiceCategory::Productivity,
-        region: ServiceRegion::Global,
-        brand_color: "#175DDC",
-        text_color: "#FFFFFF",
-        monogram: "BW",
-        cancel_url: "https://vault.bitwarden.com/#/settings/subscription",
-        cancel_steps_hint: "Billing -> Subscription -> Cancel Subscription",
-        default_price_minor: 1000,
-        default_currency: "USD",
-        default_cycle: RecurringCycleKind::Yearly,
-        default_trial_days: None,
-    },
-    CatalogService {
-        slug: "grammarly",
-        name: "Grammarly Pro",
-        aliases: &["grammarly"],
-        category: ServiceCategory::Productivity,
-        region: ServiceRegion::Global,
-        brand_color: "#15C39A",
-        text_color: "#181715",
-        monogram: "GR",
-        cancel_url: "https://account.grammarly.com/subscription",
-        cancel_steps_hint: "Subscription -> Cancel Subscription",
-        default_price_minor: 1200,
-        default_currency: "USD",
-        default_cycle: RecurringCycleKind::Monthly,
-        default_trial_days: Some(7),
-    },
-    CatalogService {
-        slug: "todoist",
-        name: "Todoist Pro",
-        aliases: &["todoist"],
-        category: ServiceCategory::Productivity,
-        region: ServiceRegion::Global,
-        brand_color: "#E44332",
-        text_color: "#FFFFFF",
-        monogram: "TD",
-        cancel_url: "https://app.todoist.com/app/settings/subscription",
-        cancel_steps_hint: "Settings -> Subscription -> Cancel Plan",
-        default_price_minor: 500,
-        default_currency: "USD",
-        default_cycle: RecurringCycleKind::Monthly,
-        default_trial_days: None,
-    },
-    CatalogService {
-        slug: "obsidian-sync",
-        name: "Obsidian Sync",
-        aliases: &["obsidian"],
-        category: ServiceCategory::Productivity,
-        region: ServiceRegion::Global,
-        brand_color: "#7C3AED",
-        text_color: "#FFFFFF",
-        monogram: "OB",
-        cancel_url: "https://obsidian.md/account/billing",
-        cancel_steps_hint: "Account -> Billing -> Manage -> Cancel",
-        default_price_minor: 400,
-        default_currency: "USD",
-        default_cycle: RecurringCycleKind::Monthly,
-        default_trial_days: None,
-    },
-    CatalogService {
-        slug: "zoom",
-        name: "Zoom Pro",
-        aliases: &["zoom"],
-        category: ServiceCategory::Productivity,
-        region: ServiceRegion::Global,
-        brand_color: "#2D8CFF",
-        text_color: "#FFFFFF",
-        monogram: "ZM",
-        cancel_url: "https://zoom.us/billing",
-        cancel_steps_hint: "Account Management -> Billing -> Cancel Plan",
-        default_price_minor: 1599,
-        default_currency: "USD",
-        default_cycle: RecurringCycleKind::Monthly,
-        default_trial_days: None,
-    },
-    CatalogService {
-        slug: "icloud",
-        name: "iCloud+",
-        aliases: &["icloud plus", "apple icloud"],
-        category: ServiceCategory::Cloud,
-        region: ServiceRegion::Global,
-        brand_color: "#3693F3",
-        text_color: "#FFFFFF",
-        monogram: "iC",
-        cancel_url: "https://support.apple.com/en-us/118428",
-        cancel_steps_hint: "Apple ID Settings -> iCloud -> Manage Plan -> Downgrade",
-        default_price_minor: 299,
-        default_currency: "USD",
-        default_cycle: RecurringCycleKind::Monthly,
-        default_trial_days: None,
-    },
-    CatalogService {
-        slug: "google-one",
-        name: "Google One",
-        aliases: &["google drive", "g1"],
-        category: ServiceCategory::Cloud,
-        region: ServiceRegion::Global,
-        brand_color: "#4285F4",
-        text_color: "#FFFFFF",
-        monogram: "G1",
-        cancel_url: "https://one.google.com/settings",
-        cancel_steps_hint: "Settings -> Cancel Membership",
-        default_price_minor: 199,
-        default_currency: "USD",
-        default_cycle: RecurringCycleKind::Monthly,
-        default_trial_days: Some(30),
-    },
-    CatalogService {
-        slug: "dropbox",
-        name: "Dropbox Plus",
-        aliases: &["dropbox"],
-        category: ServiceCategory::Cloud,
-        region: ServiceRegion::Global,
-        brand_color: "#0061FF",
-        text_color: "#FFFFFF",
-        monogram: "DB",
-        cancel_url: "https://www.dropbox.com/account/plan",
-        cancel_steps_hint: "Settings -> Plan -> Cancel Plan",
-        default_price_minor: 1199,
-        default_currency: "USD",
-        default_cycle: RecurringCycleKind::Monthly,
-        default_trial_days: Some(30),
-    },
-    CatalogService {
-        slug: "proton",
-        name: "Proton Unlimited",
-        aliases: &["protonmail", "proton vpn"],
-        category: ServiceCategory::Cloud,
-        region: ServiceRegion::Global,
-        brand_color: "#6D4AFF",
-        text_color: "#FFFFFF",
-        monogram: "PR",
-        cancel_url: "https://account.proton.me/u/0/mail/subscription",
-        cancel_steps_hint: "Dashboard -> Subscription -> Downgrade to Free",
-        default_price_minor: 999,
-        default_currency: "USD",
-        default_cycle: RecurringCycleKind::Monthly,
-        default_trial_days: None,
-    },
-    CatalogService {
-        slug: "nordvpn",
-        name: "NordVPN",
-        aliases: &["nord"],
-        category: ServiceCategory::Cloud,
-        region: ServiceRegion::Global,
-        brand_color: "#4687FF",
-        text_color: "#FFFFFF",
-        monogram: "NV",
-        cancel_url: "https://my.nordaccount.com/billing/subscriptions/",
-        cancel_steps_hint: "Billing -> Subscriptions -> Cancel Auto-Renewal",
-        default_price_minor: 1299,
-        default_currency: "USD",
-        default_cycle: RecurringCycleKind::Monthly,
-        default_trial_days: Some(30),
-    },
-    CatalogService {
-        slug: "globe-postpaid",
-        name: "Globe Postpaid",
-        aliases: &["globe", "globe plan"],
-        category: ServiceCategory::Telecom,
-        region: ServiceRegion::Ph,
-        brand_color: "#0056A3",
-        text_color: "#FFFFFF",
-        monogram: "GL",
-        cancel_url: "https://www.globe.com.ph/help/postpaid",
-        cancel_steps_hint: "GlobeOne App -> Plan Details -> Manage / Terminate",
-        default_price_minor: 99900,
-        default_currency: "PHP",
-        default_cycle: RecurringCycleKind::Monthly,
-        default_trial_days: None,
-    },
-    CatalogService {
-        slug: "globe-fiber",
-        name: "Globe At Home Fiber",
-        aliases: &["globe fiber", "gfiber"],
-        category: ServiceCategory::Telecom,
-        region: ServiceRegion::Ph,
-        brand_color: "#0072CE",
-        text_color: "#FFFFFF",
-        monogram: "GF",
-        cancel_url: "https://www.globe.com.ph/broadband",
-        cancel_steps_hint: "GlobeOne App -> Broadband -> Request Disconnection",
-        default_price_minor: 169900,
-        default_currency: "PHP",
-        default_cycle: RecurringCycleKind::Monthly,
-        default_trial_days: None,
-    },
-    CatalogService {
-        slug: "smart-postpaid",
-        name: "Smart Postpaid",
-        aliases: &["smart", "smart plan"],
-        category: ServiceCategory::Telecom,
-        region: ServiceRegion::Ph,
-        brand_color: "#009E49",
-        text_color: "#FFFFFF",
-        monogram: "SM",
-        cancel_url: "https://smart.com.ph/Postpaid",
-        cancel_steps_hint: "Smart App -> Account -> Manage Plan",
-        default_price_minor: 99900,
-        default_currency: "PHP",
-        default_cycle: RecurringCycleKind::Monthly,
-        default_trial_days: None,
-    },
-    CatalogService {
-        slug: "pldt-fiber",
-        name: "PLDT Home Fiber",
-        aliases: &["pldt", "pldt home"],
-        category: ServiceCategory::Telecom,
-        region: ServiceRegion::Ph,
-        brand_color: "#E11D48",
-        text_color: "#FFFFFF",
-        monogram: "PL",
-        cancel_url: "https://pldthome.com/support",
-        cancel_steps_hint: "MyPLDT Smart -> Account -> Billing & Cancellation",
-        default_price_minor: 169900,
-        default_currency: "PHP",
-        default_cycle: RecurringCycleKind::Monthly,
-        default_trial_days: None,
-    },
-    CatalogService {
-        slug: "converge-fiberx",
-        name: "Converge FiberX",
-        aliases: &["converge", "fiberx"],
-        category: ServiceCategory::Telecom,
-        region: ServiceRegion::Ph,
-        brand_color: "#0F766E",
-        text_color: "#FFFFFF",
-        monogram: "CX",
-        cancel_url: "https://www.convergeict.com/support/",
-        cancel_steps_hint: "GoFiber App -> Account -> Support -> Disconnection",
-        default_price_minor: 150000,
-        default_currency: "PHP",
-        default_cycle: RecurringCycleKind::Monthly,
-        default_trial_days: None,
-    },
-    CatalogService {
-        slug: "dito-postpaid",
-        name: "DITO Postpaid",
-        aliases: &["dito"],
-        category: ServiceCategory::Telecom,
-        region: ServiceRegion::Ph,
-        brand_color: "#B91C1C",
-        text_color: "#FFFFFF",
-        monogram: "DT",
-        cancel_url: "https://dito.ph/support",
-        cancel_steps_hint: "DITO App -> Postpaid -> Manage Plan",
-        default_price_minor: 58800,
-        default_currency: "PHP",
-        default_cycle: RecurringCycleKind::Monthly,
-        default_trial_days: None,
-    },
-    CatalogService {
-        slug: "sky-fiber",
-        name: "Sky Fiber",
-        aliases: &["sky", "skycable"],
-        category: ServiceCategory::Telecom,
-        region: ServiceRegion::Ph,
-        brand_color: "#0284C7",
-        text_color: "#FFFFFF",
-        monogram: "SK",
-        cancel_url: "https://www.mysky.com.ph/support",
-        cancel_steps_hint: "MySKY Portal -> Account -> Disconnection Request",
-        default_price_minor: 129900,
-        default_currency: "PHP",
-        default_cycle: RecurringCycleKind::Monthly,
-        default_trial_days: None,
-    },
-    CatalogService {
-        slug: "grab-unlimited",
-        name: "GrabUnlimited",
-        aliases: &["grab", "grab unlimited"],
-        category: ServiceCategory::Shopping,
-        region: ServiceRegion::Ph,
-        brand_color: "#00B14F",
-        text_color: "#FFFFFF",
-        monogram: "GU",
-        cancel_url: "https://help.grab.com/passenger/en-ph/",
-        cancel_steps_hint: "Grab App -> Subscriptions -> GrabUnlimited -> Cancel",
-        default_price_minor: 9900,
-        default_currency: "PHP",
-        default_cycle: RecurringCycleKind::Monthly,
-        default_trial_days: Some(30),
-    },
-    CatalogService {
-        slug: "foodpanda-pro",
-        name: "Foodpanda Pro",
-        aliases: &["foodpanda", "pandapro"],
-        category: ServiceCategory::Shopping,
-        region: ServiceRegion::Ph,
-        brand_color: "#D70F64",
-        text_color: "#FFFFFF",
-        monogram: "FP",
-        cancel_url: "https://www.foodpanda.ph/contents/pandapro",
-        cancel_steps_hint: "Foodpanda App -> pandapro -> Cancel Subscription",
-        default_price_minor: 14900,
-        default_currency: "PHP",
-        default_cycle: RecurringCycleKind::Monthly,
-        default_trial_days: Some(30),
-    },
-    CatalogService {
-        slug: "anytime-fitness-ph",
-        name: "Anytime Fitness PH",
-        aliases: &["anytime fitness", "af ph"],
-        category: ServiceCategory::Fitness,
-        region: ServiceRegion::Ph,
-        brand_color: "#6B21A8",
-        text_color: "#FFFFFF",
-        monogram: "AF",
-        cancel_url: "https://www.anytimefitness.ph/",
-        cancel_steps_hint: "Contact home club 30 days prior to billing cycle",
-        default_price_minor: 250000,
-        default_currency: "PHP",
-        default_cycle: RecurringCycleKind::Monthly,
-        default_trial_days: None,
-    },
-    CatalogService {
-        slug: "viu",
-        name: "Viu Premium",
-        aliases: &["viu", "viu ph"],
-        category: ServiceCategory::Streaming,
-        region: ServiceRegion::Ph,
-        brand_color: "#FACC15",
-        text_color: "#181715",
-        monogram: "VU",
-        cancel_url: "https://www.viu.com/ott/ph/en/account",
-        cancel_steps_hint: "Account -> Subscription -> Cancel Auto-Renew",
-        default_price_minor: 12900,
-        default_currency: "PHP",
-        default_cycle: RecurringCycleKind::Monthly,
-        default_trial_days: Some(7),
-    },
-    CatalogService {
-        slug: "bilibili",
-        name: "Bilibili Premium",
-        aliases: &["bili", "bilibili ph"],
-        category: ServiceCategory::Streaming,
-        region: ServiceRegion::Ph,
-        brand_color: "#00A1D6",
-        text_color: "#FFFFFF",
-        monogram: "BL",
-        cancel_url: "https://www.bilibili.tv/en/account",
-        cancel_steps_hint: "Account -> Premium -> Cancel Auto-Renewal",
-        default_price_minor: 14900,
-        default_currency: "PHP",
-        default_cycle: RecurringCycleKind::Monthly,
-        default_trial_days: None,
-    },
-    CatalogService {
-        slug: "gcash-insure",
-        name: "GCash GInsure",
-        aliases: &["gcash", "ginsure"],
-        category: ServiceCategory::Other,
-        region: ServiceRegion::Ph,
-        brand_color: "#007DFE",
-        text_color: "#FFFFFF",
-        monogram: "GC",
-        cancel_url: "https://help.gcash.com/hc/en-us",
-        cancel_steps_hint: "GCash App -> GInsure -> My Policies -> Cancel",
-        default_price_minor: 19900,
-        default_currency: "PHP",
-        default_cycle: RecurringCycleKind::Monthly,
-        default_trial_days: None,
-    },
-    CatalogService {
-        slug: "nba-league-pass",
-        name: "NBA League Pass",
-        aliases: &["nba", "league pass"],
-        category: ServiceCategory::Streaming,
-        region: ServiceRegion::Global,
-        brand_color: "#1D428A",
-        text_color: "#FFFFFF",
-        monogram: "NBA",
-        cancel_url: "https://www.nba.com/account/subscriptions",
-        cancel_steps_hint: "NBA Account -> Subscriptions -> Cancel",
-        default_price_minor: 1499,
-        default_currency: "USD",
-        default_cycle: RecurringCycleKind::Monthly,
-        default_trial_days: Some(7),
-    },
-    CatalogService {
-        slug: "ps-plus",
-        name: "PlayStation Plus",
-        aliases: &["playstation", "psn", "ps plus"],
-        category: ServiceCategory::Gaming,
-        region: ServiceRegion::Global,
-        brand_color: "#003791",
-        text_color: "#FFFFFF",
-        monogram: "PS",
-        cancel_url: "https://www.playstation.com/en-us/support/store/cancel-ps-store-subscription/",
-        cancel_steps_hint: "Account Management -> Subscriptions -> Cancel",
-        default_price_minor: 999,
-        default_currency: "USD",
-        default_cycle: RecurringCycleKind::Monthly,
-        default_trial_days: None,
-    },
-    CatalogService {
-        slug: "xbox-game-pass",
-        name: "Xbox Game Pass",
-        aliases: &["xbox", "game pass", "gamepass"],
-        category: ServiceCategory::Gaming,
-        region: ServiceRegion::Global,
-        brand_color: "#107C10",
-        text_color: "#FFFFFF",
-        monogram: "XB",
-        cancel_url: "https://account.microsoft.com/services",
-        cancel_steps_hint: "Services & Subscriptions -> Game Pass -> Cancel",
-        default_price_minor: 1199,
-        default_currency: "USD",
-        default_cycle: RecurringCycleKind::Monthly,
-        default_trial_days: Some(14),
-    },
-    CatalogService {
-        slug: "nintendo-online",
-        name: "Nintendo Switch Online",
-        aliases: &["nintendo", "nso"],
-        category: ServiceCategory::Gaming,
-        region: ServiceRegion::Global,
-        brand_color: "#E60012",
-        text_color: "#FFFFFF",
-        monogram: "NS",
-        cancel_url: "https://ec.nintendo.com/my/membership",
-        cancel_steps_hint: "Nintendo eShop -> Nintendo Switch Online -> Turn Off Renewal",
-        default_price_minor: 1999,
-        default_currency: "USD",
-        default_cycle: RecurringCycleKind::Yearly,
-        default_trial_days: Some(7),
-    },
-    CatalogService {
-        slug: "discord-nitro",
-        name: "Discord Nitro",
-        aliases: &["discord", "nitro"],
-        category: ServiceCategory::Gaming,
-        region: ServiceRegion::Global,
-        brand_color: "#5865F2",
-        text_color: "#FFFFFF",
-        monogram: "DN",
-        cancel_url: "https://discord.com/settings/subscriptions",
-        cancel_steps_hint: "User Settings -> Subscriptions -> Cancel",
-        default_price_minor: 999,
-        default_currency: "USD",
-        default_cycle: RecurringCycleKind::Monthly,
-        default_trial_days: None,
-    },
-    CatalogService {
-        slug: "patreon",
-        name: "Patreon",
-        aliases: &["patreon"],
-        category: ServiceCategory::News,
-        region: ServiceRegion::Global,
-        brand_color: "#FF424D",
-        text_color: "#FFFFFF",
-        monogram: "PT",
-        cancel_url: "https://www.patreon.com/settings/memberships",
-        cancel_steps_hint: "Memberships -> Edit -> Cancel Membership",
-        default_price_minor: 500,
-        default_currency: "USD",
-        default_cycle: RecurringCycleKind::Monthly,
-        default_trial_days: None,
-    },
-    CatalogService {
-        slug: "nyt",
-        name: "New York Times",
-        aliases: &["new york times", "nytimes"],
-        category: ServiceCategory::News,
-        region: ServiceRegion::Global,
-        brand_color: "#181715",
-        text_color: "#FFFFFF",
-        monogram: "NYT",
-        cancel_url: "https://myaccount.nytimes.com/seg/subscription",
-        cancel_steps_hint: "Account -> Subscription Overview -> Cancel Subscription",
-        default_price_minor: 1700,
-        default_currency: "USD",
-        default_cycle: RecurringCycleKind::Monthly,
-        default_trial_days: None,
-    },
-    CatalogService {
-        slug: "duolingo",
-        name: "Duolingo Super",
-        aliases: &["duolingo", "duo"],
-        category: ServiceCategory::Fitness,
-        region: ServiceRegion::Global,
-        brand_color: "#58CC02",
-        text_color: "#181715",
-        monogram: "DU",
-        cancel_url: "https://www.duolingo.com/settings/plus",
-        cancel_steps_hint: "Settings -> Manage Plan -> Cancel Subscription",
-        default_price_minor: 699,
-        default_currency: "USD",
-        default_cycle: RecurringCycleKind::Monthly,
-        default_trial_days: Some(14),
-    },
-    CatalogService {
-        slug: "strava",
-        name: "Strava",
-        aliases: &["strava pro"],
-        category: ServiceCategory::Fitness,
-        region: ServiceRegion::Global,
-        brand_color: "#FC4C02",
-        text_color: "#FFFFFF",
-        monogram: "ST",
-        cancel_url: "https://www.strava.com/account",
-        cancel_steps_hint: "Settings -> My Account -> Cancel Subscription",
-        default_price_minor: 1199,
-        default_currency: "USD",
-        default_cycle: RecurringCycleKind::Monthly,
-        default_trial_days: Some(30),
-    },
-    CatalogService {
-        slug: "amazon-prime",
-        name: "Amazon Prime",
-        aliases: &["prime", "amazon"],
-        category: ServiceCategory::Shopping,
-        region: ServiceRegion::Global,
-        brand_color: "#00A8E1",
-        text_color: "#FFFFFF",
-        monogram: "AZ",
-        cancel_url: "https://www.amazon.com/mc",
-        cancel_steps_hint: "Prime Membership -> Manage Membership -> End Membership",
-        default_price_minor: 1499,
-        default_currency: "USD",
-        default_cycle: RecurringCycleKind::Monthly,
-        default_trial_days: Some(30),
-    },
-    CatalogService {
-        slug: "twitch-turbo",
-        name: "Twitch Turbo",
-        aliases: &["twitch"],
-        category: ServiceCategory::Gaming,
-        region: ServiceRegion::Global,
-        brand_color: "#9146FF",
-        text_color: "#FFFFFF",
-        monogram: "TW",
-        cancel_url: "https://www.twitch.tv/subscriptions",
-        cancel_steps_hint: "Subscriptions -> Twitch Turbo -> Don't Renew",
-        default_price_minor: 1199,
-        default_currency: "USD",
-        default_cycle: RecurringCycleKind::Monthly,
-        default_trial_days: None,
-    },
-];
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ResolvedPlanPrice {
+    pub amount_minor: MinorUnitAmount,
+    pub currency: IsoCurrencyCode,
+    pub source: PriceResolutionSource,
+}
 
-pub fn find_catalog_service(slug: &str) -> Option<&'static CatalogService> {
-    CATALOG_SERVICES.iter().find(|s| s.slug == slug)
+impl CatalogPlan {
+    pub fn resolve_price(
+        &self,
+        home_currency: IsoCurrencyCode,
+        fx: &FxRateSnapshot,
+    ) -> ResolvedPlanPrice {
+        // 1. Direct local regional price hit
+        if let Some(&minor) = self.regional_prices.get(home_currency.as_str()) {
+            if let Ok(amount_minor) = MinorUnitAmount::new(minor) {
+                return ResolvedPlanPrice {
+                    amount_minor,
+                    currency: home_currency,
+                    source: PriceResolutionSource::LocalRegional,
+                };
+            }
+        }
+
+        // 2. Fallback base price
+        let (base_currency, base_minor) = IsoCurrencyCode::parse(&self.default_currency)
+            .ok()
+            .and_then(|c| {
+                MinorUnitAmount::new(self.default_price_minor)
+                    .ok()
+                    .map(|m| (c, m))
+            })
+            .or_else(|| {
+                let usd = IsoCurrencyCode::parse("USD").expect("USD valid");
+                self.regional_prices
+                    .get("USD")
+                    .and_then(|&m| MinorUnitAmount::new(m).ok())
+                    .map(|m| (usd, m))
+            })
+            .unwrap_or((home_currency, MinorUnitAmount::ZERO));
+
+        if base_currency == home_currency {
+            return ResolvedPlanPrice {
+                amount_minor: base_minor,
+                currency: base_currency,
+                source: PriceResolutionSource::DefaultFallback,
+            };
+        }
+
+        // 3. Convert base price to home_currency via FX snapshot
+        if let Ok(converted) = convert_minor_amount(base_minor, base_currency, home_currency, fx) {
+            return ResolvedPlanPrice {
+                amount_minor: converted,
+                currency: home_currency,
+                source: PriceResolutionSource::ConvertedFromFx {
+                    base_currency,
+                    base_minor,
+                },
+            };
+        }
+
+        // 4. Last-resort fallback
+        ResolvedPlanPrice {
+            amount_minor: base_minor,
+            currency: base_currency,
+            source: PriceResolutionSource::DefaultFallback,
+        }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CatalogService {
+    pub slug: String,
+    pub name: String,
+    #[serde(default)]
+    pub aliases: Vec<String>,
+    #[serde(default = "default_other_category")]
+    pub category: ServiceCategory,
+    #[serde(default = "default_global_region")]
+    pub region: ServiceRegion,
+    pub brand_color: String,
+    pub text_color: String,
+    pub monogram: String,
+    #[serde(default)]
+    pub cancel_url: String,
+    #[serde(default)]
+    pub cancel_steps_hint: String,
+    pub plans: Vec<CatalogPlan>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CatalogDocument {
+    pub schema_version: u32,
+    pub revision: u64,
+    pub updated_at: String,
+    pub services: Vec<CatalogService>,
+}
+
+impl CatalogDocument {
+    pub fn validate(&self) -> Result<(), CatalogError> {
+        if self.schema_version != CATALOG_SCHEMA_VERSION {
+            return Err(CatalogError::UnsupportedSchemaVersion(self.schema_version));
+        }
+        if self.services.is_empty() || self.services.len() > MAX_CATALOG_SERVICES {
+            return Err(CatalogError::ValidationFailed(format!(
+                "services count {} out of allowed range 1..={MAX_CATALOG_SERVICES}",
+                self.services.len()
+            )));
+        }
+
+        let mut seen_slugs = HashSet::with_capacity(self.services.len());
+        for svc in &self.services {
+            let slug = ServiceSlug::parse(&svc.slug)
+                .map_err(|e| CatalogError::ValidationFailed(e.to_string()))?;
+            if !seen_slugs.insert(slug.as_str().to_string()) {
+                return Err(CatalogError::ValidationFailed(format!(
+                    "duplicate service slug: {}",
+                    svc.slug
+                )));
+            }
+            let name_len = svc.name.trim().len();
+            if name_len == 0 || name_len > 80 {
+                return Err(CatalogError::ValidationFailed(format!(
+                    "invalid name length for {}",
+                    svc.slug
+                )));
+            }
+            let mono_len = svc.monogram.trim().chars().count();
+            if mono_len == 0 || mono_len > 4 {
+                return Err(CatalogError::ValidationFailed(format!(
+                    "invalid monogram for {}",
+                    svc.slug
+                )));
+            }
+            HexColor::parse(&svc.brand_color)
+                .map_err(|e| CatalogError::ValidationFailed(e.to_string()))?;
+            HexColor::parse(&svc.text_color)
+                .map_err(|e| CatalogError::ValidationFailed(e.to_string()))?;
+            if !svc.cancel_url.is_empty() {
+                SafeHttpUrl::parse(&svc.cancel_url)
+                    .map_err(|e| CatalogError::ValidationFailed(e.to_string()))?;
+            }
+            if svc.cancel_steps_hint.len() > 300 {
+                return Err(CatalogError::ValidationFailed(format!(
+                    "cancel_steps_hint too long for {}",
+                    svc.slug
+                )));
+            }
+            if svc.plans.is_empty() || svc.plans.len() > MAX_PLANS_PER_SERVICE {
+                return Err(CatalogError::ValidationFailed(format!(
+                    "plans count {} out of range for {}",
+                    svc.plans.len(),
+                    svc.slug
+                )));
+            }
+
+            let mut seen_plan_ids = HashSet::with_capacity(svc.plans.len());
+            for plan in &svc.plans {
+                let id_len = plan.id.trim().len();
+                let label_len = plan.label.trim().len();
+                if id_len == 0 || id_len > 64 {
+                    return Err(CatalogError::ValidationFailed(format!(
+                        "invalid plan id in {}",
+                        svc.slug
+                    )));
+                }
+                if !seen_plan_ids.insert(plan.id.as_str()) {
+                    return Err(CatalogError::ValidationFailed(format!(
+                        "duplicate plan id {} in {}",
+                        plan.id, svc.slug
+                    )));
+                }
+                if label_len == 0 || label_len > 64 {
+                    return Err(CatalogError::ValidationFailed(format!(
+                        "invalid plan label in {}/{}",
+                        svc.slug, plan.id
+                    )));
+                }
+                IsoCurrencyCode::parse(&plan.default_currency)
+                    .map_err(|e| CatalogError::ValidationFailed(e.to_string()))?;
+                if plan.default_price_minor < 0 {
+                    return Err(CatalogError::ValidationFailed(format!(
+                        "negative default_price_minor in {}/{}",
+                        svc.slug, plan.id
+                    )));
+                }
+                for (code, &minor) in &plan.regional_prices {
+                    IsoCurrencyCode::parse(code)
+                        .map_err(|e| CatalogError::ValidationFailed(e.to_string()))?;
+                    if minor < 0 {
+                        return Err(CatalogError::ValidationFailed(format!(
+                            "negative regional price for {code} in {}/{}",
+                            svc.slug, plan.id
+                        )));
+                    }
+                }
+                if plan.trial_days.is_some_and(|d| d == 0 || d > 365) {
+                    return Err(CatalogError::ValidationFailed(format!(
+                        "invalid trial_days in {}/{}",
+                        svc.slug, plan.id
+                    )));
+                }
+            }
+        }
+        Ok(())
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum CatalogCategoryFilter {
+    All,
+    Streaming,
+    Ai,
+    Music,
+    Productivity,
+    Cloud,
+    Gaming,
+    Telecom,
+    RentAndBills,
+    GymAndHealth,
+    Family,
+    Insurance,
+    Transport,
+    Other,
+}
+
+impl CatalogCategoryFilter {
+    pub fn matches(self, category: ServiceCategory) -> bool {
+        match self {
+            Self::All => true,
+            Self::Streaming => category == ServiceCategory::Streaming,
+            Self::Ai => category == ServiceCategory::Ai,
+            Self::Music => category == ServiceCategory::Music,
+            Self::Productivity => category == ServiceCategory::Productivity,
+            Self::Cloud => category == ServiceCategory::Cloud,
+            Self::Gaming => category == ServiceCategory::Gaming,
+            Self::Telecom => category == ServiceCategory::Telecom,
+            Self::RentAndBills => {
+                matches!(
+                    category,
+                    ServiceCategory::Housing | ServiceCategory::Utilities
+                )
+            }
+            Self::GymAndHealth => category == ServiceCategory::Fitness,
+            Self::Family => category == ServiceCategory::Family,
+            Self::Insurance => category == ServiceCategory::Insurance,
+            Self::Transport => category == ServiceCategory::Transport,
+            Self::Other => matches!(
+                category,
+                ServiceCategory::News | ServiceCategory::Shopping | ServiceCategory::Other
+            ),
+        }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum CatalogSource {
+    Embedded,
+    CachedRemote { updated_at: String, revision: u64 },
+    LiveRemote { updated_at: String, revision: u64 },
+}
+
+#[derive(Debug, Error)]
+pub enum CatalogError {
+    #[error("catalog JSON exceeds {max} byte limit (got {size})")]
+    TooLarge { size: usize, max: usize },
+    #[error("invalid catalog JSON: {0}")]
+    InvalidJson(#[from] serde_json::Error),
+    #[error("unsupported catalog schemaVersion {0} (expected {CATALOG_SCHEMA_VERSION})")]
+    UnsupportedSchemaVersion(u32),
+    #[error("catalog validation failed: {0}")]
+    ValidationFailed(String),
+    #[error("remote catalog revision {remote} is older than active revision {current}")]
+    StaleRevision { remote: u64, current: u64 },
+    #[error("cache I/O error: {0}")]
+    Io(#[from] std::io::Error),
+}
+
+pub fn resolve_default_catalog_cache_path() -> PathBuf {
+    let base = std::env::var_os("APPDATA")
+        .map(PathBuf::from)
+        .unwrap_or_else(|| PathBuf::from("."));
+    base.join("SubRadar").join("catalog_cache.json")
+}
+
+#[derive(Debug, Clone)]
+pub struct CatalogRegistry {
+    services: Vec<CatalogService>,
+    slug_index: HashMap<String, usize>,
+    revision: u64,
+    updated_at: String,
+    source: CatalogSource,
+}
+
+impl CatalogRegistry {
+    fn from_document(doc: CatalogDocument, source: CatalogSource) -> Self {
+        let mut slug_index = HashMap::with_capacity(doc.services.len());
+        for (idx, svc) in doc.services.iter().enumerate() {
+            slug_index.insert(svc.slug.clone(), idx);
+        }
+        Self {
+            services: doc.services,
+            slug_index,
+            revision: doc.revision,
+            updated_at: doc.updated_at,
+            source,
+        }
+    }
+
+    fn parse_and_validate(raw_json: &str) -> Result<CatalogDocument, CatalogError> {
+        if raw_json.len() > MAX_CATALOG_JSON_BYTES {
+            return Err(CatalogError::TooLarge {
+                size: raw_json.len(),
+                max: MAX_CATALOG_JSON_BYTES,
+            });
+        }
+        let doc: CatalogDocument = serde_json::from_str(raw_json)?;
+        doc.validate()?;
+        Ok(doc)
+    }
+
+    pub fn embedded() -> Self {
+        let doc = Self::parse_and_validate(EMBEDDED_CATALOG_JSON)
+            .expect("embedded catalog.json must be valid");
+        Self::from_document(doc, CatalogSource::Embedded)
+    }
+
+    pub fn embedded_static() -> &'static Self {
+        static EMBEDDED: std::sync::OnceLock<CatalogRegistry> = std::sync::OnceLock::new();
+        EMBEDDED.get_or_init(Self::embedded)
+    }
+
+    pub fn load_or_embedded(cache_path: &Path) -> Self {
+        let embedded = Self::embedded();
+        let Ok(meta) = fs::metadata(cache_path) else {
+            return embedded;
+        };
+        if meta.len() > MAX_CATALOG_JSON_BYTES as u64 {
+            return embedded;
+        }
+        let Ok(raw) = fs::read_to_string(cache_path) else {
+            return embedded;
+        };
+        let Ok(doc) = Self::parse_and_validate(&raw) else {
+            return embedded;
+        };
+        if doc.revision < embedded.revision {
+            return embedded;
+        }
+        let source = CatalogSource::CachedRemote {
+            updated_at: doc.updated_at.clone(),
+            revision: doc.revision,
+        };
+        Self::from_document(doc, source)
+    }
+
+    pub fn apply_remote_json(
+        &mut self,
+        raw_json: &str,
+        cache_path: Option<&Path>,
+    ) -> Result<usize, CatalogError> {
+        let doc = Self::parse_and_validate(raw_json)?;
+        if doc.revision < self.revision {
+            return Err(CatalogError::StaleRevision {
+                remote: doc.revision,
+                current: self.revision,
+            });
+        }
+
+        if let Some(path) = cache_path {
+            if let Some(parent) = path.parent() {
+                if !parent.as_os_str().is_empty() {
+                    fs::create_dir_all(parent)?;
+                }
+            }
+            let tmp_name = format!(
+                "{}.tmp",
+                path.file_name()
+                    .and_then(|n| n.to_str())
+                    .unwrap_or("catalog_cache.json")
+            );
+            let tmp_path = path.with_file_name(tmp_name);
+            let mut file = fs::File::create(&tmp_path)?;
+            file.write_all(raw_json.as_bytes())?;
+            file.sync_all()?;
+            drop(file);
+            fs::rename(&tmp_path, path)?;
+        }
+
+        let count = doc.services.len();
+        let source = CatalogSource::LiveRemote {
+            updated_at: doc.updated_at.clone(),
+            revision: doc.revision,
+        };
+        *self = Self::from_document(doc, source);
+        Ok(count)
+    }
+
+    pub fn services(&self) -> &[CatalogService] {
+        &self.services
+    }
+
+    pub fn revision(&self) -> u64 {
+        self.revision
+    }
+
+    pub fn updated_at(&self) -> &str {
+        &self.updated_at
+    }
+
+    pub fn source(&self) -> &CatalogSource {
+        &self.source
+    }
+
+    pub fn find_by_slug(&self, slug: &str) -> Option<&CatalogService> {
+        self.slug_index
+            .get(slug)
+            .and_then(|&i| self.services.get(i))
+    }
+
+    pub fn primary_plan(svc: &CatalogService) -> &CatalogPlan {
+        svc.plans
+            .iter()
+            .find(|p| p.popular)
+            .unwrap_or(&svc.plans[0])
+    }
+
+    pub fn has_local_price(svc: &CatalogService, home_currency: IsoCurrencyCode) -> bool {
+        let code = home_currency.as_str();
+        svc.plans
+            .iter()
+            .any(|p| p.regional_prices.contains_key(code) || p.default_currency == code)
+    }
+
+    pub fn primary_plan_for_currency(
+        svc: &CatalogService,
+        home_currency: IsoCurrencyCode,
+    ) -> &CatalogPlan {
+        let code = home_currency.as_str();
+        let is_local =
+            |p: &&CatalogPlan| p.regional_prices.contains_key(code) || p.default_currency == code;
+        svc.plans
+            .iter()
+            .find(|p| p.popular && is_local(p))
+            .or_else(|| {
+                svc.plans
+                    .iter()
+                    .find(|p| p.cycle == RecurringCycleKind::Monthly && is_local(p))
+            })
+            .or_else(|| svc.plans.iter().find(|p| is_local(p)))
+            .unwrap_or_else(|| Self::primary_plan(svc))
+    }
+
+    pub fn search(&self, query: &str, filter: CatalogCategoryFilter) -> Vec<&CatalogService> {
+        let q = query.trim().to_ascii_lowercase();
+        self.services
+            .iter()
+            .filter(|svc| {
+                if !filter.matches(svc.category) {
+                    return false;
+                }
+                if q.is_empty() {
+                    return true;
+                }
+                svc.name.to_ascii_lowercase().contains(&q)
+                    || svc.slug.to_ascii_lowercase().contains(&q)
+                    || svc
+                        .aliases
+                        .iter()
+                        .any(|a| a.to_ascii_lowercase().contains(&q))
+            })
+            .collect()
+    }
 }

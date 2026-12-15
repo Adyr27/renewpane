@@ -3,24 +3,23 @@
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset=".github/media/hero-dark.webp">
   <source media="(prefers-color-scheme: light)" srcset=".github/media/hero-light.webp">
-  <img alt="SubRadar — Free Native Liquid Glass Subscription Tracker for Windows" src=".github/media/hero-dark.webp" width="100%">
+  <img alt="SubRadar — Free Native Liquid Glass Bill and Subscription Tracker for Windows" src=".github/media/hero-dark.webp" width="100%">
 </picture>
 
 <br>
 
 <p>
-  <a href="https://github.com/Adyr27/subradar/releases/latest"><img src="https://img.shields.io/badge/Download-v1.0.0_Windows-E2664B?style=flat-square" alt="Download v1.0.0 for Windows"></a>
-  <img src="https://img.shields.io/badge/Built_With-Rust_%2B_iced_%2B_wgpu-1E1D1B?style=flat-square" alt="Built with Rust, iced, and wgpu">
-  <img src="https://img.shields.io/badge/Binary-8.16_MB_Portable-2A2926?style=flat-square" alt="8.16 MB Portable Binary">
+  <a href="https://github.com/Adyr27/subradar/releases/latest"><img src="https://img.shields.io/badge/Download-Windows_10_%2F_11-E2664B?style=flat-square" alt="Download for Windows 10 and 11"></a>
+  <img src="https://img.shields.io/badge/Built_With-Pure_Rust_%2B_iced_%2B_wgpu-1E1D1B?style=flat-square" alt="Built with Pure Rust, iced, and wgpu">
   <img src="https://img.shields.io/badge/Telemetry-Zero-6E8A6A?style=flat-square" alt="Zero Telemetry">
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-4C93C9?style=flat-square" alt="MIT License"></a>
 </p>
 
 <p>
-  <a href="#download"><strong>Download</strong></a> &nbsp;&bull;&nbsp;
-  <a href="#gallery">Gallery</a> &nbsp;&bull;&nbsp;
-  <a href="#why-subradar">Why SubRadar</a> &nbsp;&bull;&nbsp;
-  <a href="#privacy--network">Privacy</a> &nbsp;&bull;&nbsp;
+  <a href="#download"><strong>Download</strong></a> &nbsp;|&nbsp;
+  <a href="#gallery">Gallery</a> &nbsp;|&nbsp;
+  <a href="#why-subradar">Why SubRadar</a> &nbsp;|&nbsp;
+  <a href="#privacy-and-offline-mode">Privacy</a> &nbsp;|&nbsp;
   <a href="#build-from-source">Build from Source</a>
 </p>
 
@@ -28,9 +27,9 @@
 
 ---
 
-Most subscription trackers ask for your bank password, charge a monthly fee of their own, or idle in a 250 MB browser tab.
+Most bill and subscription trackers ask for your bank password, charge a monthly fee of their own, or sit in a heavy browser tab.
 
-**SubRadar** is a free, open-source Windows desktop app written in pure Rust (`iced`, `wgpu`, custom WGSL shaders, and local SQLite). It ships as a single **8.16 MB** portable executable, drops to **0% idle GPU**, and keeps every bill and free trial on your own machine.
+**SubRadar** is a free, open-source Windows app written in pure Rust (`iced`, `wgpu`, custom Liquid Glass shaders, and local SQLite). It runs from one portable `.exe` file, drops to **0% GPU** when idle, and keeps every bill, rent payment, utility, and free trial right on your own computer.
 
 ---
 
@@ -40,18 +39,23 @@ Most subscription trackers ask for your bank password, charge a monthly fee of t
   <table>
     <tr>
       <td width="50%">
-        <img src=".github/media/showcase-appearance.webp" alt="Liquid Glass Studio and Live Corner Radius controls" width="100%">
+        <img src=".github/media/showcase-services.webp" alt="Unified Add Bill modal with custom bill button and 87 global services" width="100%">
       </td>
       <td width="50%">
-        <img src=".github/media/showcase-radar.webp" alt="Monochrome Braille Radar backdrop and Trial Bomb countdowns" width="100%">
+        <img src=".github/media/showcase-plans.webp" alt="Multi-plan tier picker with local currency pricing" width="100%">
       </td>
     </tr>
     <tr>
       <td width="50%">
-        <img src=".github/media/showcase-services.webp" alt="Add Services modal with 67 offline icons and direct cancel links" width="100%">
+        <img src=".github/media/showcase-custom.webp" alt="Custom bill and flexible repeat schedule editor" width="100%">
       </td>
       <td width="50%">
-        <img src=".github/media/showcase-miniradar.webp" alt="System Tray Mini-Radar and Ctrl+K Quick-Type parser" width="100%">
+        <img src=".github/media/showcase-appearance.webp" alt="Simplified Appearance and Liquid Glass settings" width="100%">
+      </td>
+    </tr>
+    <tr>
+      <td colspan="2" align="center">
+        <img src=".github/media/showcase-miniradar.webp" alt="Compact Quick View tray window" width="52%">
       </td>
     </tr>
   </table>
@@ -63,25 +67,25 @@ Most subscription trackers ask for your bank password, charge a monthly fee of t
 
 | | **SubRadar** | Cloud Trackers | Self-Hosted Web Apps | Spreadsheets |
 |---|---|---|---|---|
-| **Price** | Free & MIT | Monthly fee / upsells | Free (needs server) | Free |
+| **Price** | Free & MIT | Monthly fee or upsells | Free (needs server) | Free |
 | **Bank Login Required** | **No** | Usually yes | No | No |
-| **Setup** | **Double-click one `.exe`** | Account + bank link | Docker / web server | Manual formulas |
-| **Footprint** | **8.16 MB native Rust, 0% idle GPU** | Browser / Electron | Container + browser | Browser / Office |
-| **Trial Countdowns & Cancel Links** | **Built-in fuse + 1-click defuse** | Partial | Manual | Manual |
-| **Offline Mode** | **100% local SQLite + Strict Offline** | Cloud-dependent | Local network | Local file |
-| **Hours-of-Work View** | **1-click toggle** | No | No | Manual |
+| **Setup** | **Double-click one `.exe`** | Account + bank link | Docker + web server | Manual formulas |
+| **Real-Life Bills & Custom Schedules** | **Rent, utilities, every N days/weeks/months** | Partial | Manual | Manual |
+| **Free Trial Protection** | **Countdown, cancel page link, auto-stop option** | Partial | Manual | Manual |
+| **Updates & Offline Mode** | **1-click verified updates + Strict Offline toggle** | Cloud-only | Manual pulls | Local file |
 
 ---
 
-## Key Features
+## What It Does
 
-- **Quick-Type Bar (`Ctrl+K`)** — Type plain entries like `Adobe 7d trial` or `Netflix 549 PHP 14th` and press Enter to log them right away.
-- **Trial Bombs & Cancel Queue** — Free trials arm a live countdown fuse with an embedded cancel page link and one-click defuse (`Ctrl+Z` to undo).
-- **Add Services Catalog** — 67 popular streaming, AI, cloud, productivity, music, gaming, and local services bundled offline with crisp vector icons and official cancel links.
-- **Monthly Logo Calendar & Next 7 Days Radar** — Spot renewal clusters across the month alongside a tight 7-day watch list.
-- **160 Currencies & Hours of Work** — Offline FX rates included (with optional manual refresh), plus a toggle that converts monthly bills into hours of your work time.
-- **Custom WGSL Liquid Glass** — Pure GPU per-pixel glass with 4 themes (`Liquid Glass`, `Smoked Obsidian`, `Warm Paper`, `Stone Studio`), 5 tinted glass accents (`Liquid Glass`, `Coral`, `Sage`, `Sky`, `Amber`), optional monochrome `Radar` backdrop, live `Corner Radius` (`0–28px`) and material sliders, 6-spring gliding capsules, Reduced Motion support, and `0%` idle GPU sleep.
-- **Native Windows Integration** — System tray Mini-Radar (`Ctrl+Shift+R`), Windows renewal alerts with Quiet Hours, optional Start with Windows, `.json` backup import/export, and `.ics` calendar export.
+- **Multi-Plan Global Catalog** — Browse 87 popular streaming, AI, cloud, phone, internet, gaming, and wellness services with real plan tiers (Monthly and Yearly) and local pricing across major currencies.
+- **Custom Bills & Flexible Schedules** — Click **+ Add your own bill or trial** to track rent, electricity, water, insurance, or gym dues. Pick Weekly, Every 2 weeks, Monthly, Every 3 months, Yearly, or any custom schedule such as every 10 days or every 6 months.
+- **Free Trial Reminders Without Surprise Charges** — Track whether a free trial **Auto-renews after trial** or **Stops automatically**. Open the official cancel page in one click and mark it cancelled when you are done.
+- **Monthly Calendar & 7-Day Watch List** — See recurring bills on the exact dates they fall in the month, including biweekly and custom-day repeats, alongside your **Total This Month** and **Total This Year**.
+- **1-Click Verified Auto-Updates** — SubRadar quietly checks GitHub Releases on startup (unless Offline Mode is on). When a new release is ready, click **Update & Restart**: it downloads the file, checks its SHA-256 signature against `SHA256SUMS.txt`, swaps the binary safely with automatic rollback if anything fails, and restarts cleanly.
+- **160 Currencies & Optional Hours of Work** — Built-in exchange rates work offline out of the box, with an optional manual refresh. You can also turn on **Hours of Work** under **Advanced** settings to see bills in hours of your time.
+- **Liquid Glass That Respects Your Hardware** — Four surface themes (`Liquid Glass`, `Smoked Obsidian`, `Warm Paper`, `Stone Studio`), five glass accents, live transparency/blur/roundness controls, Reduced Motion support, and `0%` idle GPU sleep.
+- **Native Windows Convenience** — System tray **Quick View** window (`Ctrl+Shift+R`), Windows notifications with Quiet Hours, optional Start with Windows, `.json` backup save/restore, and `.ics` calendar export.
 
 ---
 
@@ -90,23 +94,30 @@ Most subscription trackers ask for your bank password, charge a monthly fee of t
 Requires **Windows 10 or Windows 11** (64-bit). No installer, runtime, or admin rights needed.
 
 1. Download **`SubRadar.exe`** from the [Latest Release](https://github.com/Adyr27/subradar/releases/latest).
-2. Double-click `SubRadar.exe` to run it from any folder.
-3. Optional: verify the download against the `SHA256SUMS.txt` file attached to the release:
+2. Put `SubRadar.exe` in a normal folder (like `Desktop`, `Downloads`, or `Documents`) so automatic updates can write beside it, then double-click to open.
+3. Optional: verify the download yourself against the `SHA256SUMS.txt` file attached to the release:
    ```powershell
    Get-FileHash .\SubRadar.exe -Algorithm SHA256
    ```
 
-> **Note:** `SubRadar.exe` is currently unsigned (open-source community build). Windows SmartScreen may show a one-time prompt on first launch — click **More info -> Run anyway**, or build directly from source below.
+### Why did Windows show a blue "Windows protected your PC" box?
+
+Windows SmartScreen shows this notice for almost every free, independent app that does not pay Microsoft for a commercial publisher certificate. It does not mean SubRadar is unsafe. It only means Windows has not seen many people open this new release yet.
+
+**How to open SubRadar in 2 clicks:**
+1. Click the small **More info** link on the left side of the blue box.
+2. Click the **Run anyway** button that appears at the bottom.
+
+You only need to do this once per version. All source code is right here in this repository if you want to inspect it or build the app yourself.
 
 ---
 
-## Privacy & Network
+## Privacy and Offline Mode
 
-- **Zero telemetry or analytics:** No usage tracking, no crash reporters, and no device identifiers.
-- **Local SQLite storage:** All subscriptions and settings stay in `%APPDATA%\SubRadar\subradar.db`.
-- **Strict Offline Mode:** Turn on **Strict Offline Mode** in **Settings -> Backup & Data** to block 100% of outbound HTTP requests inside the app's network guard.
-- **Optional currency refresh:** Clicking **Refresh Rates** fetches exchange rates from `open.er-api.com` only when Strict Offline Mode is off.
-- **Validated cancel links:** Only `http://` and `https://` URLs are allowed to open in your default browser.
+- **Zero accounts, zero telemetry:** No login, no bank connection, no analytics, and no tracking.
+- **Saved on your PC:** Your bills and settings live locally in `%APPDATA%\SubRadar\subradar.db`.
+- **Strict Offline Mode:** Turn on **Offline Mode** in **Settings -> Backup & Privacy** to block 100% of internet connections for updates, plan catalog refreshes, and currency rates.
+- **Safe links & updates:** Cancel links allow `https://` and `http://` only. Remote catalog refreshes and app updates are pinned to allowlisted GitHub HTTPS hosts and verified with SHA-256 before applying.
 
 ---
 
@@ -114,16 +125,16 @@ Requires **Windows 10 or Windows 11** (64-bit). No installer, runtime, or admin 
 
 | Shortcut | Action |
 |---|---|
-| `Ctrl+K` | Focus the Quick-Type bar |
-| `Ctrl+Shift+R` | Toggle the Mini-Radar window (customizable in Settings) |
-| `Ctrl+Z` | Undo the last defused trial |
+| `Ctrl+K` | Focus the Quick Add bar at the top |
+| `Ctrl+Shift+R` | Toggle the Quick View tray window (customizable in Settings -> Advanced) |
+| `Ctrl+Z` | Undo the last trial marked as cancelled |
 | `Esc` | Close open modals |
 
 ---
 
 ## Build from Source
 
-Requires Rust (`1.80+`) on Windows 10 or Windows 11.
+Requires Rust (`1.88+`) on Windows 10 or Windows 11.
 
 ```powershell
 git clone https://github.com/Adyr27/subradar.git
@@ -132,7 +143,7 @@ cargo test
 cargo build --release
 ```
 
-The portable binary is written to `target\release\SubRadar.exe`. Run the built-in self-check to verify the build:
+The portable executable is written to `target\release\SubRadar.exe`. Run the built-in self-check to verify the build:
 
 ```powershell
 .\target\release\SubRadar.exe --smoke-test

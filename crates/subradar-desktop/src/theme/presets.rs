@@ -3,7 +3,7 @@ use subradar_core::domain::settings::{
     GlassAccentId, GlassPresetId, GlassPresetSpec, GlassUniformConfig, TextScale,
 };
 
-use super::palette::{hex_to_color, with_alpha, GRAPHITE, PAPER, SLATE};
+use super::palette::{hex_to_color, with_alpha, GRAPHITE, PAPER};
 use crate::glass::quality::EffectiveQualityTier;
 use crate::glass::uniforms::{GlassCardUniforms, GlassUniforms};
 
@@ -73,9 +73,9 @@ impl ResolvedTheme {
         let rim = hex_to_color(&spec.rim_color.to_hex());
 
         let hairline = if spec.is_light {
-            with_alpha(SLATE, 0.16)
+            with_alpha(GRAPHITE, 0.18)
         } else {
-            with_alpha(rim, 0.055)
+            with_alpha(rim, 0.085)
         };
 
         Self {
@@ -102,9 +102,9 @@ impl ResolvedTheme {
             }
             None => {
                 if self.spec.is_light {
-                    with_alpha(GRAPHITE, 0.18)
+                    with_alpha(GRAPHITE, 0.16)
                 } else {
-                    with_alpha(PAPER, 0.12)
+                    with_alpha(PAPER, 0.22)
                 }
             }
         }
@@ -115,9 +115,9 @@ impl ResolvedTheme {
             Some(hex) => with_alpha(hex_to_color(hex), 0.72),
             None => {
                 if self.spec.is_light {
-                    with_alpha(GRAPHITE, 0.42)
+                    with_alpha(GRAPHITE, 0.58)
                 } else {
-                    with_alpha(PAPER, 0.38)
+                    with_alpha(PAPER, 0.48)
                 }
             }
         }
@@ -128,6 +128,85 @@ impl ResolvedTheme {
             GRAPHITE
         } else {
             PAPER
+        }
+    }
+
+    pub fn primary_cta_bg(&self) -> Color {
+        match self.accent.hex() {
+            Some(_) => self.accent_color(),
+            None => {
+                if self.spec.is_light {
+                    with_alpha(GRAPHITE, 0.92)
+                } else {
+                    with_alpha(PAPER, 0.94)
+                }
+            }
+        }
+    }
+
+    pub fn primary_cta_border(&self) -> Color {
+        match self.accent.hex() {
+            Some(_) => self.accent_border(),
+            None => {
+                if self.spec.is_light {
+                    GRAPHITE
+                } else {
+                    PAPER
+                }
+            }
+        }
+    }
+
+    pub fn primary_cta_text(&self) -> Color {
+        match self.accent.hex() {
+            Some(_) => self.accent_text(),
+            None => {
+                if self.spec.is_light {
+                    PAPER
+                } else {
+                    GRAPHITE
+                }
+            }
+        }
+    }
+
+    pub fn primary_cta_style(
+        &self,
+        radius: f32,
+    ) -> impl Fn(&iced::Theme, iced::widget::button::Status) -> iced::widget::button::Style {
+        let is_neutral = self.accent.hex().is_none();
+        let bg = self.primary_cta_bg();
+        let border_col = self.primary_cta_border();
+        let text_col = self.primary_cta_text();
+        move |_, status| {
+            let factor = if is_neutral {
+                match status {
+                    iced::widget::button::Status::Hovered => 1.08,
+                    iced::widget::button::Status::Pressed => 0.88,
+                    _ => 1.0,
+                }
+            } else {
+                match status {
+                    iced::widget::button::Status::Hovered => 1.12,
+                    iced::widget::button::Status::Pressed => 0.90,
+                    _ => 1.0,
+                }
+            };
+            let max_a = if is_neutral { 1.0 } else { 0.92 };
+            let adj = Color {
+                a: (bg.a * factor).clamp(0.0, max_a),
+                ..bg
+            };
+            iced::widget::button::Style {
+                background: Some(adj.into()),
+                text_color: text_col,
+                border: Border {
+                    color: border_col,
+                    width: 1.0,
+                    radius: radius.into(),
+                },
+                ..Default::default()
+            }
         }
     }
 

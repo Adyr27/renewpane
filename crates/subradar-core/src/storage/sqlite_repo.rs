@@ -31,6 +31,8 @@ pub enum StorageError {
     Io(#[from] std::io::Error),
     #[error("corrupt row in {table}: {reason}")]
     CorruptRow { table: &'static str, reason: String },
+    #[error("domain validation error: {0}")]
+    InvalidDomain(String),
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -113,6 +115,9 @@ impl SqliteRepo {
     }
 
     pub fn upsert_subscription(&self, sub: &Subscription) -> Result<(), StorageError> {
+        sub.cycle
+            .validate()
+            .map_err(|e| StorageError::InvalidDomain(e.to_string()))?;
         let cycle_json = serde_json::to_string(&sub.cycle)?;
         let status_json = serde_json::to_string(&sub.status)?;
         self.conn.execute(
@@ -303,10 +308,10 @@ impl SqliteRepo {
                 glass_preset, glass_uniforms_json, glass_accent, radar_backdrop, text_scale,
                 quality_tier_override, ascii_mode, strict_offline, close_behavior,
                 start_with_windows, global_hotkey, quiet_hours_start, quiet_hours_end,
-                tutorial_step
+                tutorial_step, auto_check_updates
              ) VALUES (
                 1, ?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8,
-                ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18, ?19, ?20, ?21, ?22
+                ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18, ?19, ?20, ?21, ?22, ?23
              )
              ON CONFLICT(id) DO UPDATE SET
                 home_currency = excluded.home_currency,
@@ -330,7 +335,8 @@ impl SqliteRepo {
                 global_hotkey = excluded.global_hotkey,
                 quiet_hours_start = excluded.quiet_hours_start,
                 quiet_hours_end = excluded.quiet_hours_end,
-                tutorial_step = excluded.tutorial_step",
+                tutorial_step = excluded.tutorial_step,
+                auto_check_updates = excluded.auto_check_updates",
             params![
                 settings.synced.home_currency.as_str(),
                 settings.synced.theme.as_str(),
@@ -354,6 +360,7 @@ impl SqliteRepo {
                 settings.quiet_hours_start,
                 settings.quiet_hours_end,
                 settings.tutorial_step.as_str(),
+                i64::from(settings.auto_check_updates),
             ],
         )?;
         Ok(())
@@ -368,7 +375,7 @@ impl SqliteRepo {
                         glass_preset, glass_uniforms_json, glass_accent, radar_backdrop, text_scale,
                         quality_tier_override, ascii_mode, strict_offline, close_behavior,
                         start_with_windows, global_hotkey, quiet_hours_start, quiet_hours_end,
-                        tutorial_step
+                        tutorial_step, auto_check_updates
                  FROM user_settings WHERE id = 1",
                 [],
                 |r| {
@@ -395,6 +402,7 @@ impl SqliteRepo {
                         r.get::<_, Option<String>>(19)?,
                         r.get::<_, Option<String>>(20)?,
                         r.get::<_, String>(21)?,
+                        r.get::<_, i64>(22)?,
                     ))
                 },
             )
@@ -423,6 +431,7 @@ impl SqliteRepo {
             qh_start,
             qh_end,
             tutorial_s,
+            auto_check_i,
         )) = row
         else {
             return Ok(None);
@@ -489,6 +498,7 @@ impl SqliteRepo {
             quality_tier_override,
             ascii_mode: ascii_i != 0,
             strict_offline: offline_i != 0,
+            auto_check_updates: auto_check_i != 0,
             close_behavior,
             start_with_windows: autostart_i != 0,
             global_hotkey: hotkey,

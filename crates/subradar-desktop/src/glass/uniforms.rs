@@ -248,8 +248,8 @@ impl GlassUniforms {
                 cfg.ior.clamp(1.0, 1.55),
                 cfg.blur_px.clamp(0.0, 36.0),
                 cfg.smoke_alpha.clamp(0.20, 0.96),
-                cfg.dispersion.clamp(0.0, 1.0),
-                cfg.grain_amount.clamp(0.0, 0.12),
+                spec.dispersion,
+                spec.grain_amount,
             )
         };
 
@@ -280,7 +280,7 @@ impl GlassUniforms {
             dispersion,
             grain_amount,
             corner_radius: corner_radius.clamp(0.0, 28.0),
-            light_angle_rad: cfg.light_angle_rad,
+            light_angle_rad: spec.light_angle_rad,
             radar_sweep_t: radar_sweep_t.clamp(0.0, 1.0),
             time_sec,
             accent_rgb,
@@ -488,5 +488,48 @@ mod tests {
         assert!((make(-5.0).corner_radius - 0.0).abs() < 1e-6);
         assert!((make(14.0).corner_radius - 14.0).abs() < 1e-6);
         assert!((make(42.0).corner_radius - 28.0).abs() < 1e-6);
+    }
+
+    #[test]
+    fn glass_uniforms_keeps_preset_dispersion_grain_and_light_angle_defaults() {
+        // Extreme saved values that must be overridden by clean preset.spec() defaults
+        let cfg = GlassUniformConfig {
+            smoke_alpha: 0.62,
+            blur_px: 24.0,
+            corner_radius: 18.0,
+            rim_intensity: 0.55,
+            ior: 1.48,
+            dispersion: 0.95,
+            grain_amount: 0.09,
+            light_angle_rad: 1.23,
+            ..Default::default()
+        };
+
+        let preset = GlassPresetId::SmokedObsidian;
+        let spec = preset.spec();
+        let u = GlassUniforms::from_config(
+            preset,
+            &cfg,
+            GlassAccentId::Sage,
+            [1280.0, 800.0],
+            [640.0, 400.0],
+            cfg.corner_radius,
+            0.0,
+            0.0,
+            false,
+            false,
+            true,
+            1,
+            false,
+        );
+
+        assert!((u.smoke_alpha - 0.62).abs() < 1e-6);
+        assert!((u.blur_px - 24.0).abs() < 1e-6);
+        assert!((u.corner_radius - 18.0).abs() < 1e-6);
+        assert!((u.rim_intensity - 0.55).abs() < 1e-6);
+        assert!((u.ior - 1.48).abs() < 1e-6);
+        assert!((u.dispersion - spec.dispersion).abs() < 1e-6);
+        assert!((u.grain_amount - spec.grain_amount).abs() < 1e-6);
+        assert!((u.light_angle_rad - spec.light_angle_rad).abs() < 1e-6);
     }
 }

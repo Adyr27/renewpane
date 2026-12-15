@@ -40,7 +40,7 @@ impl TrayBridge {
         let icon = build_eclipse_tray_icon();
         let tray = TrayIconBuilder::new()
             .with_menu(Box::new(menu))
-            .with_tooltip("SubRadar — Subscription & Trial Bomb Radar")
+            .with_tooltip("SubRadar - Bill & Free Trial Tracker")
             .with_icon(icon)
             .build()
             .ok();

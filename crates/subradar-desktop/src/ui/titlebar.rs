@@ -6,7 +6,9 @@ use subradar_core::fx::staleness::FxStalenessState;
 
 use crate::glass::uniforms::GlassElevation;
 use crate::message::Message;
-use crate::theme::palette::{with_alpha, AMBER, CRIMSON, PAPER, SAGE, SLATE};
+use crate::theme::palette::{
+    hex_to_color, with_alpha, AMBER, CRIMSON, GRAPHITE, PAPER, SAGE, SLATE,
+};
 use crate::theme::presets::ResolvedTheme;
 use crate::ui::gliding_capsule::{gliding_item_button_style, GlidingCapsuleGroup};
 use crate::ui::{eclipse_fold_svg, font_medium, font_semibold, glass_card, segmented_well_style};
@@ -104,7 +106,7 @@ pub fn view_titlebar<'a>(
     .on_press(Message::DragWindow);
 
     let input = text_input(
-        "Add bill: Adobe 7d trial, Netflix 549 PHP 14th...",
+        "Quick add: Netflix 549 PHP 14th, Rent 1200 monthly...",
         quick_input,
     )
     .id(quick_input_id())
@@ -148,15 +150,28 @@ pub fn view_titlebar<'a>(
         }
     });
 
-    let quick_bar = glass_card(
-        theme,
-        row![input, keycap].spacing(8).align_y(Alignment::Center),
-        [2, 10],
-        well_r,
-        GlassElevation::Surface,
-        None,
-    )
-    .width(Length::FillPortion(3));
+    let quick_bg = if theme.spec.is_light {
+        with_alpha(hex_to_color("#E6E1D7"), 0.90)
+    } else {
+        with_alpha(theme.recessed_well, 0.78)
+    };
+    let quick_border = if theme.spec.is_light {
+        with_alpha(GRAPHITE, 0.22)
+    } else {
+        with_alpha(PAPER, 0.14)
+    };
+    let quick_bar = container(row![input, keycap].spacing(8).align_y(Alignment::Center))
+        .padding([2, 10])
+        .width(Length::FillPortion(3))
+        .style(move |_| container::Style {
+            background: Some(quick_bg.into()),
+            border: Border {
+                color: quick_border,
+                width: 1.0,
+                radius: well_r.into(),
+            },
+            ..Default::default()
+        });
 
     let settings_btn = button(
         text("Settings")

@@ -11,7 +11,9 @@ use subradar_core::domain::subscription::{
 };
 use subradar_core::fx::convert::{FxRateSnapshot, FxSource};
 use subradar_core::net::fx_client::parse_open_er_api_response;
-use subradar_core::net::guard::{NetworkError, NetworkGuard};
+use subradar_core::net::guard::{
+    validate_allowlisted_https_url, NetworkError, NetworkGuard, GITHUB_ALLOWLIST_HOSTS,
+};
 use subradar_core::net::supabase::{SupabaseSession, SupabaseSyncClient};
 use subradar_core::ports::{CredentialStore, InMemoryCredentialStore};
 use subradar_core::storage::migrations::LATEST_SCHEMA_VERSION;
@@ -185,6 +187,37 @@ fn network_guard_blocks_strict_offline_mode_and_parses_fx() {
 }
 
 #[test]
+fn validate_allowlisted_https_url_rejects_non_default_ports() {
+    assert!(validate_allowlisted_https_url(
+        "https://github.com/Adyr27/subradar/releases/latest",
+        GITHUB_ALLOWLIST_HOSTS
+    )
+    .is_ok());
+
+    assert!(validate_allowlisted_https_url(
+        "https://github.com:443/Adyr27/subradar/releases/latest",
+        GITHUB_ALLOWLIST_HOSTS
+    )
+    .is_ok());
+
+    assert!(matches!(
+        validate_allowlisted_https_url(
+            "https://github.com:8443/Adyr27/subradar/releases/latest",
+            GITHUB_ALLOWLIST_HOSTS
+        ),
+        Err(NetworkError::DisallowedUrl(_))
+    ));
+
+    assert!(matches!(
+        validate_allowlisted_https_url(
+            "https://api.github.com:8080/repos/Adyr27/subradar",
+            GITHUB_ALLOWLIST_HOSTS
+        ),
+        Err(NetworkError::DisallowedUrl(_))
+    ));
+}
+
+#[test]
 fn credential_store_trait_and_supabase_session_roundtrip() {
     let store = InMemoryCredentialStore::new();
     assert_eq!(store.load_session().unwrap(), None);
@@ -267,7 +300,7 @@ fn sqlite_v1_to_v2_migration_maps_graphite_frost_and_adds_v2_columns() {
     }
 
     let repo = SqliteRepo::open(&path).unwrap();
-    assert_eq!(repo.schema_version().unwrap(), 2);
+    assert_eq!(repo.schema_version().unwrap(), 3);
 
     let loaded = repo.load_user_settings().unwrap().unwrap();
     assert_eq!(loaded.glass_preset, GlassPresetId::LiquidGlass);
