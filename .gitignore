@@ -9,3 +9,11 @@
 screenshots*/
 .DS_Store
 Thumbs.db
+mobile/android/key.properties
+*.jks
+*.keystore
+mobile/android/app/src/main/jniLibs/
+mobile/build/
+mobile/.dart_tool/
+mobile/android/.gradle/
+mobile/android/local.properties

@@ -27,6 +27,8 @@ pub enum ValidationError {
     InvalidHexColor(String),
     #[error("invalid billing interval ({every}): {reason}")]
     InvalidBillingInterval { every: u16, reason: &'static str },
+    #[error("first payday ({day_a}) must be before second payday ({day_b}) and within 1..=31")]
+    InvalidPaydayRange { day_a: u8, day_b: u8 },
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]

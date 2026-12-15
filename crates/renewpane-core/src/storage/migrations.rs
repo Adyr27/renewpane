@@ -2,7 +2,7 @@ use chrono::Utc;
 use rusqlite::{params, Connection};
 use thiserror::Error;
 
-pub const LATEST_SCHEMA_VERSION: i64 = 3;
+pub const LATEST_SCHEMA_VERSION: i64 = 4;
 
 #[derive(Debug, Error)]
 pub enum MigrationError {
@@ -220,6 +220,44 @@ SET ascii_mode = 0,
     quality_tier_override = 'auto';
 "#;
 
+const MIGRATION_V4_DDL: &str = r#"
+CREATE TABLE IF NOT EXISTS alert_logs (
+    id                   TEXT PRIMARY KEY,
+    subscription_id      TEXT NOT NULL REFERENCES subscriptions(id) ON DELETE CASCADE,
+    alert_type           TEXT NOT NULL CHECK (alert_type IN ('renewal_3d', 'trial_bomb_3d', 'trial_bomb_1d')),
+    target_billing_date  TEXT NOT NULL,
+    channel              TEXT NOT NULL DEFAULT 'win_toast' CHECK (channel IN ('win_toast', 'email')),
+    sent_at              TEXT NOT NULL,
+    snoozed_until        TEXT,
+    UNIQUE (subscription_id, alert_type, target_billing_date, channel)
+);
+
+ALTER TABLE user_settings ADD COLUMN onboarding_step TEXT NOT NULL DEFAULT 'completed'
+    CHECK (onboarding_step IN ('pick_currency','pick_theme','first_bill','completed','skipped'));
+ALTER TABLE user_settings ADD COLUMN payday_split_enabled INTEGER NOT NULL DEFAULT 0 CHECK (payday_split_enabled IN (0,1));
+ALTER TABLE user_settings ADD COLUMN payday_day_a INTEGER NOT NULL DEFAULT 15 CHECK (payday_day_a BETWEEN 1 AND 31);
+ALTER TABLE user_settings ADD COLUMN payday_day_b INTEGER NOT NULL DEFAULT 30 CHECK (payday_day_b BETWEEN 1 AND 31);
+ALTER TABLE user_settings ADD COLUMN still_using_prompts INTEGER NOT NULL DEFAULT 1 CHECK (still_using_prompts IN (0,1));
+ALTER TABLE user_settings ADD COLUMN privacy_frost INTEGER NOT NULL DEFAULT 0 CHECK (privacy_frost IN (0,1));
+
+CREATE TABLE alert_logs_v4 (
+    id                   TEXT PRIMARY KEY,
+    subscription_id      TEXT NOT NULL REFERENCES subscriptions(id) ON DELETE CASCADE,
+    alert_type           TEXT NOT NULL CHECK (alert_type IN ('renewal_3d','trial_bomb_3d','trial_bomb_1d','still_using_keep')),
+    target_billing_date  TEXT NOT NULL,
+    channel              TEXT NOT NULL DEFAULT 'win_toast' CHECK (channel IN ('win_toast','email','android_notif','in_app')),
+    sent_at              TEXT NOT NULL,
+    snoozed_until        TEXT,
+    UNIQUE (subscription_id, alert_type, target_billing_date, channel)
+);
+INSERT INTO alert_logs_v4
+    SELECT id, subscription_id, alert_type, target_billing_date, channel, sent_at, snoozed_until
+    FROM alert_logs;
+DROP TABLE alert_logs;
+ALTER TABLE alert_logs_v4 RENAME TO alert_logs;
+CREATE INDEX IF NOT EXISTS idx_alert_logs_sent ON alert_logs (sent_at DESC);
+"#;
+
 pub fn apply_migrations(conn: &mut Connection) -> Result<i64, MigrationError> {
     conn.execute_batch(
         "CREATE TABLE IF NOT EXISTS schema_migrations (
@@ -274,6 +312,31 @@ pub fn apply_migrations(conn: &mut Connection) -> Result<i64, MigrationError> {
             tx.execute(
                 "INSERT INTO schema_migrations (version, applied_at) VALUES (?1, ?2)",
                 params![3_i64, now],
+            )?;
+            tx.commit()?;
+            Ok(())
+        })();
+        let reenable = conn.execute_batch("PRAGMA foreign_keys = ON;");
+        res?;
+        reenable?;
+    }
+
+    if current < 4 {
+        conn.execute_batch("PRAGMA foreign_keys = OFF;")?;
+        let res: Result<(), MigrationError> = (|| {
+            let tx = conn.transaction()?;
+            tx.execute_batch(MIGRATION_V4_DDL)?;
+            let fk_violations: i64 =
+                tx.query_row("SELECT count(*) FROM pragma_foreign_key_check", [], |row| {
+                    row.get(0)
+                })?;
+            if fk_violations != 0 {
+                return Err(MigrationError::ForeignKeyViolation(fk_violations));
+            }
+            let now = Utc::now().to_rfc3339_opts(chrono::SecondsFormat::Millis, true);
+            tx.execute(
+                "INSERT INTO schema_migrations (version, applied_at) VALUES (?1, ?2)",
+                params![4_i64, now],
             )?;
             tx.commit()?;
             Ok(())

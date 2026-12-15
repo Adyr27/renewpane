@@ -5,14 +5,15 @@ use rusqlite::{params, Connection, OptionalExtension};
 use thiserror::Error;
 
 use super::migrations::{apply_migrations, MigrationError};
+use crate::domain::alert_plan::AckLookup;
 use crate::domain::ids::{
     HexColor, IsoCurrencyCode, IsoDate, IsoTimestamp, MinorUnitAmount, PositiveHourlyRateMinor,
     SafeHttpUrl, ServiceSlug, SubscriptionId,
 };
 use crate::domain::settings::{
     AlertSchedule, AppCloseBehavior, GlassAccentId, GlassPresetId, GlassUniformConfig,
-    GuidedTutorialStep, HoursOfWorkConfig, QualityTierOverride, SyncedUserSettings, TextScale,
-    ThemeMode, UserSettings,
+    GuidedTutorialStep, HoursOfWorkConfig, OnboardingStep, PaydaySplitConfig, QualityTierOverride,
+    SyncedUserSettings, TextScale, ThemeMode, UserSettings,
 };
 use crate::domain::subscription::{
     BillingCycle, ServiceCategory, Subscription, SubscriptionStatus,
@@ -35,11 +36,12 @@ pub enum StorageError {
     InvalidDomain(String),
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum AlertType {
     Renewal3d,
     TrialBomb3d,
     TrialBomb1d,
+    StillUsingKeep,
 }
 
 impl AlertType {
@@ -48,6 +50,17 @@ impl AlertType {
             Self::Renewal3d => "renewal_3d",
             Self::TrialBomb3d => "trial_bomb_3d",
             Self::TrialBomb1d => "trial_bomb_1d",
+            Self::StillUsingKeep => "still_using_keep",
+        }
+    }
+
+    pub fn parse(raw: &str) -> Option<Self> {
+        match raw {
+            "renewal_3d" => Some(Self::Renewal3d),
+            "trial_bomb_3d" => Some(Self::TrialBomb3d),
+            "trial_bomb_1d" => Some(Self::TrialBomb1d),
+            "still_using_keep" => Some(Self::StillUsingKeep),
+            _ => None,
         }
     }
 }
@@ -182,6 +195,40 @@ impl SqliteRepo {
         )
     }
 
+    pub fn get_subscription(
+        &self,
+        id: SubscriptionId,
+    ) -> Result<Option<Subscription>, StorageError> {
+        let mut stmt = self.conn.prepare(
+            "SELECT id, name, service_slug, category, amount_minor, currency_code,
+                    cycle_json, status_json, cancel_url, cancel_steps_hint, notes,
+                    brand_color, created_at, updated_at, deleted_at
+             FROM subscriptions
+             WHERE id = ?1",
+        )?;
+        let rows = stmt.query_map(params![id.to_string()], |row| {
+            Ok((
+                row.get::<_, String>(0)?,
+                row.get::<_, String>(1)?,
+                row.get::<_, Option<String>>(2)?,
+                row.get::<_, String>(3)?,
+                row.get::<_, i64>(4)?,
+                row.get::<_, String>(5)?,
+                row.get::<_, String>(6)?,
+                row.get::<_, String>(7)?,
+                row.get::<_, Option<String>>(8)?,
+                row.get::<_, Option<String>>(9)?,
+                row.get::<_, String>(10)?,
+                row.get::<_, String>(11)?,
+                row.get::<_, String>(12)?,
+                row.get::<_, String>(13)?,
+                row.get::<_, Option<String>>(14)?,
+            ))
+        })?;
+        let mut out = Self::decode_subscription_rows(rows)?;
+        Ok(out.pop())
+    }
+
     pub fn soft_delete_subscription(
         &self,
         id: SubscriptionId,
@@ -195,6 +242,28 @@ impl SqliteRepo {
             params![id.to_string(), ts],
         )?;
         Ok(rows > 0)
+    }
+
+    pub fn soft_delete_many(
+        &mut self,
+        ids: &[SubscriptionId],
+        at: IsoTimestamp,
+    ) -> Result<usize, StorageError> {
+        let ts = at.to_rfc3339_utc();
+        let tx = self.conn.transaction()?;
+        let mut total = 0usize;
+        {
+            let mut stmt = tx.prepare(
+                "UPDATE subscriptions
+                 SET deleted_at = ?2, updated_at = ?2
+                 WHERE id = ?1 AND deleted_at IS NULL",
+            )?;
+            for id in ids {
+                total += stmt.execute(params![id.to_string(), ts])?;
+            }
+        }
+        tx.commit()?;
+        Ok(total)
     }
 
     fn query_subscriptions(&self, sql: &str) -> Result<Vec<Subscription>, StorageError> {
@@ -218,7 +287,32 @@ impl SqliteRepo {
                 row.get::<_, Option<String>>(14)?,
             ))
         })?;
+        Self::decode_subscription_rows(rows)
+    }
 
+    #[allow(clippy::type_complexity)]
+    fn decode_subscription_rows<I>(rows: I) -> Result<Vec<Subscription>, StorageError>
+    where
+        I: Iterator<
+            Item = rusqlite::Result<(
+                String,
+                String,
+                Option<String>,
+                String,
+                i64,
+                String,
+                String,
+                String,
+                Option<String>,
+                Option<String>,
+                String,
+                String,
+                String,
+                String,
+                Option<String>,
+            )>,
+        >,
+    {
         let mut out = Vec::new();
         for item in rows {
             let (
@@ -308,10 +402,13 @@ impl SqliteRepo {
                 glass_preset, glass_uniforms_json, glass_accent, radar_backdrop, text_scale,
                 quality_tier_override, ascii_mode, strict_offline, close_behavior,
                 start_with_windows, global_hotkey, quiet_hours_start, quiet_hours_end,
-                tutorial_step, auto_check_updates
+                tutorial_step, auto_check_updates,
+                onboarding_step, payday_split_enabled, payday_day_a, payday_day_b,
+                still_using_prompts, privacy_frost
              ) VALUES (
                 1, ?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8,
-                ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18, ?19, ?20, ?21, ?22, ?23
+                ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18, ?19, ?20, ?21, ?22, ?23,
+                ?24, ?25, ?26, ?27, ?28, ?29
              )
              ON CONFLICT(id) DO UPDATE SET
                 home_currency = excluded.home_currency,
@@ -336,7 +433,13 @@ impl SqliteRepo {
                 quiet_hours_start = excluded.quiet_hours_start,
                 quiet_hours_end = excluded.quiet_hours_end,
                 tutorial_step = excluded.tutorial_step,
-                auto_check_updates = excluded.auto_check_updates",
+                auto_check_updates = excluded.auto_check_updates,
+                onboarding_step = excluded.onboarding_step,
+                payday_split_enabled = excluded.payday_split_enabled,
+                payday_day_a = excluded.payday_day_a,
+                payday_day_b = excluded.payday_day_b,
+                still_using_prompts = excluded.still_using_prompts,
+                privacy_frost = excluded.privacy_frost",
             params![
                 settings.synced.home_currency.as_str(),
                 settings.synced.theme.as_str(),
@@ -361,6 +464,12 @@ impl SqliteRepo {
                 settings.quiet_hours_end,
                 settings.tutorial_step.as_str(),
                 i64::from(settings.auto_check_updates),
+                settings.onboarding_step.as_str(),
+                i64::from(settings.payday_split.enabled),
+                i64::from(settings.payday_split.day_a),
+                i64::from(settings.payday_split.day_b),
+                i64::from(settings.still_using_prompts),
+                i64::from(settings.privacy_frost),
             ],
         )?;
         Ok(())
@@ -375,7 +484,9 @@ impl SqliteRepo {
                         glass_preset, glass_uniforms_json, glass_accent, radar_backdrop, text_scale,
                         quality_tier_override, ascii_mode, strict_offline, close_behavior,
                         start_with_windows, global_hotkey, quiet_hours_start, quiet_hours_end,
-                        tutorial_step, auto_check_updates
+                        tutorial_step, auto_check_updates,
+                        onboarding_step, payday_split_enabled, payday_day_a, payday_day_b,
+                        still_using_prompts, privacy_frost
                  FROM user_settings WHERE id = 1",
                 [],
                 |r| {
@@ -403,6 +514,12 @@ impl SqliteRepo {
                         r.get::<_, Option<String>>(20)?,
                         r.get::<_, String>(21)?,
                         r.get::<_, i64>(22)?,
+                        r.get::<_, String>(23)?,
+                        r.get::<_, i64>(24)?,
+                        r.get::<_, i64>(25)?,
+                        r.get::<_, i64>(26)?,
+                        r.get::<_, i64>(27)?,
+                        r.get::<_, i64>(28)?,
                     ))
                 },
             )
@@ -432,6 +549,12 @@ impl SqliteRepo {
             qh_end,
             tutorial_s,
             auto_check_i,
+            onboarding_s,
+            payday_enabled_i,
+            payday_day_a_i,
+            payday_day_b_i,
+            still_using_i,
+            privacy_frost_i,
         )) = row
         else {
             return Ok(None);
@@ -478,6 +601,20 @@ impl SqliteRepo {
             .ok_or_else(|| map_err(format!("invalid close behavior: {close_s}")))?;
         let tutorial_step = GuidedTutorialStep::parse(&tutorial_s)
             .ok_or_else(|| map_err(format!("invalid tutorial step: {tutorial_s}")))?;
+        let onboarding_step = OnboardingStep::parse(&onboarding_s)
+            .ok_or_else(|| map_err(format!("invalid onboarding step: {onboarding_s}")))?;
+        let day_a = u8::try_from(payday_day_a_i)
+            .map_err(|_| map_err(format!("invalid payday_day_a: {payday_day_a_i}")))?;
+        let day_b = u8::try_from(payday_day_b_i)
+            .map_err(|_| map_err(format!("invalid payday_day_b: {payday_day_b_i}")))?;
+        let payday_split = PaydaySplitConfig {
+            enabled: payday_enabled_i != 0,
+            day_a,
+            day_b,
+        };
+        payday_split
+            .validate()
+            .map_err(|e| map_err(e.to_string()))?;
 
         Ok(Some(UserSettings {
             synced: SyncedUserSettings {
@@ -505,7 +642,38 @@ impl SqliteRepo {
             quiet_hours_start: qh_start,
             quiet_hours_end: qh_end,
             tutorial_step,
+            onboarding_step,
+            payday_split,
+            still_using_prompts: still_using_i != 0,
+            privacy_frost: privacy_frost_i != 0,
         }))
+    }
+
+    pub fn load_alert_acks(&self, channel: &str) -> Result<AckLookup, StorageError> {
+        let mut stmt = self.conn.prepare(
+            "SELECT subscription_id, alert_type, target_billing_date
+             FROM alert_logs
+             WHERE channel = ?1",
+        )?;
+        let rows = stmt.query_map(params![channel], |r| {
+            Ok((
+                r.get::<_, String>(0)?,
+                r.get::<_, String>(1)?,
+                r.get::<_, String>(2)?,
+            ))
+        })?;
+        let mut acks = AckLookup::default();
+        for row in rows {
+            let (sub_s, type_s, date_s) = row?;
+            if let (Ok(sub_id), Some(alert_type), Ok(target_date)) = (
+                SubscriptionId::parse(&sub_s),
+                AlertType::parse(&type_s),
+                IsoDate::parse(&date_s),
+            ) {
+                acks.insert(sub_id, alert_type, target_date);
+            }
+        }
+        Ok(acks)
     }
 
     pub fn should_send_alert(

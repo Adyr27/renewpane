@@ -1,6 +1,8 @@
 use serde::{Deserialize, Serialize};
 
-use super::ids::{HexColor, IsoCurrencyCode, IsoTimestamp, PositiveHourlyRateMinor};
+use super::ids::{
+    HexColor, IsoCurrencyCode, IsoTimestamp, PositiveHourlyRateMinor, ValidationError,
+};
 
 /// Locked 10-color clean neutral palette (zero neon).
 pub mod palette {
@@ -490,6 +492,103 @@ impl GuidedTutorialStep {
     }
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum OnboardingStep {
+    PickCurrency,
+    PickTheme,
+    FirstBill,
+    Completed,
+    Skipped,
+}
+
+impl OnboardingStep {
+    pub fn completed() -> Self {
+        Self::Completed
+    }
+
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::PickCurrency => "pick_currency",
+            Self::PickTheme => "pick_theme",
+            Self::FirstBill => "first_bill",
+            Self::Completed => "completed",
+            Self::Skipped => "skipped",
+        }
+    }
+
+    pub fn parse(raw: &str) -> Option<Self> {
+        match raw {
+            "pick_currency" => Some(Self::PickCurrency),
+            "pick_theme" => Some(Self::PickTheme),
+            "first_bill" => Some(Self::FirstBill),
+            "completed" => Some(Self::Completed),
+            "skipped" => Some(Self::Skipped),
+            _ => None,
+        }
+    }
+
+    pub fn next(self) -> Self {
+        match self {
+            Self::PickCurrency => Self::PickTheme,
+            Self::PickTheme => Self::FirstBill,
+            Self::FirstBill => Self::Completed,
+            Self::Completed | Self::Skipped => self,
+        }
+    }
+
+    pub fn prev(self) -> Self {
+        match self {
+            Self::PickTheme => Self::PickCurrency,
+            Self::FirstBill => Self::PickTheme,
+            _ => self,
+        }
+    }
+
+    pub fn is_active(self) -> bool {
+        matches!(self, Self::PickCurrency | Self::PickTheme | Self::FirstBill)
+    }
+
+    pub fn index(self) -> Option<u8> {
+        match self {
+            Self::PickCurrency => Some(0),
+            Self::PickTheme => Some(1),
+            Self::FirstBill => Some(2),
+            Self::Completed | Self::Skipped => None,
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PaydaySplitConfig {
+    pub enabled: bool,
+    pub day_a: u8,
+    pub day_b: u8,
+}
+
+impl PaydaySplitConfig {
+    pub fn validate(&self) -> Result<(), ValidationError> {
+        if self.day_a < 1 || self.day_b > 31 || self.day_a >= self.day_b {
+            return Err(ValidationError::InvalidPaydayRange {
+                day_a: self.day_a,
+                day_b: self.day_b,
+            });
+        }
+        Ok(())
+    }
+}
+
+impl Default for PaydaySplitConfig {
+    fn default() -> Self {
+        Self {
+            enabled: false,
+            day_a: 15,
+            day_b: 30,
+        }
+    }
+}
+
 /// Synced Web v1 settings shape.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -525,7 +624,16 @@ pub struct UserSettings {
     pub global_hotkey: String,
     pub quiet_hours_start: Option<String>,
     pub quiet_hours_end: Option<String>,
+    /// Legacy; does not drive UI.
     pub tutorial_step: GuidedTutorialStep,
+    #[serde(default = "OnboardingStep::completed")]
+    pub onboarding_step: OnboardingStep,
+    #[serde(default)]
+    pub payday_split: PaydaySplitConfig,
+    #[serde(default = "default_true")]
+    pub still_using_prompts: bool,
+    #[serde(default)]
+    pub privacy_frost: bool,
 }
 
 impl UserSettings {
@@ -556,6 +664,10 @@ impl UserSettings {
             quiet_hours_start: None,
             quiet_hours_end: None,
             tutorial_step: GuidedTutorialStep::Step1AddFirstBill,
+            onboarding_step: OnboardingStep::PickCurrency,
+            payday_split: PaydaySplitConfig::default(),
+            still_using_prompts: true,
+            privacy_frost: false,
         }
     }
 }

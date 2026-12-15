@@ -3,6 +3,7 @@ use thiserror::Error;
 
 use crate::domain::ids::IsoTimestamp;
 use crate::domain::merge::{merge_subscriptions, merge_user_settings};
+use crate::domain::samples::is_sample_bill;
 use crate::domain::settings::SyncedUserSettings;
 use crate::domain::subscription::Subscription;
 use crate::storage::legacy_migration::LEGACY_BACKUP_APP_ID;
@@ -52,15 +53,20 @@ pub fn export_backup_json(
     subscriptions: &[Subscription],
     exported_at: IsoTimestamp,
 ) -> Result<String, BackupError> {
-    if subscriptions.len() > MAX_BACKUP_SUBSCRIPTIONS {
-        return Err(BackupError::TooManySubscriptions(subscriptions.len()));
+    let non_sample: Vec<Subscription> = subscriptions
+        .iter()
+        .filter(|sub| !is_sample_bill(&sub.id))
+        .cloned()
+        .collect();
+    if non_sample.len() > MAX_BACKUP_SUBSCRIPTIONS {
+        return Err(BackupError::TooManySubscriptions(non_sample.len()));
     }
     let envelope = BackupEnvelope {
         schema_version: CURRENT_BACKUP_SCHEMA_VERSION,
         app: "renewpane".to_string(),
         exported_at,
         settings: settings.clone(),
-        subscriptions: subscriptions.to_vec(),
+        subscriptions: non_sample,
     };
     Ok(serde_json::to_string_pretty(&envelope)?)
 }
@@ -140,7 +146,17 @@ pub fn import_and_merge_backup(
     existing_settings: &SyncedUserSettings,
 ) -> Result<ImportMergeOutcome, BackupError> {
     let envelope = parse_backup_json(raw_json)?;
-    let sub_merge = merge_subscriptions(existing_subscriptions, &envelope.subscriptions);
+    let incoming: Vec<Subscription> = envelope
+        .subscriptions
+        .into_iter()
+        .filter(|sub| !is_sample_bill(&sub.id))
+        .collect();
+    let existing_non_sample: Vec<Subscription> = existing_subscriptions
+        .iter()
+        .filter(|sub| !is_sample_bill(&sub.id))
+        .cloned()
+        .collect();
+    let sub_merge = merge_subscriptions(&existing_non_sample, &incoming);
     let settings_merge = merge_user_settings(existing_settings, Some(&envelope.settings));
     Ok(ImportMergeOutcome {
         merged_subscriptions: sub_merge.merged,
