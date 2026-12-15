@@ -1,0 +1,37 @@
+[package]
+name = "renewpane-desktop"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[[bin]]
+name = "Renewpane"
+path = "src/main.rs"
+
+[dependencies]
+renewpane-core = { path = "../renewpane-core" }
+iced = { version = "0.13", features = ["wgpu", "svg", "tokio", "advanced", "canvas"] }
+bytemuck = { version = "1", features = ["derive"] }
+chrono = { version = "0.4", features = ["serde"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+directories = "5"
+tray-icon = "0.19"
+global-hotkey = "0.6"
+win32_notif = "0.16"
+keyring = { version = "3", features = ["windows-native"] }
+tokio = { version = "1", features = ["rt-multi-thread", "time", "sync"] }
+rfd = "0.15"
+uuid = { version = "1", features = ["v4"] }
+
+[target.'cfg(windows)'.dependencies]
+winreg = "0.52"
+windows-sys = { version = "0.59", features = [
+  "Win32_Foundation",
+  "Win32_UI_WindowsAndMessaging",
+  "Win32_UI_Shell",
+  "Win32_System_Power",
+] }
+
+[build-dependencies]
+winresource = "0.1"

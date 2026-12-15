@@ -3902,6 +3902,43 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "19b30a45b0cd0bcca8037f3d0dc3421eaf95327a17cad11964fb8179b4fc4832"
 
 [[package]]
+name = "renewpane-core"
+version = "1.2.0"
+dependencies = [
+ "chrono",
+ "reqwest",
+ "rusqlite",
+ "serde",
+ "serde_json",
+ "thiserror 2.0.21",
+ "url",
+ "uuid",
+]
+
+[[package]]
+name = "renewpane-desktop"
+version = "1.2.0"
+dependencies = [
+ "bytemuck",
+ "chrono",
+ "directories",
+ "global-hotkey",
+ "iced",
+ "keyring",
+ "renewpane-core",
+ "rfd",
+ "serde",
+ "serde_json",
+ "tokio",
+ "tray-icon",
+ "uuid",
+ "win32_notif",
+ "windows-sys 0.59.0",
+ "winreg 0.52.0",
+ "winresource",
+]
+
+[[package]]
 name = "reqwest"
 version = "0.12.28"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -4539,43 +4576,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "6637bab7722d379c8b41ba849228d680cc12d0a45ba1fa2b48f2a30577a06731"
 dependencies = [
  "float-cmp",
-]
-
-[[package]]
-name = "subradar-core"
-version = "1.1.0"
-dependencies = [
- "chrono",
- "reqwest",
- "rusqlite",
- "serde",
- "serde_json",
- "thiserror 2.0.21",
- "url",
- "uuid",
-]
-
-[[package]]
-name = "subradar-desktop"
-version = "1.1.0"
-dependencies = [
- "bytemuck",
- "chrono",
- "directories",
- "global-hotkey",
- "iced",
- "keyring",
- "rfd",
- "serde",
- "serde_json",
- "subradar-core",
- "tokio",
- "tray-icon",
- "uuid",
- "win32_notif",
- "windows-sys 0.59.0",
- "winreg 0.52.0",
- "winresource",
 ]
 
 [[package]]
