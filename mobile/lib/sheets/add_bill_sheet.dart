@@ -1,0 +1,257 @@
+import 'package:flutter/material.dart';
+import '../core/ffi/dto.dart';
+import '../icons/brand_icon.dart';
+import '../icons/ui_icons.dart';
+import '../state/app_scope.dart';
+import '../theme/glass.dart';
+import '../theme/rp_tokens.dart';
+import 'bill_form_sheet.dart';
+import 'plan_picker_sheet.dart';
+
+Future<bool?> showAddBillSheet(BuildContext context) {
+  return showModalBottomSheet<bool>(
+    context: context,
+    isScrollControlled: true,
+    backgroundColor: Colors.transparent,
+    builder: (ctx) => const _AddBillBody(),
+  );
+}
+
+class _AddBillBody extends StatefulWidget {
+  const _AddBillBody();
+
+  @override
+  State<_AddBillBody> createState() => _AddBillBodyState();
+}
+
+class _AddBillBodyState extends State<_AddBillBody> {
+  String _query = '';
+  String _category = 'all';
+  List<CatalogServiceSummary> _services = const [];
+  bool _loading = true;
+
+  static const _categories = [
+    ('all', 'All'),
+    ('streaming', 'Streaming'),
+    ('ai', 'AI'),
+    ('music', 'Music'),
+    ('productivity', 'Work & Apps'),
+    ('cloud', 'Cloud'),
+    ('gaming', 'Gaming'),
+    ('telecom', 'Phone & Internet'),
+    ('rent_and_bills', 'Rent & Bills'),
+    ('gym_and_health', 'Gym & Health'),
+  ];
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) => _search());
+  }
+
+  Future<void> _search() async {
+    final ctrl = AppScope.of(context);
+    final res = await ctrl.engine.searchCatalog(
+      query: _query,
+      category: _category,
+    );
+    if (mounted) {
+      setState(() {
+        _services = res;
+        _loading = false;
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final ctrl = AppScope.of(context);
+    final tokens = ctrl.tokens;
+    final maxHeight = MediaQuery.of(context).size.height * 0.86;
+
+    return Padding(
+      padding: EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom),
+      child: SizedBox(
+        height: maxHeight,
+        child: FrostedSurface(
+          tokens: tokens,
+          borderRadius: RpTokens.sheetRadius,
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Center(
+                child: Container(
+                  width: 40,
+                  height: 4,
+                  decoration: BoxDecoration(
+                    color: tokens.mutedInk.withValues(alpha: 0.35),
+                    borderRadius: BorderRadius.circular(2),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 12),
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      'Add a bill or trial',
+                      style: Theme.of(context).textTheme.titleLarge,
+                    ),
+                  ),
+                  IconButton(
+                    onPressed: () => Navigator.of(context).pop(false),
+                    icon: UiIcon('close', color: tokens.primaryInk),
+                    tooltip: 'Close',
+                  ),
+                ],
+              ),
+              const SizedBox(height: 8),
+              MatteCard(
+                tokens: tokens,
+                backgroundColor: tokens.primaryCtaBg,
+                borderColor: Colors.transparent,
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+                onTap: () async {
+                  final saved = await showBillFormSheet(context);
+                  if (saved == true && context.mounted) {
+                    Navigator.of(context).pop(true);
+                  }
+                },
+                child: Row(
+                  children: [
+                    UiIcon('plus', size: 20, color: tokens.primaryCtaInk),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Text(
+                        'Add your own bill or trial',
+                        style:
+                            Theme.of(context).textTheme.titleMedium?.copyWith(
+                                  color: tokens.primaryCtaInk,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 10),
+              TextField(
+                onChanged: (v) {
+                  _query = v;
+                  _search();
+                },
+                style: TextStyle(color: tokens.primaryInk),
+                decoration: InputDecoration(
+                  hintText: 'Search 87 services',
+                  hintStyle: TextStyle(color: tokens.mutedInk),
+                  prefixIcon: Padding(
+                    padding: const EdgeInsets.all(12),
+                    child: UiIcon('search', size: 20, color: tokens.mutedInk),
+                  ),
+                  filled: true,
+                  fillColor: tokens.elevatedGlass,
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(12),
+                    borderSide: BorderSide(color: tokens.hairline),
+                  ),
+                  enabledBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(12),
+                    borderSide: BorderSide(color: tokens.hairline),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 10),
+              SizedBox(
+                height: 44,
+                child: ListView.separated(
+                  scrollDirection: Axis.horizontal,
+                  itemCount: _categories.length,
+                  separatorBuilder: (_, _) => const SizedBox(width: 8),
+                  itemBuilder: (ctx, i) {
+                    final cat = _categories[i];
+                    final selected = _category == cat.$1;
+                    return ChoiceChip(
+                      label: Text(cat.$2),
+                      selected: selected,
+                      selectedColor: tokens.accentFill,
+                      labelStyle: TextStyle(
+                        color: selected ? tokens.accentText : tokens.primaryInk,
+                      ),
+                      side: BorderSide(
+                        color: selected ? tokens.accentBorder : tokens.hairline,
+                      ),
+                      onSelected: (_) {
+                        setState(() => _category = cat.$1);
+                        _search();
+                      },
+                    );
+                  },
+                ),
+              ),
+              const SizedBox(height: 10),
+              Expanded(
+                child: _loading
+                    ? const Center(child: CircularProgressIndicator())
+                    : ListView.separated(
+                        itemCount: _services.length,
+                        separatorBuilder: (_, _) => const SizedBox(height: 8),
+                        itemBuilder: (ctx, i) {
+                          final svc = _services[i];
+                          return MatteCard(
+                            tokens: tokens,
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 14, vertical: 12),
+                            onTap: () async {
+                              final saved = await showPlanPickerSheet(
+                                context,
+                                slug: svc.slug,
+                              );
+                              if (saved == true && context.mounted) {
+                                Navigator.of(context).pop(true);
+                              }
+                            },
+                            child: Row(
+                              children: [
+                                BrandIcon(
+                                  slug: svc.iconSlug,
+                                  tokens: tokens,
+                                  size: 32,
+                                ),
+                                const SizedBox(width: 12),
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        svc.name,
+                                        style: Theme.of(context)
+                                            .textTheme
+                                            .titleMedium,
+                                      ),
+                                      Text(
+                                        svc.fromText,
+                                        style: Theme.of(context)
+                                            .textTheme
+                                            .bodySmall,
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                                UiIcon('chevron_right',
+                                    size: 20, color: tokens.mutedInk),
+                              ],
+                            ),
+                          );
+                        },
+                      ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
