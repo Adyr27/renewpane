@@ -39,7 +39,8 @@ impl ScreenshotRunner {
             7 => Some("08-showcase-services.png"),
             8 => Some("09-showcase-plans.png"),
             9 => Some("10-showcase-custom.png"),
-            10 => Some("11-showcase-miniradar.png"),
+            10 => Some("12-showcase-icon-picker.png"),
+            11 => Some("11-showcase-miniradar.png"),
             _ => None,
         }
     }
@@ -106,7 +107,7 @@ pub fn seed_preview_subscriptions(now_utc: DateTime<Utc>) -> Vec<Subscription> {
         Subscription {
             id: SubscriptionId::new_v4(),
             name: "Monthly Rent".to_string(),
-            service_slug: None,
+            service_slug: Some(ServiceSlug::parse("icon-home").unwrap()),
             category: ServiceCategory::Housing,
             amount_minor: MinorUnitAmount::new(125000).unwrap(),
             currency_code: IsoCurrencyCode::parse("USD").unwrap(),
@@ -126,7 +127,7 @@ pub fn seed_preview_subscriptions(now_utc: DateTime<Utc>) -> Vec<Subscription> {
         Subscription {
             id: SubscriptionId::new_v4(),
             name: "Gym Membership".to_string(),
-            service_slug: None,
+            service_slug: Some(ServiceSlug::parse("icon-dumbbell").unwrap()),
             category: ServiceCategory::Fitness,
             amount_minor: MinorUnitAmount::new(4500).unwrap(),
             currency_code: IsoCurrencyCode::parse("USD").unwrap(),

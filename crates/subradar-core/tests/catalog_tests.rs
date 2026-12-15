@@ -2,12 +2,14 @@ use std::fs;
 use std::path::PathBuf;
 use std::task::{Context, Poll, Waker};
 
-use subradar_core::catalog::brand_icons::BRAND_ICONS;
+use subradar_core::catalog::brand_icons::{
+    default_icon_slug_for_category, find_brand_icon, BRAND_ICONS, CUSTOM_ICONS,
+};
 use subradar_core::catalog::services::{
     CatalogCategoryFilter, CatalogDocument, CatalogError, CatalogRegistry, CatalogSource,
     PriceResolutionSource, MAX_CATALOG_JSON_BYTES,
 };
-use subradar_core::domain::ids::{IsoCurrencyCode, MinorUnitAmount};
+use subradar_core::domain::ids::{IsoCurrencyCode, MinorUnitAmount, ServiceSlug};
 use subradar_core::domain::subscription::ServiceCategory;
 use subradar_core::fx::convert::FxRateSnapshot;
 use subradar_core::net::catalog_client::fetch_remote_catalog_json;
@@ -89,13 +91,35 @@ fn embedded_catalog_parses_validates_and_has_87_services() {
     assert_eq!(reg.find_by_slug("cursor").unwrap().name, "Cursor");
     assert_eq!(reg.find_by_slug("soundcloud").unwrap().name, "SoundCloud");
 
-    // Every service has >= 1 plan
+    // Every service has >= 1 plan AND a real brand icon
     for svc in reg.services() {
         assert!(
             !svc.plans.is_empty(),
             "service {} must have at least 1 plan",
             svc.slug
         );
+        assert!(
+            find_brand_icon(&svc.slug).is_some(),
+            "service {} must have a real brand icon",
+            svc.slug
+        );
+    }
+    assert_eq!(BRAND_ICONS.len(), 87);
+    assert_eq!(CUSTOM_ICONS.len(), 40);
+}
+
+#[test]
+fn custom_icons_and_category_fallbacks_resolve_cleanly() {
+    for entry in CUSTOM_ICONS {
+        let slug = ServiceSlug::parse(entry.slug).expect("valid custom icon slug");
+        let resolved = find_brand_icon(slug.as_str()).expect("custom icon resolves");
+        assert_eq!(resolved.slug, entry.slug);
+        assert!(resolved.path.contains('M'));
+        assert!(resolved.official_hex.is_none());
+    }
+    for cat in ServiceCategory::ALL {
+        let fallback = default_icon_slug_for_category(cat);
+        assert!(find_brand_icon(fallback).is_some());
     }
 }
 

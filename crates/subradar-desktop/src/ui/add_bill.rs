@@ -1,8 +1,12 @@
 use chrono::{Datelike, Duration, Utc};
 use iced::widget::{
-    button, column, container, pick_list, row, scrollable, text, text_input, toggler, Space,
+    button, column, container, pick_list, row, scrollable, text, text_input, toggler, tooltip,
+    Space,
 };
-use iced::{Alignment, Border, Element, Length, Padding};
+use iced::{Alignment, Border, Color, Element, Length, Padding};
+use subradar_core::catalog::brand_icons::{
+    default_icon_slug_for_category, get_brand_icon, get_custom_icon, CUSTOM_ICONS,
+};
 use subradar_core::catalog::services::{
     CatalogPlan, CatalogRegistry, CatalogService, PriceResolutionSource, ServiceRegion,
 };
@@ -25,7 +29,7 @@ use crate::message::Message;
 use crate::theme::palette::{hex_to_color, with_alpha, CRIMSON, GRAPHITE_950, PAPER, SAGE};
 use crate::theme::presets::ResolvedTheme;
 use crate::ui::{
-    brand_icon_widget, chevron_svg, font_medium, font_semibold, glass_card,
+    brand_icon_widget, chevron_svg, custom_icon_svg, font_medium, font_semibold, glass_card,
     glass_pick_list_menu_style, glass_pick_list_style, glass_text_input_style, pill_button_style,
     segmented_well_style, slim_scrollable_style, slim_vertical_direction, toggler_style,
     ChevronDir,
@@ -284,6 +288,7 @@ pub struct AddBillDraft {
     pub currency_picker_open: bool,
     pub currency_search: String,
     pub category: ServiceCategory,
+    pub icon_picker_open: bool,
     pub schedule_preset: SchedulePreset,
     pub custom_every_input: String,
     pub custom_unit: CustomIntervalUnit,
@@ -315,6 +320,7 @@ impl AddBillDraft {
             currency_picker_open: false,
             currency_search: String::new(),
             category: ServiceCategory::Other,
+            icon_picker_open: false,
             schedule_preset: SchedulePreset::Monthly,
             custom_every_input: "2".to_string(),
             custom_unit: CustomIntervalUnit::Weeks,
@@ -407,6 +413,7 @@ impl AddBillDraft {
             currency_picker_open: false,
             currency_search: String::new(),
             category: sub.category,
+            icon_picker_open: false,
             schedule_preset: SchedulePreset::Monthly,
             custom_every_input: "2".to_string(),
             custom_unit: CustomIntervalUnit::Weeks,
@@ -480,40 +487,47 @@ impl AddBillDraft {
     }
 
     pub fn apply_real_life_template(&mut self, template_id: &str) {
-        self.service_slug = None;
+        self.icon_picker_open = false;
         self.validation_error = None;
         match template_id {
             "rent" => {
                 self.name = "Monthly Rent".to_string();
                 self.category = ServiceCategory::Housing;
+                self.service_slug = ServiceSlug::parse("icon-home").ok();
                 self.schedule_preset = SchedulePreset::Monthly;
                 self.brand_color = HexColor::parse("#64748B").expect("valid hex");
             }
             "electric" => {
                 self.name = "Electricity Bill".to_string();
                 self.category = ServiceCategory::Utilities;
+                self.service_slug = ServiceSlug::parse("icon-bolt").ok();
                 self.schedule_preset = SchedulePreset::Monthly;
                 self.brand_color = HexColor::parse("#E0A23A").expect("valid hex");
             }
             "water" => {
                 self.name = "Water Bill".to_string();
                 self.category = ServiceCategory::Utilities;
+                self.service_slug = ServiceSlug::parse("icon-droplet").ok();
                 self.schedule_preset = SchedulePreset::Monthly;
                 self.brand_color = HexColor::parse("#4C93C9").expect("valid hex");
             }
             "gym" => {
                 self.name = "Gym Membership".to_string();
                 self.category = ServiceCategory::Fitness;
+                self.service_slug = ServiceSlug::parse("icon-dumbbell").ok();
                 self.schedule_preset = SchedulePreset::Every2Weeks;
                 self.brand_color = HexColor::parse("#6E8A6A").expect("valid hex");
             }
             "insurance" => {
                 self.name = "Car Insurance".to_string();
                 self.category = ServiceCategory::Insurance;
+                self.service_slug = ServiceSlug::parse("icon-shield").ok();
                 self.schedule_preset = SchedulePreset::Every3Months;
                 self.brand_color = HexColor::parse("#334155").expect("valid hex");
             }
-            _ => {}
+            _ => {
+                self.service_slug = None;
+            }
         }
     }
 
@@ -1097,8 +1111,8 @@ fn view_browse_step<'a>(
                     row![
                         brand_icon_widget(
                             Some(svc.slug.as_str()),
+                            svc.category,
                             svc.brand_color.as_str(),
-                            svc.monogram.as_str(),
                             28.0,
                             theme.spec.is_light,
                         ),
@@ -1204,8 +1218,8 @@ fn view_pick_plan_step<'a>(
         Space::with_width(10),
         brand_icon_widget(
             Some(svc.slug.as_str()),
+            svc.category,
             svc.brand_color.as_str(),
-            svc.monogram.as_str(),
             32.0,
             theme.spec.is_light,
         ),
@@ -1688,7 +1702,7 @@ fn view_form_step<'a>(
         );
     }
 
-    // 2. Category dropdown + Calendar Color Swatches side-by-side (keeps Free Trial above the fold)
+    // 2. Category dropdown + Icon Picker trigger + Calendar Color Swatches side-by-side (keeps Free Trial above the fold)
     let category_options: Vec<CategoryOption> = ServiceCategory::ALL
         .iter()
         .copied()
@@ -1713,6 +1727,96 @@ fn view_form_step<'a>(
     .spacing(5)
     .width(Length::FillPortion(3));
 
+    let active_custom_entry = draft
+        .service_slug
+        .as_ref()
+        .and_then(|s| get_custom_icon(s.as_str()));
+    let is_brand_logo = draft
+        .service_slug
+        .as_ref()
+        .and_then(|s| get_brand_icon(s.as_str()))
+        .is_some();
+    let fallback_custom_entry = get_custom_icon(default_icon_slug_for_category(draft.category));
+    let selected_icon_label = if let Some(c) = active_custom_entry {
+        c.label
+    } else if is_brand_logo {
+        "Brand Logo"
+    } else {
+        fallback_custom_entry.map(|c| c.label).unwrap_or("Bills")
+    };
+    let effective_custom_slug = active_custom_entry
+        .map(|c| c.slug)
+        .or_else(|| (!is_brand_logo).then(|| default_icon_slug_for_category(draft.category)));
+
+    let icon_trigger_bg = theme.recessed_well;
+    let icon_trigger_fg = theme.primary_ink;
+    let icon_trigger_border = if draft.icon_picker_open {
+        theme.accent_border()
+    } else {
+        theme.hairline
+    };
+    let icon_trigger_border_w = if draft.icon_picker_open { 1.5 } else { 1.0 };
+    let icon_picker_trigger = column![
+        text("Icon")
+            .size(theme.scale_font(14.0))
+            .font(font_semibold())
+            .color(theme.muted_ink),
+        button(
+            row![
+                brand_icon_widget(
+                    draft.service_slug.as_ref().map(|s| s.as_str()),
+                    draft.category,
+                    draft.brand_color.to_hex().as_str(),
+                    22.0,
+                    theme.spec.is_light,
+                ),
+                text(truncate_text(selected_icon_label, 12))
+                    .size(theme.scale_font(14.0))
+                    .font(font_medium())
+                    .color(theme.primary_ink)
+                    .width(Length::Fill),
+                chevron_svg(
+                    if draft.icon_picker_open {
+                        ChevronDir::Up
+                    } else {
+                        ChevronDir::Down
+                    },
+                    theme.primary_ink,
+                    11.0,
+                ),
+            ]
+            .spacing(8)
+            .align_y(Alignment::Center),
+        )
+        .width(Length::Fill)
+        .height(Length::Fixed(38.0))
+        .padding([6, 10])
+        .style(move |_, status| {
+            let factor = match status {
+                iced::widget::button::Status::Hovered => 0.92,
+                iced::widget::button::Status::Pressed => 0.85,
+                _ => 1.0,
+            };
+            let bg = Color {
+                a: (icon_trigger_bg.a * factor).clamp(0.0, 1.0),
+                ..icon_trigger_bg
+            };
+            iced::widget::button::Style {
+                background: Some(bg.into()),
+                text_color: icon_trigger_fg,
+                border: Border {
+                    color: icon_trigger_border,
+                    width: icon_trigger_border_w,
+                    radius: ctrl_r.into(),
+                },
+                ..Default::default()
+            }
+        })
+        .on_press(Message::AddBillToggleIconPicker),
+    ]
+    .spacing(5)
+    .width(Length::FillPortion(2));
+
     // Color Swatches
     let swatches: [(&'static str, &'static str); 8] = [
         ("#1F1E1C", "Charcoal"),
@@ -1724,7 +1828,7 @@ fn view_form_step<'a>(
         ("#64748B", "Slate"),
         ("#C23B3B", "Crimson"),
     ];
-    let mut swatch_row = row![].spacing(8).align_y(Alignment::Center);
+    let mut swatch_row = row![].spacing(6).align_y(Alignment::Center);
 
     for (hex_s, _label) in swatches {
         let hx = HexColor::parse(hex_s).expect("valid swatch hex");
@@ -1737,16 +1841,16 @@ fn view_form_step<'a>(
         };
         let border_w = if active { 2.5 } else { 1.0 };
         swatch_row = swatch_row.push(
-            button(Space::with_width(24).height(24))
-                .width(Length::Fixed(34.0))
-                .height(Length::Fixed(34.0))
-                .padding(4)
+            button(Space::with_width(22).height(22))
+                .width(Length::Fixed(30.0))
+                .height(Length::Fixed(30.0))
+                .padding(3)
                 .style(move |_, _| iced::widget::button::Style {
                     background: Some(col.into()),
                     border: Border {
                         color: border_col,
                         width: border_w,
-                        radius: 17.0.into(),
+                        radius: 15.0.into(),
                     },
                     ..Default::default()
                 })
@@ -1763,13 +1867,134 @@ fn view_form_step<'a>(
             .align_y(Alignment::Center),
     ]
     .spacing(5)
-    .width(Length::FillPortion(5));
+    .width(Length::FillPortion(4));
 
     form = form.push(
-        row![cat_picker, color_col]
-            .spacing(14)
+        row![cat_picker, icon_picker_trigger, color_col]
+            .spacing(12)
             .align_y(Alignment::Start),
     );
+
+    if draft.icon_picker_open {
+        let mut icon_grid = column![row![
+            text("Choose Icon")
+                .size(theme.scale_font(14.0))
+                .font(font_semibold())
+                .color(theme.primary_ink),
+            Space::with_width(10),
+            container(
+                text(format!("Selected: {selected_icon_label}"))
+                    .size(theme.scale_font(13.0))
+                    .font(font_medium())
+                    .color(theme.primary_ink),
+            )
+            .padding([3, 10])
+            .style({
+                let bg = theme.recessed_well;
+                let border = theme.hairline;
+                move |_| container::Style {
+                    background: Some(bg.into()),
+                    border: Border {
+                        color: border,
+                        width: 1.0,
+                        radius: ctrl_r.into(),
+                    },
+                    ..Default::default()
+                }
+            }),
+            Space::with_width(Length::Fill),
+            button(
+                text("Done")
+                    .size(theme.scale_font(13.0))
+                    .font(font_medium())
+                    .color(theme.primary_ink),
+            )
+            .height(Length::Fixed(30.0))
+            .padding([4, 12])
+            .style(pill_button_style(
+                theme.recessed_well,
+                theme.primary_ink,
+                ctrl_r
+            ))
+            .on_press(Message::AddBillToggleIconPicker),
+        ]
+        .align_y(Alignment::Center)]
+        .spacing(8);
+
+        let tip_bg = if theme.spec.is_light {
+            PAPER
+        } else {
+            GRAPHITE_950
+        };
+        let tip_fg = theme.primary_ink;
+        let tip_border = theme.hairline;
+
+        for chunk in CUSTOM_ICONS.chunks(8) {
+            let mut r = row![].spacing(6);
+            for entry in chunk {
+                let active = effective_custom_slug == Some(entry.slug);
+                let icon_fg = if active {
+                    theme.accent_text()
+                } else {
+                    theme.primary_ink
+                };
+                let tile_btn = button(
+                    container(custom_icon_svg(entry.slug, icon_fg, 20.0))
+                        .width(Length::Fill)
+                        .height(Length::Fixed(36.0))
+                        .center_x(Length::Fill)
+                        .center_y(Length::Fill),
+                )
+                .width(Length::Fill)
+                .height(Length::Fixed(38.0))
+                .padding(0);
+
+                let styled_btn = if active {
+                    tile_btn.style(theme.active_pill_style(ctrl_r))
+                } else {
+                    tile_btn.style(pill_button_style(
+                        theme.recessed_well,
+                        theme.primary_ink,
+                        ctrl_r,
+                    ))
+                }
+                .on_press(Message::AddBillSelectIcon(entry.slug));
+
+                let tip = tooltip(
+                    styled_btn,
+                    container(
+                        text(entry.label)
+                            .size(theme.scale_font(12.0))
+                            .font(font_medium())
+                            .color(tip_fg),
+                    )
+                    .padding([4, 8])
+                    .style(move |_| container::Style {
+                        background: Some(tip_bg.into()),
+                        border: Border {
+                            color: tip_border,
+                            width: 1.0,
+                            radius: 6.0.into(),
+                        },
+                        ..Default::default()
+                    }),
+                    tooltip::Position::Top,
+                );
+                r = r.push(tip);
+            }
+            for _ in chunk.len()..8 {
+                r = r.push(Space::with_width(Length::Fill));
+            }
+            icon_grid = icon_grid.push(r);
+        }
+
+        form = form.push(
+            container(icon_grid)
+                .padding(12)
+                .width(Length::Fill)
+                .style(segmented_well_style(theme, well_r)),
+        );
+    }
 
     // 3. Repeat Schedule & Exact Next Bill Date (shown right below color when not a trial)
     if !draft.is_trial {
@@ -2258,5 +2483,43 @@ mod tests {
         zero_custom.custom_every_input = "0".to_string();
         let err2 = zero_custom.build_subscription(today, now_ts).unwrap_err();
         assert!(err2.contains("between 1 and"));
+    }
+
+    #[test]
+    fn custom_templates_and_icon_picker_assign_and_persist_real_icon_slugs() {
+        let today = IsoDate::parse("2026-12-15").unwrap();
+        let now_ts = IsoTimestamp::parse("2026-12-15T10:00:00Z").unwrap();
+
+        let mut modal = AddBillModalState::new(usd(), today);
+        modal.start_custom(usd(), today);
+        assert!(!modal.draft.icon_picker_open);
+
+        // Templates pre-select matching custom SVG icon slugs
+        modal.draft.apply_real_life_template("rent");
+        assert_eq!(
+            modal.draft.service_slug.as_ref().map(|s| s.as_str()),
+            Some("icon-home")
+        );
+
+        modal.draft.apply_real_life_template("gym");
+        assert_eq!(
+            modal.draft.service_slug.as_ref().map(|s| s.as_str()),
+            Some("icon-dumbbell")
+        );
+
+        // Selecting a custom icon updates service_slug and closes the picker
+        modal.draft.icon_picker_open = true;
+        modal.draft.service_slug = ServiceSlug::parse("icon-bolt").ok();
+        modal.draft.icon_picker_open = false;
+        modal.draft.price_input = "84.50".to_string();
+
+        let saved = modal
+            .draft
+            .build_subscription(today, now_ts)
+            .expect("custom icon bill saves cleanly");
+        assert_eq!(
+            saved.service_slug.as_ref().map(|s| s.as_str()),
+            Some("icon-bolt")
+        );
     }
 }

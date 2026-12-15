@@ -12,11 +12,14 @@ use std::collections::HashMap;
 use std::sync::{Mutex, OnceLock};
 
 use iced::widget::{
-    container, overlay, pick_list, scrollable, shader, slider, svg, text, text_input, toggler,
+    container, overlay, pick_list, scrollable, shader, slider, svg, text_input, toggler,
 };
 use iced::{Border, Color, Element, Font, Length, Padding};
-use subradar_core::catalog::brand_icons::BRAND_ICONS;
+use subradar_core::catalog::brand_icons::{
+    default_icon_slug_for_category, get_custom_icon, BRAND_ICONS, CUSTOM_ICONS,
+};
 use subradar_core::catalog::eclipse_fold::{ECLIPSE_FOLD_SVG_DARK, ECLIPSE_FOLD_SVG_LIGHT};
+use subradar_core::domain::subscription::ServiceCategory;
 
 use crate::glass::pipeline::GlassCardProgram;
 use crate::glass::quality::EffectiveQualityTier;
@@ -29,6 +32,8 @@ use crate::ui::glass_frame::GlassFrame;
 static ECLIPSE_LIGHT_HANDLE: OnceLock<svg::Handle> = OnceLock::new();
 static ECLIPSE_DARK_HANDLE: OnceLock<svg::Handle> = OnceLock::new();
 static BRAND_ICON_CACHE: OnceLock<HashMap<(&'static str, bool), svg::Handle>> = OnceLock::new();
+type CustomTintedCache = OnceLock<Mutex<HashMap<(&'static str, u8, u8, u8), svg::Handle>>>;
+static CUSTOM_TINTED_CACHE: CustomTintedCache = OnceLock::new();
 type ChevronCache = OnceLock<Mutex<HashMap<(u8, u8, u8, u8), svg::Handle>>>;
 static CHEVRON_CACHE: ChevronCache = OnceLock::new();
 
@@ -81,22 +86,6 @@ pub fn font_medium() -> Font {
     Font::DEFAULT
 }
 
-pub fn derive_monogram(name: &str) -> String {
-    let mut chars = name
-        .split_whitespace()
-        .filter_map(|w| w.chars().next())
-        .take(2)
-        .collect::<String>();
-    if chars.is_empty() {
-        chars = name.chars().take(2).collect();
-    }
-    if chars.is_empty() {
-        "S".to_string()
-    } else {
-        chars.to_uppercase()
-    }
-}
-
 pub fn eclipse_fold_svg<'a>(is_light: bool, size: f32) -> svg::Svg<'a> {
     let cache = if is_light {
         &ECLIPSE_LIGHT_HANDLE
@@ -141,10 +130,36 @@ fn brand_icon_cache() -> &'static HashMap<(&'static str, bool), svg::Handle> {
     })
 }
 
+pub fn custom_icon_svg<'a>(slug: &str, color: Color, size: f32) -> svg::Svg<'a> {
+    let entry = get_custom_icon(slug).unwrap_or(&CUSTOM_ICONS[0]);
+    let r = (color.r * 255.0).round().clamp(0.0, 255.0) as u8;
+    let g = (color.g * 255.0).round().clamp(0.0, 255.0) as u8;
+    let b = (color.b * 255.0).round().clamp(0.0, 255.0) as u8;
+    let key = (entry.slug, r, g, b);
+    let cache = CUSTOM_TINTED_CACHE.get_or_init(|| Mutex::new(HashMap::new()));
+    let handle = {
+        let mut guard = cache.lock().expect("custom icon cache");
+        guard
+            .entry(key)
+            .or_insert_with(|| {
+                let hex = format!("#{r:02X}{g:02X}{b:02X}");
+                let raw = format!(
+                    r#"<svg viewBox="{}" xmlns="http://www.w3.org/2000/svg"><path d="{}" fill="{}"/></svg>"#,
+                    entry.view_box, entry.path, hex
+                );
+                svg::Handle::from_memory(raw.into_bytes())
+            })
+            .clone()
+    };
+    svg::Svg::new(handle)
+        .width(Length::Fixed(size))
+        .height(Length::Fixed(size))
+}
+
 pub fn brand_icon_widget<'a>(
     slug: Option<&str>,
+    category: ServiceCategory,
     fallback_hex: &str,
-    fallback_monogram: &str,
     size: f32,
     is_light: bool,
 ) -> Element<'a, Message> {
@@ -157,31 +172,30 @@ pub fn brand_icon_widget<'a>(
         }
     }
 
+    let custom = slug
+        .and_then(get_custom_icon)
+        .or_else(|| get_custom_icon(default_icon_slug_for_category(category)))
+        .unwrap_or(&CUSTOM_ICONS[0]);
+
     let bg = hex_to_color(fallback_hex);
-    let label = fallback_monogram
-        .chars()
-        .take(2)
-        .collect::<String>()
-        .to_uppercase();
-    container(
-        text(label)
-            .size((size * 0.45).max(9.0))
-            .font(font_semibold())
-            .color(PAPER),
-    )
-    .width(Length::Fixed(size))
-    .height(Length::Fixed(size))
-    .center_x(Length::Fixed(size))
-    .center_y(Length::Fixed(size))
-    .style(move |_| container::Style {
-        background: Some(bg.into()),
-        border: Border {
-            radius: (size * 0.25).into(),
+    let bg_lum = 0.2126 * bg.r.powf(2.2) + 0.7152 * bg.g.powf(2.2) + 0.0722 * bg.b.powf(2.2);
+    let fg = if bg_lum > 0.36 { GRAPHITE } else { PAPER };
+    let icon_px = (size * 0.62).round().max(11.0);
+
+    container(custom_icon_svg(custom.slug, fg, icon_px))
+        .width(Length::Fixed(size))
+        .height(Length::Fixed(size))
+        .center_x(Length::Fixed(size))
+        .center_y(Length::Fixed(size))
+        .style(move |_| container::Style {
+            background: Some(bg.into()),
+            border: Border {
+                radius: (size * 0.25).into(),
+                ..Default::default()
+            },
             ..Default::default()
-        },
-        ..Default::default()
-    })
-    .into()
+        })
+        .into()
 }
 
 pub fn glass_card<'a>(

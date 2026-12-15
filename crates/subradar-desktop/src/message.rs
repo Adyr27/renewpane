@@ -83,6 +83,8 @@ pub enum Message {
     AddBillCurrencySearchChanged(String),
     AddBillSelectCurrency(String),
     AddBillSelectCategory(ServiceCategory),
+    AddBillToggleIconPicker,
+    AddBillSelectIcon(&'static str),
     AddBillSelectSchedule(SchedulePreset),
     AddBillCustomEveryChanged(String),
     AddBillCustomUnitSelected(CustomIntervalUnit),

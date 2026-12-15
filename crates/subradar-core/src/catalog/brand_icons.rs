@@ -1,4 +1,6 @@
-//! Auto-generated from Web v1 `src/shared/catalog/brandIcons.ts` (68 official 24x24 SVG paths).
+//! Brand icon registry (87 catalog providers) + 40 pickable custom bill SVG icons.
+
+use crate::domain::subscription::ServiceCategory;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum BrandIconSource {
@@ -13,6 +15,23 @@ pub struct BrandIconEntry {
     pub path: &'static str,
     pub source: BrandIconSource,
     pub official_hex: &'static str,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct CustomIconEntry {
+    pub slug: &'static str,
+    pub label: &'static str,
+    pub category_hint: ServiceCategory,
+    pub view_box: &'static str,
+    pub path: &'static str,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ResolvedIcon {
+    pub slug: &'static str,
+    pub view_box: &'static str,
+    pub path: &'static str,
+    pub official_hex: Option<&'static str>,
 }
 
 pub const BRAND_ICONS: &[BrandIconEntry] = &[
@@ -59,6 +78,13 @@ pub const BRAND_ICONS: &[BrandIconEntry] = &[
         official_hex: "#FA243C",
     },
     BrandIconEntry {
+        slug: "apple-one",
+        view_box: "0 0 24 24",
+        path: "M10.35 12.18c.02 1.84 1.62 2.46 1.64 2.47-.02.04-.26.88-.84 1.73-.51.74-1.03 1.48-1.87 1.5-.82.02-1.08-.48-2.02-.48-.93 0-1.22.47-2 .5-.79.03-1.4-.81-1.92-1.55-1.04-1.51-1.84-4.27-.77-6.13.53-.93 1.49-1.51 2.52-1.52.78-.02 1.53.53 2.02.53.48 0 1.39-.65 2.33-.56.4.02 1.51.16 2.23 1.2-.06.03-1.33.77-1.32 2.31ZM8.82 7.66c.42-.52.71-1.23.64-1.94-.61.03-1.35.4-1.8.92-.4.46-.74 1.19-.64 1.88.68.05 1.39-.35 1.8-.86ZM18.4 6.2h2.45v11.6h-2.55V9.1l-2.65 1.55-.95-1.95 3.7-2.5Z",
+        source: BrandIconSource::Custom,
+        official_hex: "#000000",
+    },
+    BrandIconEntry {
         slug: "apple-tv",
         view_box: "0 0 24 24",
         path: "M20.57 17.735h-1.815l-3.34-9.203h1.633l2.02 5.987c.075.231.273.9.586 2.012l.297-.997.33-1.006 2.094-6.004H24zm-5.344-.066a5.76 5.76 0 0 1-1.55.207c-1.23 0-1.84-.693-1.84-2.087V9.646h-1.063V8.532h1.121V7.081l1.476-.602v2.062h1.707v1.113H13.38v5.805c0 .446.074.75.214.932.14.182.396.264.75.264.207 0 .495-.041.883-.115zm-7.29-5.343c.017 1.764 1.55 2.358 1.567 2.366-.017.042-.248.842-.808 1.658-.487.71-.99 1.418-1.79 1.435-.783.016-1.03-.462-1.93-.462-.89 0-1.17.445-1.913.478-.758.025-1.344-.775-1.838-1.484-.998-1.451-1.765-4.098-.734-5.88.51-.89 1.426-1.451 2.416-1.46.75-.016 1.468.512 1.93.512.461 0 1.327-.627 2.234-.536.38.016 1.452.157 2.136 1.154-.058.033-1.278.743-1.27 2.219M6.468 7.988c.404-.495.685-1.18.61-1.864-.585.025-1.294.388-1.723.883-.38.437-.71 1.138-.619 1.806.652.05 1.328-.338 1.732-.825Z",
@@ -73,6 +99,13 @@ pub const BRAND_ICONS: &[BrandIconEntry] = &[
         official_hex: "#F8991C",
     },
     BrandIconEntry {
+        slug: "backblaze",
+        view_box: "0 0 24 24",
+        path: "M13.2 2C16.8 5.2 19.5 9.2 19.5 13.6C19.5 18.2 16.2 22 11.9 22C7.8 22 4.5 18.7 4.5 14.4C4.5 11.2 6.3 8.4 8.8 6.8C8.4 8.6 9 10.3 10.3 11.2C10.1 8.1 11.3 4.8 13.2 2ZM11.8 13.2C10.4 14.2 9.7 15.6 9.9 17.1C10.2 18.6 11.3 19.5 12.7 19.5C14.2 19.5 15.3 18.2 15.3 16.4C15.3 14.7 14 13.5 11.8 13.2Z",
+        source: BrandIconSource::Custom,
+        official_hex: "#E21F26",
+    },
+    BrandIconEntry {
         slug: "bilibili",
         view_box: "0 0 24 24",
         path: "M17.813 4.653h.854c1.51.054 2.769.578 3.773 1.574 1.004.995 1.524 2.249 1.56 3.76v7.36c-.036 1.51-.556 2.769-1.56 3.773s-2.262 1.524-3.773 1.56H5.333c-1.51-.036-2.769-.556-3.773-1.56S.036 18.858 0 17.347v-7.36c.036-1.511.556-2.765 1.56-3.76 1.004-.996 2.262-1.52 3.773-1.574h.774l-1.174-1.12a1.234 1.234 0 0 1-.373-.906c0-.356.124-.658.373-.907l.027-.027c.267-.249.573-.373.92-.373.347 0 .653.124.92.373L9.653 4.44c.071.071.134.142.187.213h4.267a.836.836 0 0 1 .16-.213l2.853-2.747c.267-.249.573-.373.92-.373.347 0 .662.151.929.4.267.249.391.551.391.907 0 .355-.124.657-.373.906zM5.333 7.24c-.746.018-1.373.276-1.88.773-.506.498-.769 1.13-.786 1.894v7.52c.017.764.28 1.395.786 1.893.507.498 1.134.756 1.88.773h13.334c.746-.017 1.373-.275 1.88-.773.506-.498.769-1.129.786-1.893v-7.52c-.017-.765-.28-1.396-.786-1.894-.507-.497-1.134-.755-1.88-.773zM8 11.107c.373 0 .684.124.933.373.25.249.383.569.4.96v1.173c-.017.391-.15.711-.4.96-.249.25-.56.374-.933.374s-.684-.125-.933-.374c-.25-.249-.383-.569-.4-.96V12.44c0-.373.129-.689.386-.947.258-.257.574-.386.947-.386zm8 0c.373 0 .684.124.933.373.25.249.383.569.4.96v1.173c-.017.391-.15.711-.4.96-.249.25-.56.374-.933.374s-.684-.125-.933-.374c-.25-.249-.383-.569-.4-.96V12.44c.017-.391.15-.711.4-.96.249-.249.56-.373.933-.373Z",
@@ -85,6 +118,13 @@ pub const BRAND_ICONS: &[BrandIconEntry] = &[
         path: "M21.722.296A.964.964 0 0 0 21.018 0H2.982a.959.959 0 0 0-.703.296.96.96 0 0 0-.297.702v12c0 .895.174 1.783.523 2.665.349.88.783 1.66 1.3 2.345.517.68 1.132 1.346 1.848 1.993a21.807 21.807 0 0 0 1.98 1.609c.605.427 1.235.83 1.893 1.212.657.381 1.125.638 1.4.772.276.134.5.241.664.311a.916.916 0 0 0 .814 0c.168-.073.389-.177.667-.311.275-.134.743-.394 1.401-.772a25.305 25.305 0 0 0 1.894-1.212A21.891 21.891 0 0 0 18.348 20c.716-.647 1.33-1.31 1.847-1.993s.949-1.463 1.3-2.345c.35-.879.524-1.767.524-2.665V1.001a.95.95 0 0 0-.297-.705zm-2.325 12.815c0 4.344-7.397 8.087-7.397 8.087V2.57h7.397v10.54z",
         source: BrandIconSource::SimpleIcons,
         official_hex: "#175DDC",
+    },
+    BrandIconEntry {
+        slug: "calm",
+        view_box: "0 0 24 24",
+        path: "M12 2A10 10 0 1 1 12 22A10 10 0 1 1 12 2ZM4.5 12.5V14.5C6.5 12.5 8.5 12.5 10.5 14.5C12.5 16.5 14.5 16.5 16.5 14.5C17.5 13.5 18.3 13.2 19.1 13.5L19.6 11.5C18.6 11.1 17.6 11.4 16.5 12.5C14.5 14.5 12.5 14.5 10.5 12.5C8.5 10.5 6.5 10.5 4.5 12.5Z",
+        source: BrandIconSource::Custom,
+        official_hex: "#1E66D0",
     },
     BrandIconEntry {
         slug: "canva",
@@ -106,6 +146,13 @@ pub const BRAND_ICONS: &[BrandIconEntry] = &[
         path: "M3.5 4.5H8.2L12 9.6L15.8 4.5H20.5L14.3 12L20.5 19.5H15.8L12 14.4L8.2 19.5H3.5L9.7 12L3.5 4.5Z",
         source: BrandIconSource::Custom,
         official_hex: "#0F766E",
+    },
+    BrandIconEntry {
+        slug: "costco",
+        view_box: "0 0 24 24",
+        path: "M11.5 5C7.1 5 3.5 8.1 3.5 12C3.5 15.9 7.1 19 11.5 19H14.5V15.6H11.5C9.1 15.6 7.3 14 7.3 12C7.3 10 9.1 8.4 11.5 8.4H14.5V5H11.5ZM15.8 7.5H21V9.8H15.8V7.5ZM14.8 10.9H20.5V13.1H14.8V10.9ZM15.8 14.2H21V16.5H15.8V14.2Z",
+        source: BrandIconSource::Custom,
+        official_hex: "#E31837",
     },
     BrandIconEntry {
         slug: "crunchyroll",
@@ -157,6 +204,27 @@ pub const BRAND_ICONS: &[BrandIconEntry] = &[
         official_hex: "#58CC02",
     },
     BrandIconEntry {
+        slug: "ea-play",
+        view_box: "0 0 24 24",
+        path: "M4.2 6.5H12.4L11.2 9.1H6.8L6.1 10.7H10.3L9.2 13.1H5.1L4.4 14.9H9.5L8.3 17.5H1.2L4.2 6.5ZM14.6 6.5H17.8L22.5 17.5H19.4L18.4 15.1H13.5L12.5 17.5H9.5L14.6 6.5ZM16.1 9.8L14.4 13H17.6L16.1 9.8Z",
+        source: BrandIconSource::Custom,
+        official_hex: "#FF4747",
+    },
+    BrandIconEntry {
+        slug: "everand",
+        view_box: "0 0 24 24",
+        path: "M5.5 3.5H18.5L16.2 7.2H9.3V10.2H15.8L13.8 13.6H9.3V16.8H18.5L16.2 20.5H5.5V3.5Z",
+        source: BrandIconSource::Custom,
+        official_hex: "#1E7B85",
+    },
+    BrandIconEntry {
+        slug: "expressvpn",
+        view_box: "0 0 24 24",
+        path: "M5 5.5H19L16.8 9H9.2L8.4 10.6H16.2L14.5 13.8H7.2L6.4 15.4H15.8L13.6 18.8H3L5 5.5Z",
+        source: BrandIconSource::Custom,
+        official_hex: "#DA3940",
+    },
+    BrandIconEntry {
         slug: "figma",
         view_box: "0 0 24 24",
         path: "M15.852 8.981h-4.588V0h4.588c2.476 0 4.49 2.014 4.49 4.49s-2.014 4.491-4.49 4.491zM12.735 7.51h3.117c1.665 0 3.019-1.355 3.019-3.019s-1.355-3.019-3.019-3.019h-3.117V7.51zm0 1.471H8.148c-2.476 0-4.49-2.014-4.49-4.49S5.672 0 8.148 0h4.588v8.981zm-4.587-7.51c-1.665 0-3.019 1.355-3.019 3.019s1.354 3.02 3.019 3.02h3.117V1.471H8.148zm4.587 15.019H8.148c-2.476 0-4.49-2.014-4.49-4.49s2.014-4.49 4.49-4.49h4.588v8.98zM8.148 8.981c-1.665 0-3.019 1.355-3.019 3.019s1.355 3.019 3.019 3.019h3.117V8.981H8.148zM8.172 24c-2.489 0-4.515-2.014-4.515-4.49s2.014-4.49 4.49-4.49h4.588v4.441c0 2.503-2.047 4.539-4.563 4.539zm-.024-7.51a3.023 3.023 0 0 0-3.019 3.019c0 1.665 1.365 3.019 3.044 3.019 1.705 0 3.093-1.376 3.093-3.068v-2.97H8.148zm7.704 0h-.098c-2.476 0-4.49-2.014-4.49-4.49s2.014-4.49 4.49-4.49h.098c2.476 0 4.49 2.014 4.49 4.49s-2.014 4.49-4.49 4.49zm-.097-7.509c-1.665 0-3.019 1.355-3.019 3.019s1.355 3.019 3.019 3.019h.098c1.665 0 3.019-1.355 3.019-3.019s-1.355-3.019-3.019-3.019h-.098z",
@@ -176,6 +244,13 @@ pub const BRAND_ICONS: &[BrandIconEntry] = &[
         path: "M10.4 5.2C6.4 5.2 3.2 8.2 3.2 12C3.2 15.8 6.4 18.8 10.4 18.8C13.7 18.8 16.2 16.8 16.6 13.8V11.2H10.4V13.8H13.5C13.1 15.2 11.9 16 10.4 16C8 16 6.2 14.3 6.2 12C6.2 9.7 8 8 10.4 8C11.7 8 12.8 8.5 13.6 9.4L15.7 7.4C14.4 6 12.5 5.2 10.4 5.2ZM18.3 8.1C19.4 9.2 20 10.6 20 12C20 13.4 19.4 14.8 18.3 15.9L19.9 17.5C21.4 16 22.2 14.1 22.2 12C22.2 9.9 21.4 8 19.9 6.5L18.3 8.1Z",
         source: BrandIconSource::Custom,
         official_hex: "#007DFE",
+    },
+    BrandIconEntry {
+        slug: "geforce-now",
+        view_box: "0 0 24 24",
+        path: "M12 4.5C6.8 4.5 2.4 7.7 0.5 12C2.4 16.3 6.8 19.5 12 19.5C17.2 19.5 21.6 16.3 23.5 12C21.6 7.7 17.2 4.5 12 4.5ZM12 17.2C8.2 17.2 5 15 3.4 12C5 9 8.2 6.8 12 6.8C15.8 6.8 19 9 20.6 12C19 15 15.8 17.2 12 17.2ZM10 8.8V15.2L15.8 12L10 8.8Z",
+        source: BrandIconSource::Custom,
+        official_hex: "#76B900",
     },
     BrandIconEntry {
         slug: "github-copilot",
@@ -220,6 +295,13 @@ pub const BRAND_ICONS: &[BrandIconEntry] = &[
         official_hex: "#027E6F",
     },
     BrandIconEntry {
+        slug: "headspace",
+        view_box: "0 0 24 24",
+        path: "M12 2C17.5 2 22 6.5 22 12C22 17.5 17.5 22 12 22C6.5 22 2 17.5 2 12C2 6.5 6.5 2 12 2ZM8.2 9.2A1.1 1.1 0 1 0 8.2 11.4A1.1 1.1 0 1 0 8.2 9.2ZM15.8 9.2A1.1 1.1 0 1 0 15.8 11.4A1.1 1.1 0 1 0 15.8 9.2ZM8.4 13.8C9.2 15.6 10.5 16.4 12 16.4C13.5 16.4 14.8 15.6 15.6 13.8L14.2 13.2C13.6 14.4 12.8 15 12 15C11.2 15 10.4 14.4 9.8 13.2L8.4 13.8Z",
+        source: BrandIconSource::Custom,
+        official_hex: "#F47D31",
+    },
+    BrandIconEntry {
         slug: "hulu",
         view_box: "0 0 24 24",
         path: "M5.5 3.5H9.3V9.7C10.2 8.7 11.6 8.1 13.3 8.1C16.5 8.1 18.5 10.2 18.5 13.6V20.5H14.7V14.2C14.7 12.4 13.7 11.4 12 11.4C10.3 11.4 9.3 12.5 9.3 14.3V20.5H5.5V3.5Z",
@@ -241,6 +323,13 @@ pub const BRAND_ICONS: &[BrandIconEntry] = &[
         official_hex: "#1D4ED8",
     },
     BrandIconEntry {
+        slug: "kindle-unlimited",
+        view_box: "0 0 24 24",
+        path: "M12 6.2C9.8 4.9 6.6 4.5 3.5 5.2V15.5C6.6 14.8 9.8 15.2 12 16.5C14.2 15.2 17.4 14.8 20.5 15.5V5.2C17.4 4.5 14.2 4.9 12 6.2ZM4.8 17.4C8.4 20.2 15.6 20.2 19.2 17.4L18.1 16.1C15.1 18.3 8.9 18.3 5.9 16.1L4.8 17.4Z",
+        source: BrandIconSource::Custom,
+        official_hex: "#FF9900",
+    },
+    BrandIconEntry {
         slug: "linear",
         view_box: "0 0 24 24",
         path: "M2.886 4.18A11.982 11.982 0 0 1 11.99 0C18.624 0 24 5.376 24 12.009c0 3.64-1.62 6.903-4.18 9.105L2.887 4.18ZM1.817 5.626l16.556 16.556c-.524.33-1.075.62-1.65.866L.951 7.277c.247-.575.537-1.126.866-1.65ZM.322 9.163l14.515 14.515c-.71.172-1.443.282-2.195.322L0 11.358a12 12 0 0 1 .322-2.195Zm-.17 4.862 9.823 9.824a12.02 12.02 0 0 1-9.824-9.824Z",
@@ -248,9 +337,23 @@ pub const BRAND_ICONS: &[BrandIconEntry] = &[
         official_hex: "#5E6AD2",
     },
     BrandIconEntry {
+        slug: "linkedin-premium",
+        view_box: "0 0 24 24",
+        path: "M20.447 20.452h-3.554v-5.569c0-1.328-.027-3.037-1.852-3.037-1.853 0-2.136 1.445-2.136 2.939v5.667H9.351V9h3.414v1.561h.046c.477-.9 1.637-1.85 3.37-1.85 3.601 0 4.267 2.37 4.267 5.455v6.286zM5.337 7.433a2.062 2.062 0 0 1-2.063-2.065 2.064 2.064 0 1 1 2.063 2.065zm1.782 13.019H3.555V9h3.564v11.452zM22.225 0H1.771C.792 0 0 .774 0 1.729v20.542C0 23.227.792 24 1.771 24h20.451C23.2 24 24 23.227 24 22.271V1.729C24 .774 23.2 0 22.222 0h.003z",
+        source: BrandIconSource::SimpleIcons,
+        official_hex: "#0A66C2",
+    },
+    BrandIconEntry {
         slug: "max",
         view_box: "0 0 24 24",
         path: "M7.042 16.896H4.414v-3.754H2.708v3.754H.01L0 7.22h2.708v3.6h1.706v-3.6h2.628zm12.043.046C21.795 16.94 24 14.689 24 11.978a4.89 4.89 0 0 0-4.915-4.92c-2.707-.002-4.09 1.991-4.432 2.795.003-1.207-1.187-2.632-2.58-2.634H7.59v9.674l4.181.001c1.686 0 2.886-1.46 2.888-2.713.385.788 1.72 2.762 4.427 2.76zm-7.665-3.936c.387 0 .692.382.692.817 0 .435-.305.817-.692.817h-1.33v-1.634zm.005-3.633c.387 0 .692.382.692.817 0 .436-.305.818-.692.818h-1.33V9.373zm1.77 2.607c.305-.039.813-.387.992-.61-.063.276-.068 1.074.006 1.35-.204-.314-.688-.701-.998-.74zm3.43 0a2.462 2.462 0 1 1 4.924 0 2.462 2.462 0 0 1-4.925 0zm2.462 1.936a1.936 1.936 0 1 0 0-3.872 1.936 1.936 0 0 0 0 3.872Z",
+        source: BrandIconSource::SimpleIcons,
+        official_hex: "#000000",
+    },
+    BrandIconEntry {
+        slug: "medium",
+        view_box: "0 0 24 24",
+        path: "M13.54 12a6.8 6.8 0 01-6.77 6.82A6.8 6.8 0 010 12a6.8 6.8 0 016.77-6.82A6.8 6.8 0 0113.54 12zM20.96 12c0 3.54-1.51 6.42-3.38 6.42-1.87 0-3.39-2.88-3.39-6.42s1.52-6.42 3.39-6.42 3.38 2.88 3.38 6.42M24 12c0 3.17-.53 5.75-1.19 5.75-.66 0-1.19-2.58-1.19-5.75s.53-5.75 1.19-5.75C23.47 6.25 24 8.83 24 12z",
         source: BrandIconSource::SimpleIcons,
         official_hex: "#000000",
     },
@@ -267,6 +370,13 @@ pub const BRAND_ICONS: &[BrandIconEntry] = &[
         path: "M12.6 3.5C15.8 6.4 17.7 10.1 17.6 14.3H12.9C13.4 10.6 13.3 7 12.6 3.5ZM10.8 5.8C11.4 8.7 11.4 11.6 10.9 14.3H5.2C6.4 10.9 8.3 8 10.8 5.8ZM3.5 15.6H20.5L18.7 18.2H5.3L3.5 15.6ZM2.8 19.6C4.4 18.7 6 18.7 7.6 19.6C9.2 20.5 10.8 20.5 12.4 19.6C14 18.7 15.6 18.7 17.2 19.6C18.5 20.3 19.9 20.4 21.2 19.8V21.3C19.8 21.9 18.2 21.8 16.6 21C15.2 20.2 13.8 20.2 12.4 21C10.8 21.9 9.2 21.9 7.6 21C6.2 20.2 4.8 20.2 3.4 21L2.8 19.6Z",
         source: BrandIconSource::Custom,
         official_hex: "#181715",
+    },
+    BrandIconEntry {
+        slug: "mullvad",
+        view_box: "0 0 24 24",
+        path: "M12 4C7.6 4 4 7.6 4 12V14.5H20V12C20 7.6 16.4 4 12 4ZM12 6.2C13.3 6.2 14.4 7.3 14.4 8.6C14.4 9.9 13.3 11 12 11C10.7 11 9.6 9.9 9.6 8.6C9.6 7.3 10.7 6.2 12 6.2ZM2.5 15.8H21.5V18H19.4C18.6 19.8 16.8 21 14.8 21H9.2C7.2 21 5.4 19.8 4.6 18H2.5V15.8Z",
+        source: BrandIconSource::Custom,
+        official_hex: "#294D73",
     },
     BrandIconEntry {
         slug: "nba-league-pass",
@@ -339,6 +449,13 @@ pub const BRAND_ICONS: &[BrandIconEntry] = &[
         official_hex: "#000000",
     },
     BrandIconEntry {
+        slug: "pcloud",
+        view_box: "0 0 24 24",
+        path: "M18.6 10.4C18.1 6.8 15 4 11.3 4C7.9 4 5.1 6.3 4.3 9.5C2.4 10 1 11.8 1 13.9C1 16.4 3 18.5 5.6 18.5H18.2C20.9 18.5 23 16.4 23 13.8C23 11.5 21.1 9.6 18.6 10.4ZM9.5 9.5H12.2C14.1 9.5 15.5 10.8 15.5 12.6C15.5 14.4 14.1 15.7 12.2 15.7H11.2V17.5H9.5V9.5ZM11.2 11.2V14H12.1C13.1 14 13.8 13.4 13.8 12.6C13.8 11.8 13.1 11.2 12.1 11.2H11.2Z",
+        source: BrandIconSource::Custom,
+        official_hex: "#00B6D6",
+    },
+    BrandIconEntry {
         slug: "perplexity",
         view_box: "0 0 24 24",
         path: "M22.3977 7.0896h-2.3106V.0676l-7.5094 6.3542V.1577h-1.1554v6.1966L4.4904 0v7.0896H1.6023v10.3976h2.8882V24l6.932-6.3591v6.2005h1.1554v-6.0469l6.9318 6.1807v-6.4879h2.8882V7.0896zm-3.4657-4.531v4.531h-5.355l5.355-4.531zm-13.2862.0676 4.8691 4.4634H5.6458V2.6262zM2.7576 16.332V8.245h7.8476l-6.1149 6.1147v1.9723H2.7576zm2.8882 5.0404v-3.8852h.0001v-2.6488l5.7763-5.7764v7.0111l-5.7764 5.2993zm12.7086.0248-5.7766-5.1509V9.0618l5.7766 5.7766v6.5588zm2.8882-5.0652h-1.733v-1.9723L13.3948 8.245h7.8478v8.087z",
@@ -381,6 +498,13 @@ pub const BRAND_ICONS: &[BrandIconEntry] = &[
         official_hex: "#F26207",
     },
     BrandIconEntry {
+        slug: "roblox",
+        view_box: "0 0 24 24",
+        path: "M6.6 1.5L22.5 6.6L17.4 22.5L1.5 17.4ZM10.5 9.1L9.1 13.5L13.5 14.9L14.9 10.5Z",
+        source: BrandIconSource::Custom,
+        official_hex: "#000000",
+    },
+    BrandIconEntry {
         slug: "sky-fiber",
         view_box: "0 0 24 24",
         path: "M6.8 18.5C4.4 18.5 2.5 16.6 2.5 14.2C2.5 12.1 4 10.3 6 9.9C6.8 7.1 9.4 5.2 12.4 5.2C15.9 5.2 18.8 7.9 19 11.4C20.4 11.9 21.5 13.2 21.5 14.8C21.5 16.8 19.9 18.5 17.8 18.5H6.8ZM10.5 11.5L13.8 11.5L11.2 16L14.5 16L10.2 16.8L11.9 13.5L9.2 13.5L10.5 11.5Z",
@@ -409,11 +533,25 @@ pub const BRAND_ICONS: &[BrandIconEntry] = &[
         official_hex: "#1ED760",
     },
     BrandIconEntry {
+        slug: "starlink",
+        view_box: "0 0 24 24",
+        path: "M2.5 18.5C5.2 12.4 10.8 7.5 19.5 5.2L21 7.2C13.6 9.5 8.8 13.8 6.4 19.5L2.5 18.5ZM18.5 2L19.6 4.8L22.4 5.9L19.6 7L18.5 9.8L17.4 7L14.6 5.9L17.4 4.8L18.5 2ZM9.2 12.8L16.8 20.5H13.4L7.4 14.3L9.2 12.8Z",
+        source: BrandIconSource::Custom,
+        official_hex: "#000000",
+    },
+    BrandIconEntry {
         slug: "strava",
         view_box: "0 0 24 24",
         path: "M15.387 17.944l-2.089-4.116h-3.065L15.387 24l5.15-10.172h-3.066m-7.008-5.599l2.836 5.598h4.172L10.463 0l-7 13.828h4.169",
         source: BrandIconSource::SimpleIcons,
         official_hex: "#FC4C02",
+    },
+    BrandIconEntry {
+        slug: "surfshark",
+        view_box: "0 0 24 24",
+        path: "M14.8 3.2C10.2 5.4 7.3 9.7 7.1 14.5C9.7 13.7 12.6 13.7 15.2 14.6C14.3 10.7 14.2 6.8 14.8 3.2ZM3.2 17.5C6.1 15.6 9.3 15.6 12.2 17.4C14.8 19 17.8 19 20.8 17.3V20C17.8 21.5 14.8 21.5 12.2 19.9C9.3 18.1 6.1 18.1 3.2 20V17.5Z",
+        source: BrandIconSource::Custom,
+        official_hex: "#1E90FF",
     },
     BrandIconEntry {
         slug: "tidal",
@@ -437,6 +575,13 @@ pub const BRAND_ICONS: &[BrandIconEntry] = &[
         official_hex: "#9146FF",
     },
     BrandIconEntry {
+        slug: "uber-one",
+        view_box: "0 0 24 24",
+        path: "M12 2A10 10 0 1 1 12 22A10 10 0 1 1 12 2ZM12 5.2A6.8 6.8 0 1 0 12 18.8A6.8 6.8 0 1 0 12 5.2ZM10.8 8H13.2V16H10.8V10.1H9.4V8.5L10.8 8Z",
+        source: BrandIconSource::Custom,
+        official_hex: "#000000",
+    },
+    BrandIconEntry {
         slug: "vercel",
         view_box: "0 0 24 24",
         path: "m12 1.608 12 20.784H0Z",
@@ -456,6 +601,20 @@ pub const BRAND_ICONS: &[BrandIconEntry] = &[
         path: "M3 4.5H7.7L12 13.2L16.3 4.5H21L13.6 19.5H10.4L3 4.5ZM10.4 4.5H13.6L12 7.8L10.4 4.5Z",
         source: BrandIconSource::Custom,
         official_hex: "#E11D48",
+    },
+    BrandIconEntry {
+        slug: "walmart-plus",
+        view_box: "0 0 24 24",
+        path: "M12 2C12.9 2 13.5 2.7 13.5 3.5V7.5C13.5 8.3 12.9 9 12 9C11.1 9 10.5 8.3 10.5 7.5V3.5C10.5 2.7 11.1 2 12 2ZM12 15C12.9 15 13.5 15.7 13.5 16.5V20.5C13.5 21.3 12.9 22 12 22C11.1 22 10.5 21.3 10.5 20.5V16.5C10.5 15.7 11.1 15 12 15ZM20.66 7C21.11 7.78 20.84 8.7 20.15 9.1L16.69 11.1C16 11.5 15.08 11.28 14.63 10.5C14.18 9.72 14.45 8.8 15.14 8.4L18.6 6.4C19.29 6 20.21 6.22 20.66 7ZM9.37 13.5C9.82 14.28 9.55 15.2 8.86 15.6L5.4 17.6C4.71 18 3.79 17.78 3.34 17C2.89 16.22 3.16 15.3 3.85 14.9L7.31 12.9C8 12.5 8.92 12.72 9.37 13.5ZM3.34 7C3.79 6.22 4.71 6 5.4 6.4L8.86 8.4C9.55 8.8 9.82 9.72 9.37 10.5C8.92 11.28 8 11.5 7.31 11.1L3.85 9.1C3.16 8.7 2.89 7.78 3.34 7ZM14.63 13.5C15.08 12.72 16 12.5 16.69 12.9L20.15 14.9C20.84 15.3 21.11 16.22 20.66 17C20.21 17.78 19.29 18 18.6 17.6L15.14 15.6C14.45 15.2 14.18 14.28 14.63 13.5Z",
+        source: BrandIconSource::Custom,
+        official_hex: "#0071CE",
+    },
+    BrandIconEntry {
+        slug: "x-premium",
+        view_box: "0 0 24 24",
+        path: "M18.901 1.153h3.68l-8.04 9.19L24 22.846h-7.406l-5.8-7.584-6.638 7.584H.474l8.6-9.83L0 1.154h7.594l5.243 6.932ZM17.61 20.644h2.039L6.486 3.24H4.298Z",
+        source: BrandIconSource::SimpleIcons,
+        official_hex: "#000000",
     },
     BrandIconEntry {
         slug: "xbox-game-pass",
@@ -487,13 +646,345 @@ pub const BRAND_ICONS: &[BrandIconEntry] = &[
     },
 ];
 
+pub const CUSTOM_ICONS: &[CustomIconEntry] = &[
+    // Home & Bills
+    CustomIconEntry {
+        slug: "icon-home",
+        label: "Home",
+        category_hint: ServiceCategory::Housing,
+        view_box: "0 0 24 24",
+        path: "M12 3L3 10.5V21H9.5V15H14.5V21H21V10.5L12 3Z",
+    },
+    CustomIconEntry {
+        slug: "icon-building",
+        label: "Condo / Office",
+        category_hint: ServiceCategory::Housing,
+        view_box: "0 0 24 24",
+        path: "M5 3H19V21H14V17H10V21H5V3ZM8 6V8.5H10.5V6H8ZM13.5 6V8.5H16V6H13.5ZM8 10.5V13H10.5V10.5H8ZM13.5 10.5V13H16V10.5H13.5Z",
+    },
+    CustomIconEntry {
+        slug: "icon-bolt",
+        label: "Electricity",
+        category_hint: ServiceCategory::Utilities,
+        view_box: "0 0 24 24",
+        path: "M13.5 2L4.5 13.5H11.5L10.5 22L19.5 10.5H12.5L13.5 2Z",
+    },
+    CustomIconEntry {
+        slug: "icon-droplet",
+        label: "Water",
+        category_hint: ServiceCategory::Utilities,
+        view_box: "0 0 24 24",
+        path: "M12 2.5C12 2.5 5.5 10 5.5 14.5C5.5 18.1 8.4 21 12 21C15.6 21 18.5 18.1 18.5 14.5C18.5 10 12 2.5 12 2.5ZM9.2 15.8C8.6 15.2 8.4 14.2 8.6 13.2L10 13.6C9.9 14.2 10 14.7 10.3 15C10.6 15.3 11 15.5 11.5 15.6L11.2 17C10.4 16.9 9.7 16.4 9.2 15.8Z",
+    },
+    CustomIconEntry {
+        slug: "icon-flame",
+        label: "Gas / Heating",
+        category_hint: ServiceCategory::Utilities,
+        view_box: "0 0 24 24",
+        path: "M13 2.5C16.2 5.4 18.5 8.8 18.5 13C18.5 17.4 15.6 21 12 21C8.4 21 5.5 17.5 5.5 13.2C5.5 10.5 6.9 8.1 9 6.6C8.7 8.2 9.2 9.7 10.3 10.5C10.1 7.8 11.3 4.9 13 2.5Z",
+    },
+    CustomIconEntry {
+        slug: "icon-wifi",
+        label: "Internet / Wi-Fi",
+        category_hint: ServiceCategory::Telecom,
+        view_box: "0 0 24 24",
+        path: "M12 18.2A1.8 1.8 0 1 1 12 21.8A1.8 1.8 0 1 1 12 18.2ZM7.4 15.4C9.9 12.9 14.1 12.9 16.6 15.4L15 17C13.3 15.3 10.7 15.3 9 17L7.4 15.4ZM4.5 12.5C8.6 8.4 15.4 8.4 19.5 12.5L17.9 14.1C14.6 10.8 9.4 10.8 6.1 14.1L4.5 12.5ZM1.6 9.6C7.3 3.9 16.7 3.9 22.4 9.6L20.8 11.2C15.9 6.3 8.1 6.3 3.2 11.2L1.6 9.6Z",
+    },
+    CustomIconEntry {
+        slug: "icon-phone",
+        label: "Mobile / Phone",
+        category_hint: ServiceCategory::Telecom,
+        view_box: "0 0 24 24",
+        path: "M7.5 2H16.5C17.6 2 18.5 2.9 18.5 4V20C18.5 21.1 17.6 22 16.5 22H7.5C6.4 22 5.5 21.1 5.5 20V4C5.5 2.9 6.4 2 7.5 2ZM7.5 4.8V17.8H16.5V4.8H7.5ZM11 19.2V20.6H13V19.2H11Z",
+    },
+    CustomIconEntry {
+        slug: "icon-trash",
+        label: "Waste / HOA",
+        category_hint: ServiceCategory::Utilities,
+        view_box: "0 0 24 24",
+        path: "M9 3H15L16 4.5H20V6.8H4V4.5H8L9 3ZM5.5 8.2H18.5L17.4 20.2C17.3 21.2 16.5 22 15.4 22H8.6C7.5 22 6.7 21.2 6.6 20.2L5.5 8.2ZM9 10.8V18.8H11V10.8H9ZM13 10.8V18.8H15V10.8H13Z",
+    },
+    // Health & Fitness
+    CustomIconEntry {
+        slug: "icon-dumbbell",
+        label: "Gym",
+        category_hint: ServiceCategory::Fitness,
+        view_box: "0 0 24 24",
+        path: "M6 6H8.5V10.7H15.5V6H18V18H15.5V13.3H8.5V18H6V6ZM2.5 8.2H5V15.8H2.5V8.2ZM19 8.2H21.5V15.8H19V8.2Z",
+    },
+    CustomIconEntry {
+        slug: "icon-heart",
+        label: "Health",
+        category_hint: ServiceCategory::Fitness,
+        view_box: "0 0 24 24",
+        path: "M12 21.2L10.55 19.9C5.4 15.2 2 12.1 2 8.4C2 5.3 4.4 3 7.5 3C9.2 3 10.9 3.8 12 5.1C13.1 3.8 14.8 3 16.5 3C19.6 3 22 5.3 22 8.4C22 12.1 18.6 15.2 13.45 19.9L12 21.2Z",
+    },
+    CustomIconEntry {
+        slug: "icon-pill",
+        label: "Medicine",
+        category_hint: ServiceCategory::Fitness,
+        view_box: "0 0 24 24",
+        path: "M14.8 3.2C16.7 1.3 19.8 1.3 21.7 3.2C23.6 5.1 23.6 8.2 21.7 10.1L16.3 15.5L9.4 8.6L14.8 3.2ZM7.9 10.1L14.8 17L10.1 21.7C8.2 23.6 5.1 23.6 3.2 21.7C1.3 19.8 1.3 16.7 3.2 14.8L7.9 10.1ZM6.5 14.6L5.1 16C4.2 16.9 4.2 18.4 5.1 19.3C6 20.2 7.5 20.2 8.4 19.3L9.8 17.9L6.5 14.6Z",
+    },
+    CustomIconEntry {
+        slug: "icon-stethoscope",
+        label: "Clinic / Dental",
+        category_hint: ServiceCategory::Fitness,
+        view_box: "0 0 24 24",
+        path: "M6.5 3H8.5V9.5C8.5 11.4 10.1 13 12 13C13.9 13 15.5 11.4 15.5 9.5V3H17.5V9.5C17.5 12.2 15.5 14.4 13 14.9V17.5C13 18.9 14.1 20 15.5 20C16.9 20 18 18.9 18 17.5V15.3C16.8 14.9 16 13.8 16 12.5C16 10.8 17.3 9.5 19 9.5C20.7 9.5 22 10.8 22 12.5C22 13.8 21.2 14.9 20 15.3V17.5C20 20 18 22 15.5 22C13 22 11 20 11 17.5V14.9C8.5 14.4 6.5 12.2 6.5 9.5V3ZM19 11.2A1.3 1.3 0 1 0 19 13.8A1.3 1.3 0 1 0 19 11.2Z",
+    },
+    CustomIconEntry {
+        slug: "icon-bicycle",
+        label: "Cycling / Sport",
+        category_hint: ServiceCategory::Fitness,
+        view_box: "0 0 24 24",
+        path: "M5.5 13A4 4 0 1 0 5.5 21A4 4 0 1 0 5.5 13ZM5.5 15.2A1.8 1.8 0 1 1 5.5 18.8A1.8 1.8 0 1 1 5.5 15.2ZM18.5 13A4 4 0 1 0 18.5 21A4 4 0 1 0 18.5 13ZM18.5 15.2A1.8 1.8 0 1 1 18.5 18.8A1.8 1.8 0 1 1 18.5 15.2ZM14 5H17.2V7H15.4L17 11.2L19.2 16.5L17.4 17.3L15.6 13H10.8L8.4 17.3L6.6 16.3L9.4 11.3L7.8 8H6V6H10.5L11.6 8.5H14.5L13.6 6.2L14 5Z",
+    },
+    // Transport
+    CustomIconEntry {
+        slug: "icon-car",
+        label: "Car / Parking",
+        category_hint: ServiceCategory::Transport,
+        view_box: "0 0 24 24",
+        path: "M5.5 11L7.3 5.8C7.7 4.7 8.7 4 9.9 4H14.1C15.3 4 16.3 4.7 16.7 5.8L18.5 11H19.5C20.6 11 21.5 11.9 21.5 13V18.5H19.5V20.5H17V18.5H7V20.5H4.5V18.5H2.5V13C2.5 11.9 3.4 11 4.5 11H5.5ZM7.6 10.5H16.4L15 6.4C14.8 6 14.4 5.8 14 5.8H10C9.6 5.8 9.2 6 9 6.4L7.6 10.5ZM5.5 13.5A1.5 1.5 0 1 0 5.5 16.5A1.5 1.5 0 1 0 5.5 13.5ZM18.5 13.5A1.5 1.5 0 1 0 18.5 16.5A1.5 1.5 0 1 0 18.5 13.5Z",
+    },
+    CustomIconEntry {
+        slug: "icon-fuel",
+        label: "Gas / Fuel",
+        category_hint: ServiceCategory::Transport,
+        view_box: "0 0 24 24",
+        path: "M4.5 4C4.5 2.9 5.4 2 6.5 2H13.5C14.6 2 15.5 2.9 15.5 4V12H17C18.1 12 19 12.9 19 14V18.5C19 19.1 19.4 19.5 20 19.5C20.6 19.5 21 19.1 21 18.5V10.5L18.2 7.7L19.6 6.3L22.5 9.2C22.8 9.5 23 10 23 10.5V18.5C23 20.2 21.7 21.5 20 21.5C18.3 21.5 17 20.2 17 18.5V14H15.5V21H4.5V4ZM7 5V10H13V5H7Z",
+    },
+    CustomIconEntry {
+        slug: "icon-bus",
+        label: "Transit",
+        category_hint: ServiceCategory::Transport,
+        view_box: "0 0 24 24",
+        path: "M6 3H18C19.7 3 21 4.3 21 6V17C21 18.1 20.3 19.1 19.3 19.5V21.5H16.8V20H7.2V21.5H4.7V19.5C3.7 19.1 3 18.1 3 17V6C3 4.3 4.3 3 6 3ZM5.5 7V13H18.5V7H5.5ZM6.5 15.2A1.3 1.3 0 1 0 6.5 17.8A1.3 1.3 0 1 0 6.5 15.2ZM17.5 15.2A1.3 1.3 0 1 0 17.5 17.8A1.3 1.3 0 1 0 17.5 15.2Z",
+    },
+    CustomIconEntry {
+        slug: "icon-plane",
+        label: "Travel",
+        category_hint: ServiceCategory::Transport,
+        view_box: "0 0 24 24",
+        path: "M21 16V14L13 9V3.5C13 2.7 12.3 2 11.5 2C10.7 2 10 2.7 10 3.5V9L2 14V16L10 13.5V19L8 20.5V22L11.5 21L15 22V20.5L13 19V13.5L21 16Z",
+    },
+    // Food & Shopping
+    CustomIconEntry {
+        slug: "icon-shopping-bag",
+        label: "Shopping",
+        category_hint: ServiceCategory::Shopping,
+        view_box: "0 0 24 24",
+        path: "M7 7V6C7 3.2 9.2 1 12 1C14.8 1 17 3.2 17 6V7H20C20.6 7 21 7.4 21 8V20C21 21.1 20.1 22 19 22H5C3.9 22 3 21.1 3 20V8C3 7.4 3.4 7 4 7H7ZM9.2 7H14.8V6C14.8 4.5 13.5 3.2 12 3.2C10.5 3.2 9.2 4.5 9.2 6V7ZM8.5 10.5V12.5H10.5V10.5H8.5ZM13.5 10.5V12.5H15.5V10.5H13.5Z",
+    },
+    CustomIconEntry {
+        slug: "icon-cart",
+        label: "Groceries",
+        category_hint: ServiceCategory::Shopping,
+        view_box: "0 0 24 24",
+        path: "M2 2.5H5.4L6.2 5.5H21.2C21.8 5.5 22.3 6.1 22.1 6.7L19.8 14.2C19.6 14.9 19 15.4 18.2 15.4H8.1L7.3 17H19.5V18.8H6.5C5.4 18.8 4.6 17.7 5 16.6L6.1 14.2L3.8 4.5H2V2.5ZM8.5 22.4A1.5 1.5 0 1 1 8.5 19.4A1.5 1.5 0 1 1 8.5 22.4ZM18.5 22.4A1.5 1.5 0 1 1 18.5 19.4A1.5 1.5 0 1 1 18.5 22.4Z",
+    },
+    CustomIconEntry {
+        slug: "icon-utensils",
+        label: "Dining / Meal",
+        category_hint: ServiceCategory::Shopping,
+        view_box: "0 0 24 24",
+        path: "M6.5 2V9.2C6.5 10.7 7.6 11.9 9 12.2V22H11V12.2C12.4 11.9 13.5 10.7 13.5 9.2V2H11.8V8.5H10.8V2H9.2V8.5H8.2V2H6.5ZM16.5 7.5C16.5 4.2 18.2 2 20.5 2V22H18.3V13.5H16.5V7.5Z",
+    },
+    CustomIconEntry {
+        slug: "icon-coffee",
+        label: "Coffee / Cafe",
+        category_hint: ServiceCategory::Shopping,
+        view_box: "0 0 24 24",
+        path: "M4 9H17.5V13.8C17.5 17 14.9 19.5 11.7 19.5H9.8C6.6 19.5 4 17 4 13.8V9ZM17.5 10.5H19.2C20.5 10.5 21.5 11.5 21.5 12.8C21.5 14.1 20.5 15.1 19.2 15.1H17.5V13.4H19C19.5 13.4 19.8 13.1 19.8 12.8C19.8 12.5 19.5 12.2 19 12.2H17.5V10.5ZM2.5 20.8H19V22.5H2.5V20.8ZM8 3.5H9.8V7H8V3.5ZM12 2.5H13.8V7H12V2.5Z",
+    },
+    // Entertainment & Media
+    CustomIconEntry {
+        slug: "icon-tv",
+        label: "TV / Streaming",
+        category_hint: ServiceCategory::Streaming,
+        view_box: "0 0 24 24",
+        path: "M3 4H21C22.1 4 23 4.9 23 6V16.5C23 17.6 22.1 18.5 21 18.5H14V20.2H17V22H7V20.2H10V18.5H3C1.9 18.5 1 17.6 1 16.5V6C1 4.9 1.9 4 3 4ZM3.2 6.2V16.3H20.8V6.2H3.2ZM10 8.5V14L15 11.25L10 8.5Z",
+    },
+    CustomIconEntry {
+        slug: "icon-film",
+        label: "Movies",
+        category_hint: ServiceCategory::Streaming,
+        view_box: "0 0 24 24",
+        path: "M3 5C3 3.9 3.9 3 5 3H19C20.1 3 21 3.9 21 5V19C21 20.1 20.1 21 19 21H5C3.9 21 3 20.1 3 19V5ZM5 5.5V8H7.5V5.5H5ZM16.5 5.5V8H19V5.5H16.5ZM5 10.5V13.5H7.5V10.5H5ZM16.5 10.5V13.5H19V10.5H16.5ZM5 16V18.5H7.5V16H5ZM16.5 16V18.5H19V16H16.5ZM9.8 5.5V11H14.2V5.5H9.8ZM9.8 13V18.5H14.2V13H9.8Z",
+    },
+    CustomIconEntry {
+        slug: "icon-music",
+        label: "Music",
+        category_hint: ServiceCategory::Music,
+        view_box: "0 0 24 24",
+        path: "M10 3.5L20 2V15.5C20 17.4 18.4 19 16.5 19C14.6 19 13 17.4 13 15.5C13 13.6 14.6 12 16.5 12C17.1 12 17.7 12.2 18.2 12.5V6.6L11.8 7.6V17.5C11.8 19.4 10.2 21 8.3 21C6.4 21 4.8 19.4 4.8 17.5C4.8 15.6 6.4 14 8.3 14C8.9 14 9.5 14.2 10 14.5V3.5Z",
+    },
+    CustomIconEntry {
+        slug: "icon-headphones",
+        label: "Audio / Podcast",
+        category_hint: ServiceCategory::Music,
+        view_box: "0 0 24 24",
+        path: "M12 3C7 3 3 7 3 12V19C3 20.1 3.9 21 5 21H7.5V13.5H5.2V12C5.2 8.2 8.2 5.2 12 5.2C15.8 5.2 18.8 8.2 18.8 12V13.5H16.5V21H19C20.1 21 21 20.1 21 19V12C21 7 17 3 12 3Z",
+    },
+    CustomIconEntry {
+        slug: "icon-gamepad",
+        label: "Gaming",
+        category_hint: ServiceCategory::Gaming,
+        view_box: "0 0 24 24",
+        path: "M6 7H18C20.2 7 22 8.8 22 11V16.5C22 18.4 20.4 19.8 18.6 19.4L15.4 16.5H8.6L5.4 19.4C3.6 19.8 2 18.4 2 16.5V11C2 8.8 3.8 7 6 7ZM6 9.5V11.2H4.3V12.8H6V14.5H7.6V12.8H9.3V11.2H7.6V9.5H6ZM15.5 10A1.2 1.2 0 1 0 15.5 12.4A1.2 1.2 0 1 0 15.5 10ZM18 12.5A1.2 1.2 0 1 0 18 14.9A1.2 1.2 0 1 0 18 12.5Z",
+    },
+    CustomIconEntry {
+        slug: "icon-newspaper",
+        label: "News",
+        category_hint: ServiceCategory::News,
+        view_box: "0 0 24 24",
+        path: "M2 4H17.5V18C17.5 18.6 18 19 18.5 19C19 19 19.5 18.6 19.5 18V7.5H21.5V18C21.5 19.7 20.2 21 18.5 21H4.5C3.1 21 2 19.9 2 18.5V4ZM4.8 6.8V11.4H11.2V6.8H4.8ZM12.8 7V9H15.2V7H12.8ZM12.8 10.2V12.2H15.2V10.2H12.8ZM4.8 13.4V15.2H15.2V13.4H4.8ZM4.8 16.4V18.2H13V16.4H4.8Z",
+    },
+    CustomIconEntry {
+        slug: "icon-book",
+        label: "Books / Reading",
+        category_hint: ServiceCategory::News,
+        view_box: "0 0 24 24",
+        path: "M12 5.5C9.6 4.2 6.2 3.8 2.5 4.6V18.6C6.2 17.8 9.6 18.2 12 19.6C14.4 18.2 17.8 17.8 21.5 18.6V4.6C17.8 3.8 14.4 4.2 12 5.5ZM11 16.9C8.9 16 6.5 15.8 4.5 16.2V6.4C6.5 6 8.9 6.2 11 7.1V16.9ZM19.5 16.2C17.5 15.8 15.1 16 13 16.9V7.1C15.1 6.2 17.5 6 19.5 6.4V16.2Z",
+    },
+    // Work, Tech & Security
+    CustomIconEntry {
+        slug: "icon-laptop",
+        label: "Software / Work",
+        category_hint: ServiceCategory::Productivity,
+        view_box: "0 0 24 24",
+        path: "M4 5C4 3.9 4.9 3 6 3H18C19.1 3 20 3.9 20 5V15H4V5ZM6 5.2V13H18V5.2H6ZM1.5 16.8H22.5V18.2C22.5 19.3 21.6 20.2 20.5 20.2H3.5C2.4 20.2 1.5 19.3 1.5 18.2V16.8Z",
+    },
+    CustomIconEntry {
+        slug: "icon-cloud",
+        label: "Cloud Storage",
+        category_hint: ServiceCategory::Cloud,
+        view_box: "0 0 24 24",
+        path: "M6.5 19C3.7 19 1.5 16.8 1.5 14C1.5 11.5 3.3 9.4 5.7 9C6.6 5.8 9.5 3.5 13 3.5C17 3.5 20.3 6.6 20.5 10.6C22.1 11.2 23.2 12.7 23.2 14.5C23.2 17 21.2 19 18.7 19H6.5Z",
+    },
+    CustomIconEntry {
+        slug: "icon-shield",
+        label: "Insurance",
+        category_hint: ServiceCategory::Insurance,
+        view_box: "0 0 24 24",
+        path: "M12 2L4 5.5V11.5C4 16.8 7.4 21.3 12 22.8C16.6 21.3 20 16.8 20 11.5V5.5L12 2ZM10.4 13.8L7.9 11.3L6.5 12.7L10.4 16.6L17.5 9.5L16.1 8.1L10.4 13.8Z",
+    },
+    CustomIconEntry {
+        slug: "icon-lock",
+        label: "VPN / Security",
+        category_hint: ServiceCategory::Cloud,
+        view_box: "0 0 24 24",
+        path: "M7 10V7.5C7 4.7 9.2 2.5 12 2.5C14.8 2.5 17 4.7 17 7.5V10H18.5C19.6 10 20.5 10.9 20.5 12V20C20.5 21.1 19.6 22 18.5 22H5.5C4.4 22 3.5 21.1 3.5 20V12C3.5 10.9 4.4 10 5.5 10H7ZM9.2 10H14.8V7.5C14.8 5.9 13.5 4.7 12 4.7C10.5 4.7 9.2 5.9 9.2 7.5V10ZM12 13.8A1.7 1.7 0 1 0 12 17.2A1.7 1.7 0 1 0 12 13.8Z",
+    },
+    CustomIconEntry {
+        slug: "icon-sparkles",
+        label: "AI / Tools",
+        category_hint: ServiceCategory::Ai,
+        view_box: "0 0 24 24",
+        path: "M11 2L13.1 8.4L19.5 10.5L13.1 12.6L11 19L8.9 12.6L2.5 10.5L8.9 8.4L11 2ZM18.5 14L19.5 16.8L22.3 17.8L19.5 18.8L18.5 21.6L17.5 18.8L14.7 17.8L17.5 16.8L18.5 14ZM18.5 2L19.2 4L21.2 4.7L19.2 5.4L18.5 7.4L17.8 5.4L15.8 4.7L17.8 4L18.5 2Z",
+    },
+    CustomIconEntry {
+        slug: "icon-camera",
+        label: "Photo / Video",
+        category_hint: ServiceCategory::Productivity,
+        view_box: "0 0 24 24",
+        path: "M8.5 4L6.8 6.2H4C2.9 6.2 2 7.1 2 8.2V19C2 20.1 2.9 21 4 21H20C21.1 21 22 20.1 22 19V8.2C22 7.1 21.1 6.2 20 6.2H17.2L15.5 4H8.5ZM12 9A4.5 4.5 0 1 0 12 18A4.5 4.5 0 1 0 12 9ZM12 11.2A2.3 2.3 0 1 1 12 15.8A2.3 2.3 0 1 1 12 11.2Z",
+    },
+    CustomIconEntry {
+        slug: "icon-wrench",
+        label: "Maintenance",
+        category_hint: ServiceCategory::Utilities,
+        view_box: "0 0 24 24",
+        path: "M21.2 6.8C21.5 9.2 20.6 11.8 18.7 13.6C16.9 15.4 14.3 16.2 11.9 15.7L5.6 22L2.5 18.9L8.8 12.6C8.3 10.2 9.1 7.6 10.9 5.8C12.7 4 15.3 3.1 17.7 3.4L14.2 6.9L17.1 9.8L21.2 6.8Z",
+    },
+    // Family & Life
+    CustomIconEntry {
+        slug: "icon-users",
+        label: "Family",
+        category_hint: ServiceCategory::Family,
+        view_box: "0 0 24 24",
+        path: "M9 11.5A3.5 3.5 0 1 1 9 4.5A3.5 3.5 0 1 1 9 11.5ZM16.5 12A2.8 2.8 0 1 1 16.5 6.4A2.8 2.8 0 1 1 16.5 12ZM2.5 19.5C2.5 16.2 5.4 13.8 9 13.8C12.6 13.8 15.5 16.2 15.5 19.5V21H2.5V19.5ZM16.8 21V19.5C16.8 17.6 16 15.9 14.6 14.7C15.2 14.5 15.8 14.4 16.5 14.4C19.5 14.4 21.8 16.4 21.8 19.3V21H16.8Z",
+    },
+    CustomIconEntry {
+        slug: "icon-graduation-cap",
+        label: "School / Tuition",
+        category_hint: ServiceCategory::Family,
+        view_box: "0 0 24 24",
+        path: "M12 3L1 8.8L12 14.6L20.8 10V16.5H23V8.8L12 3ZM5.2 13V17.4C5.2 19.6 8.2 21 12 21C15.8 21 18.8 19.6 18.8 17.4V13L12 16.6L5.2 13Z",
+    },
+    CustomIconEntry {
+        slug: "icon-paw",
+        label: "Pets",
+        category_hint: ServiceCategory::Family,
+        view_box: "0 0 24 24",
+        path: "M6.5 10.5A2 2.4 0 1 1 6.5 5.7A2 2.4 0 1 1 6.5 10.5ZM10.3 7.8A2 2.4 0 1 1 10.3 3A2 2.4 0 1 1 10.3 7.8ZM14.7 7.8A2 2.4 0 1 1 14.7 3A2 2.4 0 1 1 14.7 7.8ZM17.5 10.5A2 2.4 0 1 1 17.5 5.7A2 2.4 0 1 1 17.5 10.5ZM12 11.2C9.2 11.2 6.8 13.8 6.4 16.5C6.1 18.6 7.8 20.5 9.8 20.1C10.8 19.9 11.4 19.6 12 19.6C12.6 19.6 13.2 19.9 14.2 20.1C16.2 20.5 17.9 18.6 17.6 16.5C17.2 13.8 14.8 11.2 12 11.2Z",
+    },
+    CustomIconEntry {
+        slug: "icon-wallet",
+        label: "Bills / Finance",
+        category_hint: ServiceCategory::Other,
+        view_box: "0 0 24 24",
+        path: "M3 6.5C3 5.1 4.1 4 5.5 4H18.5C19.6 4 20.5 4.9 20.5 6V7.5H15.5C13.6 7.5 12 9.1 12 11V14C12 15.9 13.6 17.5 15.5 17.5H20.5V19C20.5 20.1 19.6 21 18.5 21H5.5C4.1 21 3 19.9 3 18.5V6.5ZM15.5 9.5H21.5V15.5H15.5C14.7 15.5 14 14.8 14 14V11C14 10.2 14.7 9.5 15.5 9.5ZM16 11.3A1.2 1.2 0 1 0 16 13.7A1.2 1.2 0 1 0 16 11.3Z",
+    },
+    CustomIconEntry {
+        slug: "icon-gift",
+        label: "Membership",
+        category_hint: ServiceCategory::Other,
+        view_box: "0 0 24 24",
+        path: "M4 7.5H20V11H4V7.5ZM5.5 12.2H11.2V21H6.5C5.9 21 5.5 20.6 5.5 20V12.2ZM12.8 12.2H18.5V20C18.5 20.6 18.1 21 17.5 21H12.8V12.2ZM8.8 3C7.2 3 6 4.1 6 5.5C6 6.4 6.5 7 7.3 7.2H11.4V5.6C11.4 4.1 10.2 3 8.8 3ZM15.2 3C13.8 3 12.6 4.1 12.6 5.6V7.2H16.7C17.5 7 18 6.4 18 5.5C18 4.1 16.8 3 15.2 3Z",
+    },
+];
+
 pub fn get_brand_icon(slug: &str) -> Option<&'static BrandIconEntry> {
     BRAND_ICONS.iter().find(|entry| entry.slug == slug)
 }
 
+pub fn get_custom_icon(slug: &str) -> Option<&'static CustomIconEntry> {
+    CUSTOM_ICONS.iter().find(|entry| entry.slug == slug)
+}
+
+pub fn find_brand_icon(slug: &str) -> Option<ResolvedIcon> {
+    if let Some(entry) = get_brand_icon(slug) {
+        return Some(ResolvedIcon {
+            slug: entry.slug,
+            view_box: entry.view_box,
+            path: entry.path,
+            official_hex: Some(entry.official_hex),
+        });
+    }
+    get_custom_icon(slug).map(|entry| ResolvedIcon {
+        slug: entry.slug,
+        view_box: entry.view_box,
+        path: entry.path,
+        official_hex: None,
+    })
+}
+
+pub const fn default_icon_slug_for_category(cat: ServiceCategory) -> &'static str {
+    match cat {
+        ServiceCategory::Streaming => "icon-tv",
+        ServiceCategory::Music => "icon-music",
+        ServiceCategory::Ai => "icon-sparkles",
+        ServiceCategory::Productivity => "icon-laptop",
+        ServiceCategory::Cloud => "icon-cloud",
+        ServiceCategory::Telecom => "icon-wifi",
+        ServiceCategory::Gaming => "icon-gamepad",
+        ServiceCategory::Fitness => "icon-dumbbell",
+        ServiceCategory::News => "icon-newspaper",
+        ServiceCategory::Shopping => "icon-shopping-bag",
+        ServiceCategory::Housing => "icon-home",
+        ServiceCategory::Utilities => "icon-bolt",
+        ServiceCategory::Family => "icon-users",
+        ServiceCategory::Insurance => "icon-shield",
+        ServiceCategory::Transport => "icon-car",
+        ServiceCategory::Other => "icon-wallet",
+    }
+}
+
 pub fn brand_icon_svg(slug: &str, fill_hex: Option<&str>) -> Option<String> {
-    let entry = get_brand_icon(slug)?;
-    let fill = fill_hex.unwrap_or(entry.official_hex);
+    let entry = find_brand_icon(slug)?;
+    let fill = fill_hex.or(entry.official_hex).unwrap_or("#1F1E1C");
     Some(format!(
         "<svg viewBox=\"{}\" xmlns=\"http://www.w3.org/2000/svg\" fill=\"{}\"><path d=\"{}\"/></svg>",
         entry.view_box, fill, entry.path

@@ -4,11 +4,13 @@ use chrono::{Datelike, Utc};
 use iced::keyboard;
 use iced::widget::{container, shader, stack, text, text_input, Space};
 use iced::{window, Element, Length, Size, Subscription as IcedSub, Task};
+use subradar_core::catalog::brand_icons::default_icon_slug_for_category;
 use subradar_core::catalog::services::{
     resolve_default_catalog_cache_path, CatalogRegistry, REMOTE_CATALOG_URL,
 };
 use subradar_core::domain::ids::{
-    IsoCurrencyCode, IsoDate, IsoTimestamp, PositiveHourlyRateMinor, SubscriptionId,
+    HexColor, IsoCurrencyCode, IsoDate, IsoTimestamp, PositiveHourlyRateMinor, ServiceSlug,
+    SubscriptionId,
 };
 use subradar_core::domain::settings::{
     AppCloseBehavior, GlassAccentId, GlassPresetId, GuidedTutorialStep, TextScale, UserSettings,
@@ -772,6 +774,9 @@ impl AppState {
             Message::AddBillToggleCurrencyPicker => {
                 if let Some(modal) = &mut self.add_bill_modal {
                     modal.draft.currency_picker_open = !modal.draft.currency_picker_open;
+                    if modal.draft.currency_picker_open {
+                        modal.draft.icon_picker_open = false;
+                    }
                 }
             }
             Message::AddBillCurrencySearchChanged(v) => {
@@ -790,7 +795,33 @@ impl AppState {
             }
             Message::AddBillSelectCategory(cat) => {
                 if let Some(modal) = &mut self.add_bill_modal {
+                    let prev_default = default_icon_slug_for_category(modal.draft.category);
+                    let was_default = modal
+                        .draft
+                        .service_slug
+                        .as_ref()
+                        .is_some_and(|s| s.as_str() == prev_default);
                     modal.draft.category = cat;
+                    if was_default {
+                        modal.draft.service_slug =
+                            ServiceSlug::parse(default_icon_slug_for_category(cat)).ok();
+                    }
+                }
+            }
+            Message::AddBillToggleIconPicker => {
+                if let Some(modal) = &mut self.add_bill_modal {
+                    modal.draft.icon_picker_open = !modal.draft.icon_picker_open;
+                    if modal.draft.icon_picker_open {
+                        modal.draft.currency_picker_open = false;
+                    }
+                }
+            }
+            Message::AddBillSelectIcon(slug) => {
+                if let Some(modal) = &mut self.add_bill_modal {
+                    if let Ok(parsed) = ServiceSlug::parse(slug) {
+                        modal.draft.service_slug = Some(parsed);
+                        modal.draft.icon_picker_open = false;
+                    }
                 }
             }
             Message::AddBillSelectSchedule(preset) => {
@@ -1523,6 +1554,9 @@ impl AppState {
                             modal.draft.price_input = "84.50".to_string();
                             modal.draft.category =
                                 subradar_core::domain::subscription::ServiceCategory::Utilities;
+                            modal.draft.service_slug = ServiceSlug::parse("icon-bolt").ok();
+                            modal.draft.brand_color = HexColor::parse("#E0A23A").unwrap();
+                            modal.draft.icon_picker_open = false;
                             modal.draft.schedule_preset = SchedulePreset::Custom;
                             modal.draft.custom_every_input = "14".to_string();
                             modal.draft.custom_unit =
@@ -1531,6 +1565,18 @@ impl AppState {
                             self.add_bill_modal = Some(modal);
                         }
                         10 => {
+                            let mut modal = AddBillModalState::new(
+                                self.settings.synced.home_currency,
+                                default_due,
+                            );
+                            modal.start_custom(self.settings.synced.home_currency, default_due);
+                            modal.draft.apply_real_life_template("rent");
+                            modal.draft.price_input = "1250.00".to_string();
+                            modal.draft.icon_picker_open = true;
+                            modal.step = AddBillStep::Form { from_slug: None };
+                            self.add_bill_modal = Some(modal);
+                        }
+                        11 => {
                             self.settings_open = false;
                             self.add_bill_modal = None;
                             self.mini_radar_mode = true;
@@ -1652,7 +1698,6 @@ impl AppState {
             &theme,
             &self.settings,
             &self.subs,
-            &self.catalog,
             &self.fx,
             self.cal_year,
             self.cal_month,

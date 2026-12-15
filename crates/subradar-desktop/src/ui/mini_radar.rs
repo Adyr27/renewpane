@@ -15,7 +15,7 @@ use crate::message::Message;
 use crate::theme::palette::{AMBER, CRIMSON, GRAPHITE, GRAPHITE_950, PAPER, SAGE};
 use crate::theme::presets::ResolvedTheme;
 use crate::ui::{
-    brand_icon_widget, derive_monogram, eclipse_fold_svg, font_medium, font_semibold, glass_card,
+    brand_icon_widget, eclipse_fold_svg, font_medium, font_semibold, glass_card,
     glass_text_input_style, pill_button_style,
 };
 
@@ -178,12 +178,11 @@ pub fn view_mini_radar<'a>(
                 meta_row = meta_row.push(when_badge).push(price_text);
             }
             let _ = is_trial;
-            let mono = derive_monogram(&occ.subscription.name);
             let mut r = row![
                 brand_icon_widget(
                     occ.subscription.service_slug.as_ref().map(|s| s.as_str()),
+                    occ.subscription.category,
                     occ.subscription.brand_color.to_hex().as_str(),
-                    &mono,
                     22.0,
                     theme.spec.is_light,
                 ),

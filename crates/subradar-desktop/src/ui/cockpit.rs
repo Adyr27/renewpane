@@ -1,7 +1,6 @@
 use chrono::{Datelike, NaiveDate, Utc};
 use iced::widget::{button, column, container, row, scrollable, text, Space};
 use iced::{Alignment, Border, Color, Element, Length, Padding};
-use subradar_core::catalog::services::CatalogRegistry;
 use subradar_core::domain::billing_math::{
     compute_committed_monthly_total_minor, compute_committed_yearly_total_minor, days_in_month,
     format_hours_of_work, get_next_7_days_radar, occurrences_in_month, to_hours_of_work, HoursUnit,
@@ -19,9 +18,8 @@ use crate::theme::palette::{
 use crate::theme::presets::ResolvedTheme;
 use crate::ui::gliding_capsule::{gliding_item_button_style, GlidingCapsuleGroup};
 use crate::ui::{
-    brand_icon_widget, chevron_svg, derive_monogram, font_medium, font_semibold, panel_container,
-    pill_button_style, segmented_well_style, slim_scrollable_style, slim_vertical_direction,
-    ChevronDir,
+    brand_icon_widget, chevron_svg, font_medium, font_semibold, panel_container, pill_button_style,
+    segmented_well_style, slim_scrollable_style, slim_vertical_direction, ChevronDir,
 };
 
 fn truncate_label(s: &str, max_chars: usize) -> String {
@@ -69,7 +67,6 @@ pub fn view_cockpit<'a>(
     theme: &ResolvedTheme,
     settings: &'a UserSettings,
     subs: &'a [Subscription],
-    catalog: &'a CatalogRegistry,
     fx: &FxRateSnapshot,
     cal_year: i32,
     cal_month: u32,
@@ -297,16 +294,10 @@ pub fn view_cockpit<'a>(
 
                 let mut icons_row = row![].spacing(4).align_y(Alignment::Center);
                 for sub in day_subs.iter().take(3) {
-                    let monogram = sub
-                        .service_slug
-                        .as_ref()
-                        .and_then(|sl| catalog.find_by_slug(sl.as_str()))
-                        .map(|c| c.monogram.clone())
-                        .unwrap_or_else(|| derive_monogram(&sub.name));
                     icons_row = icons_row.push(brand_icon_widget(
                         sub.service_slug.as_ref().map(|s| s.as_str()),
+                        sub.category,
                         sub.brand_color.to_hex().as_str(),
-                        &monogram,
                         20.0,
                         theme.spec.is_light,
                     ));
@@ -665,7 +656,6 @@ pub fn view_cockpit<'a>(
                 ..Default::default()
             });
 
-            let mono = derive_monogram(&sub.name);
             let item_bg = with_alpha(theme.recessed_well, 0.35);
             trial_col = trial_col.push(
                 container(
@@ -674,8 +664,8 @@ pub fn view_cockpit<'a>(
                         row![
                             brand_icon_widget(
                                 sub.service_slug.as_ref().map(|s| s.as_str()),
+                                sub.category,
                                 sub.brand_color.to_hex().as_str(),
-                                &mono,
                                 24.0,
                                 theme.spec.is_light,
                             ),
@@ -812,7 +802,6 @@ pub fn view_cockpit<'a>(
                     .color(theme.muted_ink)
                     .into()
             };
-            let mono = derive_monogram(&occ.subscription.name);
             let amount_label = if matches!(
                 occ.subscription.cycle,
                 BillingCycle::Trial {
@@ -828,8 +817,8 @@ pub fn view_cockpit<'a>(
                 row![
                     brand_icon_widget(
                         occ.subscription.service_slug.as_ref().map(|s| s.as_str()),
+                        occ.subscription.category,
                         occ.subscription.brand_color.to_hex().as_str(),
-                        &mono,
                         22.0,
                         theme.spec.is_light,
                     ),
@@ -1141,13 +1130,12 @@ pub fn view_cockpit<'a>(
                     ));
             }
 
-            let mono = derive_monogram(&sub.name);
             let mut item_col = column![
                 row![
                     brand_icon_widget(
                         sub.service_slug.as_ref().map(|s| s.as_str()),
+                        sub.category,
                         sub.brand_color.to_hex().as_str(),
-                        &mono,
                         24.0,
                         theme.spec.is_light,
                     ),
