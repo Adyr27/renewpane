@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import '../../core/ffi/dto.dart';
 import '../../icons/brand_icon.dart';
@@ -9,8 +10,21 @@ import '../../theme/glass.dart';
 import '../../theme/rp_palette.dart';
 import '../../theme/rp_tokens.dart';
 
-class BillsScreen extends StatelessWidget {
+class BillsScreen extends StatefulWidget {
   const BillsScreen({super.key});
+
+  @override
+  State<BillsScreen> createState() => _BillsScreenState();
+}
+
+class _BillsScreenState extends State<BillsScreen> {
+  Timer? _searchDebounce;
+
+  @override
+  void dispose() {
+    _searchDebounce?.cancel();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -32,7 +46,12 @@ class BillsScreen extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               TextField(
-                onChanged: (v) => ctrl.setBillsFilter(query: v),
+                onChanged: (v) {
+                  _searchDebounce?.cancel();
+                  _searchDebounce = Timer(const Duration(milliseconds: 100), () {
+                    if (mounted) ctrl.setBillsFilter(query: v);
+                  });
+                },
                 style: TextStyle(color: tokens.primaryInk),
                 decoration: InputDecoration(
                   hintText: 'Search your bills',
@@ -158,6 +177,7 @@ class BillsScreen extends StatelessWidget {
                       ),
                     )
                   : ListView.separated(
+                      key: const PageStorageKey('bills_list'),
                       padding: const EdgeInsets.fromLTRB(16, 4, 16, 136),
                       itemCount: bills.items.length,
                       separatorBuilder: (_, _) => const SizedBox(height: 8),
@@ -229,6 +249,7 @@ class _BillRow extends StatelessWidget {
   Widget build(BuildContext context) {
     return MatteCard(
       tokens: tokens,
+      showShadow: false,
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
       borderColor: sub.view.trialUrgent
           ? RpPalette.crimson600.withValues(alpha: 0.72)

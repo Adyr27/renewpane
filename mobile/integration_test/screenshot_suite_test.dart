@@ -41,22 +41,24 @@ void main() {
       await binding.takeScreenshot(name);
     }
 
-    // 01: Home Dark Liquid Glass
+    // 01: Home Dark Liquid Glass (full hero + bills gliding directly behind floating nav bar!)
     await ctrl.debugApply(const ShotSpec(
       themeMode: RpThemeMode.dark,
       surfaceStyle: SurfaceStyle.liquidGlass,
       accent: GlassAccentId.clearGlass,
       tab: 0,
     ));
+    await tester.pumpAndSettle();
     await snap('01-home-dark-glass');
 
-    // 02: Home Light Liquid Glass
+    // 02: Home Light Liquid Glass (scrolled so colorful icons refract behind floating nav bar!)
     await ctrl.debugApply(const ShotSpec(
       themeMode: RpThemeMode.light,
       surfaceStyle: SurfaceStyle.liquidGlass,
       accent: GlassAccentId.clearGlass,
       tab: 0,
     ));
+    await tester.pumpAndSettle();
     await snap('02-home-light-glass');
 
     // 03: Home Dark Clean Matte
@@ -189,6 +191,25 @@ void main() {
     await tester.tap(find.byTooltip('Close').last);
     await tester.pumpAndSettle();
 
+    // 18 & 19: Privacy Frost (verify per-service numbers are real Gaussian blur, not white boxes!)
+    await ctrl.debugApply(const ShotSpec(
+      themeMode: RpThemeMode.light,
+      surfaceStyle: SurfaceStyle.liquidGlass,
+      accent: GlassAccentId.clearGlass,
+      tab: 0,
+      frost: true,
+    ));
+    await snap('18-home-privacy-frost-light');
+
+    await ctrl.debugApply(const ShotSpec(
+      themeMode: RpThemeMode.dark,
+      surfaceStyle: SurfaceStyle.liquidGlass,
+      accent: GlassAccentId.clearGlass,
+      tab: 0,
+      frost: true,
+    ));
+    await snap('19-home-privacy-frost-dark');
+
     // 16 & 17: 87-icon Contact Sheets (Dark & Light Liquid Glass)
     final darkTokens = RpTokens.resolveAppearance(
       RpThemeMode.dark,
@@ -212,7 +233,7 @@ void main() {
         home: _BrandContactSheet(
           tokens: darkTokens,
           slugs: allSlugs,
-          title: 'Renewpane v2.0.0 Brand Icons (${allSlugs.length}) - Dark Glass',
+          title: 'Renewpane v2.0.1 Brand Icons (${allSlugs.length}) - Dark Glass',
         ),
       ),
     );
@@ -224,7 +245,7 @@ void main() {
         home: _BrandContactSheet(
           tokens: lightTokens,
           slugs: allSlugs,
-          title: 'Renewpane v2.0.0 Brand Icons (${allSlugs.length}) - Light Glass',
+          title: 'Renewpane v2.0.1 Brand Icons (${allSlugs.length}) - Light Glass',
         ),
       ),
     );

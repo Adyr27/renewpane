@@ -1,3 +1,4 @@
+import 'dart:io' show Platform;
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'brand_icon.dart';
@@ -104,14 +105,23 @@ class UiIcon extends StatefulWidget {
   }
 
   static Future<void> prewarm(List<Color> colors) async {
-    final futs = <Future<void>>[];
-    for (final c in colors) {
-      final h = _hex(c);
-      for (final name in _paths.keys) {
-        futs.add(_load(name, h).then((_) {}).catchError((_) {}));
+    final uniqueHexes = colors.map(_hex).toSet().toList(growable: false);
+    final jobs = <(String, String)>[
+      for (final h in uniqueHexes)
+        for (final name in _paths.keys) (name, h),
+    ];
+    final yieldBetweenBatches = !Platform.environment.containsKey('FLUTTER_TEST');
+    const int batchSize = 8;
+    for (int i = 0; i < jobs.length; i += batchSize) {
+      final end = (i + batchSize) > jobs.length ? jobs.length : (i + batchSize);
+      await Future.wait([
+        for (int j = i; j < end; j++)
+          _load(jobs[j].$1, jobs[j].$2).then((_) {}).catchError((_) {}),
+      ]);
+      if (yieldBetweenBatches && end < jobs.length) {
+        await Future<void>.delayed(Duration.zero);
       }
     }
-    await Future.wait(futs);
   }
 
   @override

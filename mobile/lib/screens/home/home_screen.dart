@@ -26,6 +26,7 @@ class HomeScreen extends StatelessWidget {
     }
 
     return ListView(
+      key: const PageStorageKey('home_list'),
       padding: const EdgeInsets.fromLTRB(16, 6, 16, 136),
       children: [
         if (ctrl.updateResult != null &&
@@ -124,6 +125,7 @@ class HomeScreen extends StatelessWidget {
             for (final item in group.items) ...[
               MatteCard(
                 tokens: tokens,
+                showShadow: false,
                 padding:
                     const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
                 onTap: () => showBillDetailSheet(context, sub: item.sub),
@@ -204,11 +206,10 @@ class _HeroTotalCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return FrostedSurface(
+    return GlassCard(
       tokens: tokens,
+      elevated: true,
       borderRadius: 20,
-      backgroundColor: tokens.isLiquidGlass ? tokens.cardFillTop : tokens.cardBg,
-      blurSigma: tokens.blurSigma,
       padding: const EdgeInsets.fromLTRB(20, 12, 16, 20),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,

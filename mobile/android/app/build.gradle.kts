@@ -74,7 +74,9 @@ gradle.taskGraph.whenReady {
     val isRelease = allTasks.any {
         it.name.contains("Release") && !it.name.equals("verifyFdroidPurity", ignoreCase = true)
     }
+    val allowUnsignedFdroid = project.hasProperty("fdroidUnsigned")
     if (isRelease &&
+        !allowUnsignedFdroid &&
         (!rootProject.file("key.properties").exists() ||
             System.getenv("RENEWPANE_STORE_PASSWORD").isNullOrEmpty() ||
             System.getenv("RENEWPANE_KEY_PASSWORD").isNullOrEmpty())

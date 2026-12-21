@@ -233,23 +233,23 @@ class RpTokens {
     late final double sheetBlurSigma;
 
     if (!isLight && isGlass) {
-      // Dark + Liquid Glass
-      scaffold = const Color(0xFF141312);
-      ambientOrbA = const Color(0xFF24221F).withValues(alpha: 0.45);
-      ambientOrbB = const Color(0xFF1E1D1B).withValues(alpha: 0.40);
-      cardFillTop = const Color(0xFF2E2C29).withValues(alpha: 0.58);
-      cardFillBottom = const Color(0xFF1D1C1A).withValues(alpha: 0.50);
-      specularRimTopLeft = RpPalette.paper50.withValues(alpha: 0.24);
-      specularRimBottomRight = RpPalette.paper50.withValues(alpha: 0.06);
-      innerHighlightTop = RpPalette.paper50.withValues(alpha: 0.06);
+      // Dark + Liquid Glass (sculpted obsidian depth + crystal translucency)
+      scaffold = const Color(0xFF0E0D0C);
+      ambientOrbA = const Color(0xFF352F28).withValues(alpha: 0.65);
+      ambientOrbB = const Color(0xFF232830).withValues(alpha: 0.55);
+      cardFillTop = const Color(0xFF2E2B27).withValues(alpha: 0.44);
+      cardFillBottom = const Color(0xFF1A1917).withValues(alpha: 0.36);
+      specularRimTopLeft = RpPalette.paper50.withValues(alpha: 0.30);
+      specularRimBottomRight = RpPalette.paper50.withValues(alpha: 0.12);
+      innerHighlightTop = RpPalette.paper50.withValues(alpha: 0.08);
       cardShadowColor = const Color(0xFF000000).withValues(alpha: 0.32);
-      cardShadowBlur = 14.0;
-      cardShadowOffsetY = 6.0;
-      elevatedGlass = const Color(0xFF262421).withValues(alpha: 0.72);
+      cardShadowBlur = 12.0;
+      cardShadowOffsetY = 5.0;
+      elevatedGlass = const Color(0xFF262421).withValues(alpha: 0.68);
       iconWellBg = RpPalette.paper50.withValues(alpha: 0.09);
-      iconWellRim = RpPalette.paper50.withValues(alpha: 0.16);
-      navBg = const Color(0xFF171614).withValues(alpha: 0.74);
-      sheetBg = const Color(0xFF191816).withValues(alpha: 0.82);
+      iconWellRim = RpPalette.paper50.withValues(alpha: 0.18);
+      navBg = const Color(0xFF141312).withValues(alpha: 0.18);
+      sheetBg = const Color(0xFF171614).withValues(alpha: 0.72);
       primaryInk = RpPalette.paper50;
       mutedInk = RpPalette.stone300;
       hairline = RpPalette.paper50.withValues(alpha: 0.14);
@@ -279,23 +279,23 @@ class RpTokens {
       blurSigma = 0.0;
       sheetBlurSigma = 0.0;
     } else if (isLight && isGlass) {
-      // Light + Liquid Glass
-      scaffold = const Color(0xFFEAE5DC);
-      ambientOrbA = const Color(0xFFDCD6CA).withValues(alpha: 0.55);
-      ambientOrbB = const Color(0xFFF5F2EB).withValues(alpha: 0.60);
-      cardFillTop = const Color(0xFFFFFFFF).withValues(alpha: 0.66);
-      cardFillBottom = RpPalette.paper50.withValues(alpha: 0.52);
-      specularRimTopLeft = const Color(0xFFFFFFFF).withValues(alpha: 0.85);
-      specularRimBottomRight = RpPalette.graphite900.withValues(alpha: 0.10);
-      innerHighlightTop = const Color(0xFFFFFFFF).withValues(alpha: 0.28);
+      // Light + Liquid Glass (luminous alabaster studio depth + frosted crystal)
+      scaffold = const Color(0xFFE6E0D6);
+      ambientOrbA = const Color(0xFFFFFFFF).withValues(alpha: 0.85);
+      ambientOrbB = const Color(0xFFCFC6B8).withValues(alpha: 0.65);
+      cardFillTop = const Color(0xFFFFFFFF).withValues(alpha: 0.60);
+      cardFillBottom = const Color(0xFFFAF8F4).withValues(alpha: 0.44);
+      specularRimTopLeft = const Color(0xFFFFFFFF).withValues(alpha: 0.94);
+      specularRimBottomRight = RpPalette.graphite900.withValues(alpha: 0.14);
+      innerHighlightTop = const Color(0xFFFFFFFF).withValues(alpha: 0.32);
       cardShadowColor = RpPalette.graphite900.withValues(alpha: 0.08);
-      cardShadowBlur = 14.0;
-      cardShadowOffsetY = 6.0;
-      elevatedGlass = const Color(0xFFFFFFFF).withValues(alpha: 0.58);
-      iconWellBg = const Color(0xFFFFFFFF).withValues(alpha: 0.62);
-      iconWellRim = RpPalette.graphite900.withValues(alpha: 0.10);
-      navBg = const Color(0xFFFFFFFF).withValues(alpha: 0.70);
-      sheetBg = const Color(0xFFF7F5F0).withValues(alpha: 0.84);
+      cardShadowBlur = 12.0;
+      cardShadowOffsetY = 5.0;
+      elevatedGlass = const Color(0xFFFFFFFF).withValues(alpha: 0.62);
+      iconWellBg = const Color(0xFFFFFFFF).withValues(alpha: 0.64);
+      iconWellRim = RpPalette.graphite900.withValues(alpha: 0.11);
+      navBg = const Color(0xFFFFFFFF).withValues(alpha: 0.36);
+      sheetBg = const Color(0xFFF8F6F1).withValues(alpha: 0.74);
       primaryInk = RpPalette.graphite950;
       mutedInk = RpPalette.graphite800;
       hairline = RpPalette.graphite900.withValues(alpha: 0.14);

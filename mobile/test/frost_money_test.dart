@@ -27,6 +27,8 @@ void main() {
 
     expect(find.text('\$17.99'), findsOneWidget);
     expect(find.bySemanticsLabel('Price hidden'), findsNWidgets(2));
+    // Both hero AND per-service frosted prices use real ImageFiltered blur (never solid white box!)
+    expect(find.byType(ImageFiltered), findsNWidgets(2));
   });
 
   testWidgets('PrivacyOverlay renders Renewpane and Prices hidden', (tester) async {

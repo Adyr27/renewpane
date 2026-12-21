@@ -1,3 +1,4 @@
+import 'dart:io' show Platform;
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
@@ -151,25 +152,34 @@ class IconRegistry {
   }
 
   /// Pre-compiles Eclipse Fold logos + all 40 custom icons + all 87 brand icons
-  /// into GPU-ready PictureInfo objects asynchronously after boot().
+  /// into GPU-ready PictureInfo objects asynchronously in batches of 6 per frame
+  /// so boot and theme toggling never stall the UI thread on budget devices.
   static Future<void> prewarmCommonIcons({
     required bool isLight,
     required Color fallbackInk,
   }) async {
     final b = bundle;
     if (b == null) return;
-    final futures = <Future<void>>[
+    await Future.wait([
       loadLogo(isLight: isLight, micro: true).then((_) {}).catchError((_) {}),
       loadLogo(isLight: isLight, micro: false).then((_) {}).catchError((_) {}),
-    ];
-    for (final slug in b.bySlug.keys) {
-      futures.add(
-        loadPicture(slug, isLight: isLight, fallbackInk: fallbackInk)
-            .then((_) {})
-            .catchError((_) {}),
-      );
+    ]);
+    final slugs = b.bySlug.keys.toList(growable: false);
+    final yieldBetweenBatches = !Platform.environment.containsKey('FLUTTER_TEST');
+    const int batchSize = 6;
+    for (int i = 0; i < slugs.length; i += batchSize) {
+      final end = math.min(i + batchSize, slugs.length);
+      final batch = <Future<void>>[
+        for (int j = i; j < end; j++)
+          loadPicture(slugs[j], isLight: isLight, fallbackInk: fallbackInk)
+              .then((_) {})
+              .catchError((_) {}),
+      ];
+      await Future.wait(batch);
+      if (yieldBetweenBatches && end < slugs.length) {
+        await Future<void>.delayed(Duration.zero);
+      }
     }
-    await Future.wait(futures);
     for (final cb in List<VoidCallback>.from(_listeners)) {
       cb();
     }
@@ -317,11 +327,9 @@ class _BrandIconState extends State<BrandIcon> {
     if (info == null) {
       return SizedBox(width: widget.size, height: widget.size);
     }
-    return RepaintBoundary(
-      child: CustomPaint(
-        size: Size.square(widget.size),
-        painter: CachedSvgPainter(info),
-      ),
+    return CustomPaint(
+      size: Size.square(widget.size),
+      painter: CachedSvgPainter(info),
     );
   }
 }

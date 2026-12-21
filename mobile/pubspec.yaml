@@ -1,7 +1,7 @@
 name: renewpane
 description: Track bills, subscriptions and free trials privately.
 publish_to: none
-version: 2.0.0+20000
+version: 2.0.1+20001
 
 environment:
   sdk: ">=3.9.0 <4.0.0"
@@ -38,6 +38,8 @@ flutter:
   # included with your application, so that you can use the icons in
   # the material Icons class.
   uses-material-design: true
+  shaders:
+    - shaders/liquid_glass.frag
 
   # To add assets to your application, add an assets section, like this:
   # assets:

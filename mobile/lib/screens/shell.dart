@@ -9,7 +9,9 @@ import '../sheets/bill_detail_sheet.dart';
 import '../state/app_scope.dart';
 import '../theme/ambient_backdrop.dart';
 import '../theme/glass.dart';
+import '../theme/liquid_glass_shader.dart';
 import '../theme/rp_tokens.dart';
+import '../theme/sheet_backdrop.dart';
 import 'bills/bills_screen.dart';
 import 'calendar/calendar_screen.dart';
 import 'home/home_screen.dart';
@@ -104,90 +106,100 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
       value: overlayStyle,
       child: Scaffold(
         backgroundColor: tokens.scaffold,
-        body: AmbientBackdrop(
-          tokens: tokens,
-          child: Stack(
-            children: [
-              SafeArea(
-                bottom: false,
-                child: Column(
+        body: Stack(
+          children: [
+            RepaintBoundary(
+              key: SheetBackdropCapture.rootKey,
+              child: AmbientBackdrop(
+                tokens: tokens,
+                child: Stack(
                   children: [
-                    Padding(
-                      padding: const EdgeInsets.fromLTRB(16, 10, 16, 6),
-                      child: Row(
+                    SafeArea(
+                      bottom: false,
+                      child: Column(
                         children: [
-                          EclipseFoldLogo(tokens: tokens, size: 28, micro: true),
-                          const SizedBox(width: 10),
+                          Padding(
+                            padding: const EdgeInsets.fromLTRB(16, 10, 16, 6),
+                            child: Row(
+                              children: [
+                                EclipseFoldLogo(
+                                    tokens: tokens, size: 28, micro: true),
+                                const SizedBox(width: 10),
+                                Expanded(
+                                  child: Text(
+                                    _titles[tab],
+                                    style:
+                                        Theme.of(context).textTheme.titleLarge,
+                                  ),
+                                ),
+                                if (tab != 3 &&
+                                    !ctrl.settings.onboardingStep.isActive)
+                                  _HeaderAddButton(
+                                    tokens: tokens,
+                                    onPressed: () => showAddBillSheet(context),
+                                  ),
+                              ],
+                            ),
+                          ),
                           Expanded(
-                            child: Text(
-                              _titles[tab],
-                              style: Theme.of(context).textTheme.titleLarge,
+                            child: RepaintBoundary(
+                              child: switch (tab) {
+                                0 => HomeScreen(
+                                    onAddPressed: () =>
+                                        showAddBillSheet(context),
+                                  ),
+                                1 => const CalendarScreen(),
+                                2 => const BillsScreen(),
+                                _ => const SettingsScreen(),
+                              },
                             ),
                           ),
-                          if (tab != 3 && !ctrl.settings.onboardingStep.isActive)
-                            _HeaderAddButton(
-                              tokens: tokens,
-                              onPressed: () => showAddBillSheet(context),
-                            ),
                         ],
                       ),
                     ),
-                    Expanded(
-                      child: IndexedStack(
-                        index: tab,
-                        children: [
-                          HomeScreen(
-                            onAddPressed: () => showAddBillSheet(context),
+                    // Subtle non-obscuring safe-area fade ONLY below the bottom of the nav pill
+                    // so scrolling bills & brand icons glide directly behind _FloatingNavBar
+                    // and visibly refract through liquid_glass.frag!
+                    if (!ctrl.settings.onboardingStep.isActive)
+                      Positioned(
+                        left: 0,
+                        right: 0,
+                        bottom: 0,
+                        height: 18 + bottomInset,
+                        child: IgnorePointer(
+                          child: DecoratedBox(
+                            decoration: BoxDecoration(
+                              gradient: LinearGradient(
+                                begin: Alignment.topCenter,
+                                end: Alignment.bottomCenter,
+                                colors: [
+                                  tokens.scaffold.withValues(alpha: 0.0),
+                                  tokens.scaffold.withValues(alpha: 0.52),
+                                ],
+                              ),
+                            ),
                           ),
-                          const CalendarScreen(),
-                          const BillsScreen(),
-                          const SettingsScreen(),
-                        ],
+                        ),
                       ),
-                    ),
+                    if (!ctrl.settings.onboardingStep.isActive)
+                      Positioned(
+                        left: 16,
+                        right: 16,
+                        bottom: 14 + bottomInset,
+                        child: _FloatingNavBar(
+                          tokens: tokens,
+                          currentIndex: tab,
+                          onSelect: ctrl.setTab,
+                        ),
+                      ),
                   ],
                 ),
               ),
-              if (!ctrl.settings.onboardingStep.isActive)
-                Positioned(
-                  left: 0,
-                  right: 0,
-                  bottom: 0,
-                  height: 112 + bottomInset,
-                  child: IgnorePointer(
-                    child: DecoratedBox(
-                      decoration: BoxDecoration(
-                        gradient: LinearGradient(
-                          begin: Alignment.topCenter,
-                          end: Alignment.bottomCenter,
-                          colors: [
-                            tokens.scaffold.withValues(alpha: 0.0),
-                            tokens.scaffold.withValues(alpha: 0.90),
-                            tokens.scaffold.withValues(alpha: 0.98),
-                            tokens.scaffold,
-                          ],
-                          stops: const [0.0, 0.36, 0.72, 1.0],
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-              if (!ctrl.settings.onboardingStep.isActive)
-                Positioned(
-                  left: 16,
-                  right: 16,
-                  bottom: 14 + bottomInset,
-                  child: _FloatingNavBar(
-                    tokens: tokens,
-                    currentIndex: tab,
-                    onSelect: ctrl.setTab,
-                  ),
-                ),
-              if (ctrl.settings.onboardingStep.isActive) const OnboardingFlow(),
-              if (ctrl.showNotifPrePrompt) NotifPrePromptSheet(tokens: tokens),
-              if (ctrl.privacyCurtainActive) PrivacyOverlay(tokens: tokens),
-            ],
-          ),
+            ),
+            if (ctrl.settings.onboardingStep.isActive) const OnboardingFlow(),
+            if (ctrl.showNotifPrePrompt) NotifPrePromptSheet(tokens: tokens),
+            if (ctrl.privacyCurtainActive) PrivacyOverlay(tokens: tokens),
+          ],
         ),
       ),
     );
@@ -204,73 +216,52 @@ class _HeaderAddButton extends StatelessWidget {
     final isClearLightGlass = tokens.isLiquidGlass &&
         tokens.isLight &&
         tokens.accent == GlassAccentId.clearGlass;
-    final isMatte = !tokens.isLiquidGlass;
-
     final Color iconColor = isClearLightGlass
         ? const Color(0xFF141312)
         : tokens.primaryCtaInk;
 
-    final BoxDecoration decoration;
-    if (isClearLightGlass) {
-      decoration = BoxDecoration(
-        shape: BoxShape.circle,
-        gradient: LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [
-            const Color(0xFFFFFFFF).withValues(alpha: 0.78),
-            const Color(0xFFF3F1EC).withValues(alpha: 0.66),
-          ],
+    if (!tokens.isLiquidGlass) {
+      return Tooltip(
+        message: 'Add bill',
+        child: RpPressButton(
+          semanticLabel: 'Add bill',
+          borderRadius: 22,
+          onTap: onPressed,
+          child: Container(
+            width: 44,
+            height: 44,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              color: tokens.primaryCtaBg.withValues(alpha: 1.0),
+              border: Border.all(
+                color: tokens.isLight
+                    ? const Color(0xFF1F1E1C).withValues(alpha: 0.16)
+                    : const Color(0xFFF3F1EC).withValues(alpha: 0.18),
+                width: 1.0,
+              ),
+              boxShadow: [
+                BoxShadow(
+                  color: tokens.cardShadowColor,
+                  blurRadius: 6,
+                  offset: const Offset(0, 2),
+                ),
+              ],
+            ),
+            child: Center(
+              child: UiIcon('plus', size: 22, color: iconColor),
+            ),
+          ),
         ),
-        border: Border.all(
-          color: const Color(0xFFFFFFFF).withValues(alpha: 0.95),
-          width: 1.25,
-        ),
-        boxShadow: [
-          BoxShadow(
-            color: const Color(0xFF1F1E1C).withValues(alpha: 0.14),
-            blurRadius: 10,
-            offset: const Offset(0, 3),
-          ),
-          BoxShadow(
-            color: const Color(0xFF1F1E1C).withValues(alpha: 0.18),
-            blurRadius: 0,
-            spreadRadius: 0.6,
-          ),
-        ],
-      );
-    } else if (isMatte) {
-      decoration = BoxDecoration(
-        shape: BoxShape.circle,
-        color: tokens.primaryCtaBg.withValues(alpha: 1.0),
-        border: Border.all(
-          color: tokens.isLight
-              ? const Color(0xFF1F1E1C).withValues(alpha: 0.16)
-              : const Color(0xFFF3F1EC).withValues(alpha: 0.18),
-          width: 1.0,
-        ),
-        boxShadow: [
-          BoxShadow(
-            color: tokens.cardShadowColor,
-            blurRadius: 6,
-            offset: const Offset(0, 2),
-          ),
-        ],
-      );
-    } else {
-      decoration = BoxDecoration(
-        shape: BoxShape.circle,
-        color: tokens.primaryCtaBg,
-        border: Border.all(color: tokens.primaryCtaRim, width: 1.25),
-        boxShadow: [
-          BoxShadow(
-            color: tokens.cardShadowColor,
-            blurRadius: 10,
-            offset: const Offset(0, 3),
-          ),
-        ],
       );
     }
+
+    // Jewel-drop 44dp Liquid Glass orb (< 0.1ms GPU pass)
+    final accentColor = tokens.accent.color;
+    final Color orbTint = accentColor != null
+        ? accentColor.withValues(alpha: tokens.isLight ? 0.30 : 0.34)
+        : (tokens.isLight
+            ? const Color(0xFFFFFFFF).withValues(alpha: 0.42)
+            : const Color(0xFFFFFCF8).withValues(alpha: 0.12));
 
     return Tooltip(
       message: 'Add bill',
@@ -278,12 +269,18 @@ class _HeaderAddButton extends StatelessWidget {
         semanticLabel: 'Add bill',
         borderRadius: 22,
         onTap: onPressed,
-        child: Container(
+        child: SizedBox(
           width: 44,
           height: 44,
-          decoration: decoration,
-          child: Center(
-            child: UiIcon('plus', size: 22, color: iconColor),
+          child: LiquidGlassLens(
+            tokens: tokens,
+            borderRadius: 22,
+            blurDp: 3.5,
+            refractDp: 10.0,
+            tintColor: orbTint,
+            child: Center(
+              child: UiIcon('plus', size: 22, color: iconColor),
+            ),
           ),
         ),
       ),
@@ -311,65 +308,100 @@ class _FloatingNavBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final alignX = -1.0 + (2.0 * currentIndex / (_items.length - 1));
+
     return SizedBox(
       height: 64,
-      child: FrostedSurface(
+      child: LiquidGlassLens(
         tokens: tokens,
         borderRadius: RpTokens.navRadius,
-        backgroundColor: tokens.navBg,
-        blurSigma: tokens.blurSigma,
+        matteColor: tokens.navBg,
+        blurDp: 3.2,
+        refractDp: 14.0,
         padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 6),
-        child: Row(
+        child: Stack(
           children: [
-            for (int i = 0; i < _items.length; i++)
-              Expanded(
-                child: RpPressButton(
-                  semanticLabel: _items[i].$2,
-                  borderRadius: 22,
-                  onTap: () => onSelect(i),
-                  child: AnimatedContainer(
-                    duration: const Duration(milliseconds: 160),
-                    curve: Curves.easeOut,
-                    height: 52,
+            // Spring-animated sliding liquid crystal active pill
+            Positioned.fill(
+              child: AnimatedAlign(
+                duration: const Duration(milliseconds: 260),
+                curve: Curves.easeOutBack,
+                alignment: Alignment(alignX, 0),
+                child: FractionallySizedBox(
+                  widthFactor: 1.0 / _items.length,
+                  heightFactor: 1.0,
+                  child: DecoratedBox(
                     decoration: BoxDecoration(
-                      color: currentIndex == i
-                          ? tokens.accentFill
-                          : Colors.transparent,
-                      borderRadius: BorderRadius.circular(22),
-                      border: currentIndex == i
-                          ? Border.all(color: tokens.accentBorder, width: 1)
+                      color: tokens.isLiquidGlass ? null : tokens.accentFill,
+                      gradient: tokens.isLiquidGlass
+                          ? LinearGradient(
+                              begin: Alignment.topLeft,
+                              end: Alignment.bottomRight,
+                              colors: [
+                                Color.alphaBlend(
+                                  tokens.isLight
+                                      ? const Color(0xFFFFFFFF)
+                                          .withValues(alpha: 0.24)
+                                      : const Color(0xFFFFFFFF)
+                                          .withValues(alpha: 0.12),
+                                  tokens.accentFill,
+                                ),
+                                tokens.accentFill,
+                              ],
+                            )
                           : null,
-                    ),
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        UiIcon(
-                          _items[i].$1,
-                          size: 20,
-                          color: currentIndex == i
-                              ? tokens.accentText
-                              : tokens.mutedInk,
-                        ),
-                        const SizedBox(height: 2),
-                        Text(
-                          _items[i].$2,
-                          style: TextStyle(
-                            fontSize: 12,
-                            fontWeight: currentIndex == i
-                                ? FontWeight.w600
-                                : FontWeight.w500,
-                            color: currentIndex == i
-                                ? tokens.accentText
-                                : tokens.mutedInk,
-                          ),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                      ],
+                      borderRadius: BorderRadius.circular(22),
+                      border: Border.all(
+                        color: tokens.accentBorder,
+                        width: tokens.isLiquidGlass ? 1.15 : 1.0,
+                      ),
                     ),
                   ),
                 ),
               ),
+            ),
+            Row(
+              children: [
+                for (int i = 0; i < _items.length; i++)
+                  Expanded(
+                    child: RpPressButton(
+                      semanticLabel: _items[i].$2,
+                      borderRadius: 22,
+                      onTap: () => onSelect(i),
+                      child: SizedBox(
+                        height: 52,
+                        child: Column(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            UiIcon(
+                              _items[i].$1,
+                              size: 20,
+                              color: currentIndex == i
+                                  ? tokens.accentText
+                                  : tokens.mutedInk,
+                            ),
+                            const SizedBox(height: 2),
+                            Text(
+                              _items[i].$2,
+                              style: TextStyle(
+                                fontSize: 12,
+                                fontWeight: currentIndex == i
+                                    ? FontWeight.w600
+                                    : FontWeight.w500,
+                                color: currentIndex == i
+                                    ? tokens.accentText
+                                    : tokens.mutedInk,
+                              ),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+              ],
+            ),
           ],
         ),
       ),

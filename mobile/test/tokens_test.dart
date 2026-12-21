@@ -79,6 +79,26 @@ void main() {
           _contrast(lightCompositeOverScaffold, light.accentText);
       expect(lightRatio, greaterThanOrEqualTo(12.0),
           reason: 'Light ${accent.label} pill contrast was $lightRatio');
+
+      // Crystal-clear Liquid Glass navBar alpha + inactive mutedInk contrast >= 4.5:1
+      expect(dark.navBg.a, lessThanOrEqualTo(0.25),
+          reason: 'Dark Liquid Glass navBg must stay crystal-clear');
+      expect(light.navBg.a, lessThanOrEqualTo(0.42),
+          reason: 'Light Liquid Glass navBg must stay crystal-clear');
+      expect(dark.cardFillTop.a, lessThan(0.6),
+          reason: 'Dark Liquid Glass cardFillTop must be translucent');
+      expect(light.cardFillTop.a, lessThan(0.75),
+          reason: 'Light Liquid Glass cardFillTop must be translucent');
+
+      final darkNavOverScaffold = Color.alphaBlend(dark.navBg, dark.scaffold);
+      expect(_contrast(darkNavOverScaffold, dark.mutedInk),
+          greaterThanOrEqualTo(4.5),
+          reason: 'Dark nav mutedInk contrast must be >= 4.5:1');
+      final lightNavOverScaffold =
+          Color.alphaBlend(light.navBg, light.scaffold);
+      expect(_contrast(lightNavOverScaffold, light.mutedInk),
+          greaterThanOrEqualTo(4.5),
+          reason: 'Light nav mutedInk contrast must be >= 4.5:1');
     }
   });
 

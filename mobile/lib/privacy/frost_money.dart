@@ -20,6 +20,8 @@ class FrostMoney extends StatelessWidget {
   final TextStyle? style;
   final TextAlign? textAlign;
 
+  static final RegExp _digitPattern = RegExp(r'\d');
+
   @override
   Widget build(BuildContext context) {
     final effectiveStyle =
@@ -34,41 +36,32 @@ class FrostMoney extends StatelessWidget {
       );
     }
 
-    if (hero) {
-      return Semantics(
-        label: 'Price hidden',
-        excludeSemantics: true,
-        child: ImageFiltered(
-          imageFilter: ImageFilter.blur(sigmaX: 10, sigmaY: 10),
+    // Mask actual digits before blurring so neither the accessibility tree nor
+    // deblurring attacks can recover real amounts, while preserving exact width,
+    // ink color, and genuine frosted Gaussian blur for BOTH hero and row prices!
+    final masked = text.replaceAll(_digitPattern, '8');
+    final sigma = hero ? 10.0 : 6.5;
+
+    return Semantics(
+      label: 'Price hidden',
+      excludeSemantics: true,
+      child: ImageFiltered(
+        imageFilter: ImageFilter.blur(
+          sigmaX: sigma,
+          sigmaY: sigma,
+          tileMode: TileMode.decal,
+        ),
+        child: Padding(
+          padding: EdgeInsets.symmetric(
+            horizontal: hero ? 4.0 : 3.0,
+            vertical: hero ? 2.0 : 1.0,
+          ),
           child: Text(
-            text,
+            masked,
             style: effectiveStyle,
             textAlign: textAlign,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
-          ),
-        ),
-      );
-    }
-
-    final fontSize = effectiveStyle.fontSize ?? 16.0;
-    final painter = TextPainter(
-      text: TextSpan(text: text, style: effectiveStyle),
-      textDirection: Directionality.of(context),
-      maxLines: 1,
-    )..layout();
-    final measuredWidth = painter.width.clamp(44.0, 140.0);
-
-    return Semantics(
-      label: 'Price hidden',
-      child: SizedBox(
-        width: measuredWidth,
-        height: fontSize * 1.25,
-        child: DecoratedBox(
-          decoration: BoxDecoration(
-            color: tokens.elevatedGlass,
-            borderRadius: BorderRadius.circular(8),
-            border: Border.all(color: tokens.hairline, width: 1),
           ),
         ),
       ),

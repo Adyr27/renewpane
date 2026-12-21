@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import '../core/ffi/dto.dart';
@@ -30,6 +31,13 @@ class _AddBillBodyState extends State<_AddBillBody> {
   String _category = 'all';
   List<CatalogServiceSummary> _services = const [];
   bool _loading = true;
+  Timer? _searchDebounce;
+
+  @override
+  void dispose() {
+    _searchDebounce?.cancel();
+    super.dispose();
+  }
 
   static const _categories = [
     ('all', 'All'),
@@ -146,7 +154,10 @@ class _AddBillBodyState extends State<_AddBillBody> {
                 child: TextField(
                   onChanged: (v) {
                     _query = v;
-                    _search();
+                    _searchDebounce?.cancel();
+                    _searchDebounce = Timer(const Duration(milliseconds: 100), () {
+                      if (mounted) _search();
+                    });
                   },
                   style: TextStyle(color: tokens.primaryInk),
                   decoration: InputDecoration(

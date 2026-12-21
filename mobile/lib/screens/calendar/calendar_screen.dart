@@ -9,8 +9,29 @@ import '../../theme/glass.dart';
 import '../../theme/rp_palette.dart';
 import '../../theme/rp_tokens.dart';
 
-class CalendarScreen extends StatelessWidget {
+class CalendarScreen extends StatefulWidget {
   const CalendarScreen({super.key});
+
+  @override
+  State<CalendarScreen> createState() => _CalendarScreenState();
+}
+
+class _CalendarScreenState extends State<CalendarScreen> {
+  int? _selectedDay;
+  int? _lastYear;
+  int? _lastMonth;
+
+  static String _monthFull(String title) {
+    final trimmed = title.trim();
+    if (trimmed.isEmpty) return 'this month';
+    return trimmed.split(' ').first;
+  }
+
+  static String _monthShort(String title) {
+    final full = _monthFull(title);
+    if (full.length <= 3) return full;
+    return full.substring(0, 3);
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -23,6 +44,13 @@ class CalendarScreen extends StatelessWidget {
       return const Center(child: CircularProgressIndicator());
     }
 
+    // Reset day selection if the displayed month changed.
+    if (_lastYear != ctrl.calYear || _lastMonth != ctrl.calMonth) {
+      _lastYear = ctrl.calYear;
+      _lastMonth = ctrl.calMonth;
+      _selectedDay = null;
+    }
+
     final todayParts = ctrl.today.split('-');
     final todayYear = int.tryParse(todayParts[0]) ?? 0;
     final todayMonth = int.tryParse(todayParts[1]) ?? 0;
@@ -33,19 +61,43 @@ class CalendarScreen extends StatelessWidget {
     final totalCells = cal.firstWeekday + cal.daysInMonth;
     final rows = (totalCells / 7).ceil();
 
+    final monthFull = _monthFull(cal.title);
+    final monthShort = _monthShort(cal.title);
+
+    // Flatten all month bills sorted by day number for the live agenda below the grid.
+    final sortedDays = cal.days.keys.toList()..sort();
+    final List<({int day, CalendarItem item})> monthBills = [
+      for (final d in sortedDays)
+        for (final item in (cal.days[d] ?? const <CalendarItem>[]))
+          (day: d, item: item),
+    ];
+
+    final int? selectedDay = _selectedDay;
+    final List<({int day, CalendarItem item})> visibleAgenda = selectedDay == null
+        ? monthBills
+        : [
+            for (final item in (cal.days[selectedDay] ?? const <CalendarItem>[]))
+              (day: selectedDay, item: item),
+          ];
+
     return ListView(
-      padding: const EdgeInsets.fromLTRB(12, 8, 12, 136),
+      key: const PageStorageKey('calendar_list'),
+      padding: const EdgeInsets.fromLTRB(10, 6, 10, 116),
       children: [
         GlassCard(
           tokens: tokens,
-          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
+          showShadow: false,
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
           child: Row(
             children: [
               SizedBox(
                 width: 48,
                 height: 48,
                 child: IconButton(
-                  onPressed: ctrl.prevMonth,
+                  onPressed: () {
+                    setState(() => _selectedDay = null);
+                    ctrl.prevMonth();
+                  },
                   icon: UiIcon('chevron_left', color: tokens.primaryInk),
                   tooltip: 'Previous month',
                 ),
@@ -72,7 +124,10 @@ class CalendarScreen extends StatelessWidget {
                 width: 48,
                 height: 48,
                 child: IconButton(
-                  onPressed: ctrl.nextMonth,
+                  onPressed: () {
+                    setState(() => _selectedDay = null);
+                    ctrl.nextMonth();
+                  },
                   icon: UiIcon('chevron_right', color: tokens.primaryInk),
                   tooltip: 'Next month',
                 ),
@@ -80,7 +135,7 @@ class CalendarScreen extends StatelessWidget {
             ],
           ),
         ),
-        const SizedBox(height: 12),
+        const SizedBox(height: 10),
         Row(
           children: const [
             _WeekdayLabel('Sun'),
@@ -99,9 +154,9 @@ class CalendarScreen extends StatelessWidget {
           itemCount: rows * 7,
           gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
             crossAxisCount: 7,
-            crossAxisSpacing: 5,
-            mainAxisSpacing: 5,
-            childAspectRatio: 1.0,
+            crossAxisSpacing: 4,
+            mainAxisSpacing: 4,
+            childAspectRatio: 0.86,
           ),
           itemBuilder: (ctx, index) {
             final dayNum = index - cal.firstWeekday + 1;
@@ -110,24 +165,202 @@ class CalendarScreen extends StatelessWidget {
             }
             final items = cal.days[dayNum] ?? const <CalendarItem>[];
             final isToday = isCurrentMonth && dayNum == todayDay;
+            final isSelected = selectedDay == dayNum;
             return _DayCell(
               tokens: tokens,
               day: dayNum,
               items: items,
               isToday: isToday,
-              onTap: items.isEmpty
-                  ? null
-                  : () => showCalendarDaySheet(
-                        context,
-                        tokens: tokens,
-                        title: '${cal.title.split(' ').first} $dayNum',
-                        items: items,
-                        frost: frost,
-                      ),
+              isSelected: isSelected,
+              onTap: () {
+                setState(() {
+                  _selectedDay = (_selectedDay == dayNum) ? null : dayNum;
+                });
+              },
             );
           },
         ),
+        const SizedBox(height: 16),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 4),
+          child: Row(
+            children: [
+              Expanded(
+                child: Text(
+                  selectedDay == null
+                      ? 'Bills in $monthFull (${monthBills.length})'
+                      : '$monthShort $selectedDay',
+                  style: Theme.of(context).textTheme.titleLarge,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
+              if (selectedDay != null)
+                RpPressButton(
+                  semanticLabel: 'Show all bills in $monthFull',
+                  borderRadius: 12,
+                  onTap: () => setState(() => _selectedDay = null),
+                  child: Container(
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                    decoration: BoxDecoration(
+                      color: tokens.accentFill,
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(color: tokens.accentBorder),
+                    ),
+                    child: Text(
+                      'Show all',
+                      style: TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w600,
+                        color: tokens.accentText,
+                      ),
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 10),
+        if (visibleAgenda.isEmpty)
+          GlassCard(
+            tokens: tokens,
+            showShadow: false,
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
+            child: Text(
+              selectedDay == null
+                  ? 'Nothing due in $monthFull.'
+                  : 'Nothing due on $monthShort $selectedDay.',
+              style: Theme.of(context).textTheme.bodyMedium,
+            ),
+          )
+        else
+          for (final entry in visibleAgenda) ...[
+            _CalendarAgendaRow(
+              tokens: tokens,
+              item: entry.item,
+              dateLabel: '$monthShort ${entry.day}',
+              frost: frost,
+              onTap: () async {
+                final sub = await ctrl.findBillById(entry.item.id);
+                if (sub != null && context.mounted) {
+                  await showBillDetailSheet(context, sub: sub);
+                }
+              },
+            ),
+            const SizedBox(height: 8),
+          ],
       ],
+    );
+  }
+}
+
+class _CalendarAgendaRow extends StatelessWidget {
+  const _CalendarAgendaRow({
+    required this.tokens,
+    required this.item,
+    required this.dateLabel,
+    required this.frost,
+    required this.onTap,
+  });
+
+  final RpTokens tokens;
+  final CalendarItem item;
+  final String dateLabel;
+  final bool frost;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return GlassCard(
+      tokens: tokens,
+      showShadow: false,
+      borderColor: item.isTrial
+          ? RpPalette.crimson600.withValues(alpha: 0.65)
+          : null,
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+      onTap: onTap,
+      child: Row(
+        children: [
+          GlassIconWell(
+            tokens: tokens,
+            size: 40,
+            child: BrandIcon(
+              slug: item.iconSlug,
+              tokens: tokens,
+              size: 22,
+            ),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  item.name,
+                  style: Theme.of(context).textTheme.titleMedium,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+                const SizedBox(height: 2),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 4,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    Text(
+                      dateLabel,
+                      style: Theme.of(context).textTheme.bodySmall,
+                    ),
+                    if (item.isTrial)
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 7, vertical: 1.5),
+                        decoration: BoxDecoration(
+                          color: RpPalette.crimson600.withValues(alpha: 0.16),
+                          borderRadius: BorderRadius.circular(6),
+                          border: Border.all(
+                            color: RpPalette.crimson600.withValues(alpha: 0.55),
+                            width: 0.75,
+                          ),
+                        ),
+                        child: Text(
+                          'Free trial',
+                          style: TextStyle(
+                            fontSize: 11,
+                            fontWeight: FontWeight.w600,
+                            color: tokens.isLight
+                                ? RpPalette.crimson600
+                                : RpPalette.paper50,
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 10),
+          ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 116),
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: Alignment.centerRight,
+              child: FrostMoney(
+                item.amount.text,
+                tokens: tokens,
+                frost: frost,
+                textAlign: TextAlign.end,
+                style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                      fontWeight: FontWeight.w600,
+                    ),
+              ),
+            ),
+          ),
+          const SizedBox(width: 6),
+          UiIcon('chevron_right', size: 16, color: tokens.mutedInk),
+        ],
+      ),
     );
   }
 }
@@ -160,6 +393,7 @@ class _DayCell extends StatelessWidget {
     required this.day,
     required this.items,
     required this.isToday,
+    required this.isSelected,
     this.onTap,
   });
 
@@ -167,6 +401,7 @@ class _DayCell extends StatelessWidget {
   final int day;
   final List<CalendarItem> items;
   final bool isToday;
+  final bool isSelected;
   final VoidCallback? onTap;
 
   @override
@@ -174,23 +409,33 @@ class _DayCell extends StatelessWidget {
     final hasTrial = items.any((i) => i.isTrial);
     final overflow = items.length > 1 ? items.length - 1 : 0;
 
+    final Color? cellBorder = isSelected
+        ? tokens.accentBorder
+        : (isToday
+            ? tokens.accentBorder
+            : (hasTrial
+                ? RpPalette.crimson600.withValues(alpha: 0.65)
+                : null));
+
+    final Color? cellBg = isSelected
+        ? tokens.accentFill
+        : (items.isEmpty
+            ? tokens.cardFillBottom
+                .withValues(alpha: tokens.isLiquidGlass ? 0.30 : 0.45)
+            : (isToday ? tokens.accentFill : null));
+
     return GlassCard(
       tokens: tokens,
-      showShadow: items.isNotEmpty,
+      showShadow: false,
+      sampleBackdrop: false,
       padding: const EdgeInsets.all(4),
-      borderColor: isToday
-          ? tokens.accentBorder
-          : (hasTrial
-              ? RpPalette.crimson600.withValues(alpha: 0.65)
-              : null),
-      backgroundColor: items.isEmpty
-          ? tokens.cardFillBottom.withValues(alpha: tokens.isLiquidGlass ? 0.34 : 0.45)
-          : (isToday ? tokens.accentFill : null),
+      borderColor: cellBorder,
+      backgroundColor: cellBg,
       borderRadius: 12.0,
       onTap: onTap,
       child: LayoutBuilder(
         builder: (context, constraints) {
-          final iconSize = constraints.maxWidth >= 46 ? 24.0 : 20.0;
+          final iconSize = constraints.maxWidth >= 46 ? 26.0 : 22.0;
           return Stack(
             children: [
               // Top-left day number
@@ -208,7 +453,7 @@ class _DayCell extends StatelessWidget {
                         child: Text(
                           '$day',
                           style: TextStyle(
-                            fontSize: 10,
+                            fontSize: 11,
                             fontWeight: FontWeight.w700,
                             height: 1.15,
                             color: tokens.primaryCtaInk,
@@ -218,14 +463,16 @@ class _DayCell extends StatelessWidget {
                     : Text(
                         '$day',
                         style: TextStyle(
-                          fontSize: 11,
-                          fontWeight: items.isNotEmpty
+                          fontSize: 12,
+                          fontWeight: (items.isNotEmpty || isSelected)
                               ? FontWeight.w700
                               : FontWeight.w500,
                           height: 1.1,
-                          color: items.isNotEmpty
-                              ? tokens.primaryInk
-                              : tokens.mutedInk,
+                          color: isSelected
+                              ? tokens.accentText
+                              : (items.isNotEmpty
+                                  ? tokens.primaryInk
+                                  : tokens.mutedInk),
                         ),
                       ),
               ),
@@ -276,7 +523,7 @@ class _DayCell extends StatelessWidget {
               // Centered enlarged primary brand icon
               if (items.isNotEmpty)
                 Align(
-                  alignment: const Alignment(0, 0.38),
+                  alignment: const Alignment(0, 0.36),
                   child: BrandIcon(
                     slug: items.first.iconSlug,
                     tokens: tokens,
@@ -351,6 +598,7 @@ Future<void> showCalendarDaySheet(
                         final item = items[i];
                         return GlassCard(
                           tokens: tokens,
+                          showShadow: false,
                           padding: const EdgeInsets.symmetric(
                               horizontal: 14, vertical: 12),
                           onTap: () async {

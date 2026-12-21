@@ -119,12 +119,14 @@ class _SettingsScreenState extends State<SettingsScreen> {
     final coreVersion = ctrl.initResult?.coreVersion ?? '2.0.0';
 
     return ListView(
+      key: const PageStorageKey('settings_list'),
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 136),
       children: [
         _SectionTitle(tokens: tokens, title: 'Look'),
         const SizedBox(height: 8),
         GlassCard(
           tokens: tokens,
+          showShadow: false,
           padding: const EdgeInsets.all(14),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -224,6 +226,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
         const SizedBox(height: 8),
         GlassCard(
           tokens: tokens,
+          showShadow: false,
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
           onTap: () async {
             final picked = await showCurrencyPickerSheet(
@@ -260,6 +263,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
         const SizedBox(height: 8),
         GlassCard(
           tokens: tokens,
+          showShadow: false,
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
           onTap: () => showSyncSheet(context),
           child: Row(
@@ -296,6 +300,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
         const SizedBox(height: 8),
         GlassCard(
           tokens: tokens,
+          showShadow: false,
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
           child: Column(
             children: [
@@ -393,6 +398,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
         const SizedBox(height: 8),
         GlassCard(
           tokens: tokens,
+          showShadow: false,
           padding: const EdgeInsets.all(14),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -436,6 +442,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
         const SizedBox(height: 8),
         GlassCard(
           tokens: tokens,
+          showShadow: false,
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
           onTap: () => ctrl.setOnboardingStep(OnboardingStep.pickCurrency),
           child: Row(
@@ -456,6 +463,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
           const SizedBox(height: 8),
           GlassCard(
             tokens: tokens,
+            showShadow: false,
             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
             onTap: ctrl.clearSamples,
             child: Row(
@@ -475,6 +483,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
         const SizedBox(height: 18),
         GlassCard(
           tokens: tokens,
+          showShadow: false,
           padding: const EdgeInsets.symmetric(horizontal: 8),
           child: ExpansionTile(
             title: Text(
@@ -533,6 +542,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
         // Quiet optional Support Renewpane row (Blueprint §1.3)
         GlassCard(
           tokens: tokens,
+          showShadow: false,
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
           onTap: () {
             final url = s.supportUrl;
@@ -582,6 +592,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
         const SizedBox(height: 12),
         GlassCard(
           tokens: tokens,
+          showShadow: false,
           padding: const EdgeInsets.symmetric(horizontal: 8),
           child: ExpansionTile(
             title: Text(

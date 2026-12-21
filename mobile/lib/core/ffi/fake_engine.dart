@@ -83,14 +83,32 @@ class FakeEngine implements EngineApi {
 
   @override
   Future<CalendarMonth> getCalendarMonth(
-          int year, int month, String today) async =>
-      const CalendarMonth(
-        title: 'December 2026',
-        firstWeekday: 2,
-        daysInMonth: 31,
-        monthTotal: Money(minor: 1799, currency: 'USD', text: '\$17.99'),
-        days: {},
-      );
+      int year, int month, String today) async {
+    final days = <int, List<CalendarItem>>{};
+    for (final s in _subs) {
+      final day = (s.cycle['dayOfMonth'] as num?)?.toInt() ?? 18;
+      days.putIfAbsent(day, () => <CalendarItem>[]).add(
+            CalendarItem(
+              id: s.id,
+              name: s.name,
+              iconSlug: s.view.iconSlug,
+              amount: Money(
+                minor: s.amountMinor,
+                currency: s.currencyCode,
+                text: s.view.amountText,
+              ),
+              isTrial: s.view.isTrial,
+            ),
+          );
+    }
+    return CalendarMonth(
+      title: 'December 2026',
+      firstWeekday: 2,
+      daysInMonth: 31,
+      monthTotal: const Money(minor: 1799, currency: 'USD', text: '\$17.99'),
+      days: days,
+    );
+  }
 
   @override
   Future<CatalogIconBundle> getCatalogIcons() async => const CatalogIconBundle(
