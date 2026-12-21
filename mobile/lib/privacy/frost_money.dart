@@ -21,6 +21,16 @@ class FrostMoney extends StatelessWidget {
   final TextAlign? textAlign;
 
   static final RegExp _digitPattern = RegExp(r'\d');
+  static final ImageFilter _heroBlur = ImageFilter.blur(
+    sigmaX: 10.0,
+    sigmaY: 10.0,
+    tileMode: TileMode.decal,
+  );
+  static final ImageFilter _rowBlur = ImageFilter.blur(
+    sigmaX: 6.5,
+    sigmaY: 6.5,
+    tileMode: TileMode.decal,
+  );
 
   @override
   Widget build(BuildContext context) {
@@ -40,17 +50,12 @@ class FrostMoney extends StatelessWidget {
     // deblurring attacks can recover real amounts, while preserving exact width,
     // ink color, and genuine frosted Gaussian blur for BOTH hero and row prices!
     final masked = text.replaceAll(_digitPattern, '8');
-    final sigma = hero ? 10.0 : 6.5;
 
     return Semantics(
       label: 'Price hidden',
       excludeSemantics: true,
       child: ImageFiltered(
-        imageFilter: ImageFilter.blur(
-          sigmaX: sigma,
-          sigmaY: sigma,
-          tileMode: TileMode.decal,
-        ),
+        imageFilter: hero ? _heroBlur : _rowBlur,
         child: Padding(
           padding: EdgeInsets.symmetric(
             horizontal: hero ? 4.0 : 3.0,

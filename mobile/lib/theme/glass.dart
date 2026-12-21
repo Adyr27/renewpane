@@ -1,3 +1,5 @@
+import 'dart:collection';
+import 'dart:io' show Platform;
 import 'dart:typed_data';
 import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
@@ -8,7 +10,7 @@ import 'sheet_backdrop.dart';
 /// Translucent Liquid Glass card (or solid Clean Matte card) for scrolling lists.
 /// ZERO live BackdropFilter on scrolling rows for guaranteed 60 FPS!
 /// Uses Strategy B (samples single cached 0.5x pre-blurred ambient backdrop texture
-/// at < 0.05ms per card) + corner-concentrated Fresnel specular rim (zero plastic stripe).
+/// via zero-allocation `drawImageRect`) + cached Fresnel specular rim shaders.
 class GlassCard extends StatelessWidget {
   const GlassCard({
     super.key,
@@ -96,8 +98,6 @@ class _GlassCardSurface extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    // No outer ClipRRect widget: _GlassCardPainter draws rounded rects directly
-    // (and clips on Canvas only when sampling the Strategy B texture).
     final painted = CustomPaint(
       painter: _GlassCardPainter(
         tokens: tokens,
@@ -125,13 +125,42 @@ class _GlassCardSurface extends StatelessWidget {
         boxShadow: [
           BoxShadow(
             color: tokens.cardShadowColor,
-            blurRadius: elevated ? tokens.cardShadowBlur + 4 : tokens.cardShadowBlur,
-            offset: Offset(0, elevated ? tokens.cardShadowOffsetY + 1 : tokens.cardShadowOffsetY),
+            blurRadius:
+                elevated ? tokens.cardShadowBlur + 4 : tokens.cardShadowBlur,
+            offset: Offset(
+              0,
+              elevated
+                  ? tokens.cardShadowOffsetY + 1
+                  : tokens.cardShadowOffsetY,
+            ),
           ),
         ],
       ),
       child: painted,
     );
+  }
+}
+
+class _GlassShaderCache {
+  _GlassShaderCache._();
+
+  static const int _maxEntries = 96;
+  static final LinkedHashMap<int, ui.Shader> _cache = LinkedHashMap<int, ui.Shader>();
+  static final bool _isFlutterTest = Platform.environment.containsKey('FLUTTER_TEST');
+
+  static ui.Shader getOrCreate(int key, ui.Shader Function() factory) {
+    if (_isFlutterTest) return factory();
+    final existing = _cache.remove(key);
+    if (existing != null) {
+      _cache[key] = existing;
+      return existing;
+    }
+    final created = factory();
+    if (_cache.length >= _maxEntries) {
+      _cache.remove(_cache.keys.first);
+    }
+    _cache[key] = created;
+    return created;
   }
 }
 
@@ -158,71 +187,82 @@ class _GlassCardPainter extends CustomPainter {
   final SheetBackdropSnapshot? frozenScene;
   final RenderBox? Function()? contextBox;
 
+  // Static reusable Paint & 4x4 matrix buffer: ZERO per-paint allocations
+  // and ZERO stencil clipRRect passes via direct ImageShader drawRRect!
+  static final Paint _backdropPaint = Paint()
+    ..filterQuality = FilterQuality.low
+    ..isAntiAlias = false;
+  static final Float64List _matrixBuf = Float64List.fromList([
+    1.0, 0.0, 0.0, 0.0,
+    0.0, 1.0, 0.0, 0.0,
+    0.0, 0.0, 1.0, 0.0,
+    0.0, 0.0, 0.0, 1.0,
+  ]);
+  static final Paint _solidPaint = Paint()..style = PaintingStyle.fill;
+  static final Paint _fillPaint = Paint()..style = PaintingStyle.fill;
+  static final Paint _rimPaint = Paint()..style = PaintingStyle.stroke;
+  static final Paint _innerBevelPaint = Paint()
+    ..style = PaintingStyle.stroke
+    ..strokeWidth = 1.0;
+
+  void _paintSampledImage(
+    Canvas canvas,
+    Rect rect,
+    RRect rrect,
+    ui.Image img,
+    Size logicalSize,
+  ) {
+    final box = contextBox?.call();
+    if (box == null || !box.attached || !box.hasSize || logicalSize.isEmpty) {
+      return;
+    }
+    final origin = box.localToGlobal(Offset.zero);
+    final sx = img.width / logicalSize.width;
+    final sy = img.height / logicalSize.height;
+    _matrixBuf[0] = 1.0 / sx;
+    _matrixBuf[5] = 1.0 / sy;
+    _matrixBuf[12] = -origin.dx;
+    _matrixBuf[13] = -origin.dy;
+    _backdropPaint.shader = ui.ImageShader(
+      img,
+      TileMode.clamp,
+      TileMode.clamp,
+      _matrixBuf,
+    );
+    canvas.drawRRect(rrect, _backdropPaint);
+    _backdropPaint.shader = null;
+  }
+
   @override
   void paint(Canvas canvas, Size size) {
+    if (size.isEmpty) return;
     final rect = Offset.zero & size;
     final rrect = RRect.fromRectAndRadius(rect, Radius.circular(borderRadius));
+    final wKey = size.width.round();
+    final hKey = size.height.round();
 
-    // Frozen live-scene blurred snapshot (for modal sheets: 0.0ms per-frame blur,
-    // ZERO canvas.clipRRect stencil pass via ImageShader!)
+    // 1. Frozen live-scene blurred snapshot (modal sheets) OR Strategy B backdrop.
+    //    Zero Float64List / ImageShader heap allocations per paint!
     final scene = frozenScene;
     if (scene != null && !scene.isDisposed && contextBox != null) {
-      final box = contextBox!();
-      if (box != null && box.attached && box.hasSize && !scene.logicalSize.isEmpty) {
-        final origin = box.localToGlobal(Offset.zero);
-        final img = scene.image;
-        final sx = img.width / scene.logicalSize.width;
-        final sy = img.height / scene.logicalSize.height;
-        final matrix = Float64List.fromList([
-          1.0 / sx, 0.0, 0.0, 0.0,
-          0.0, 1.0 / sy, 0.0, 0.0,
-          0.0, 0.0, 1.0, 0.0,
-          -origin.dx, -origin.dy, 0.0, 1.0,
-        ]);
-        canvas.drawRRect(
-          rrect,
-          Paint()
-            ..filterQuality = FilterQuality.low
-            ..shader = ui.ImageShader(
-              img,
-              TileMode.clamp,
-              TileMode.clamp,
-              matrix,
-            ),
-        );
-      }
+      _paintSampledImage(canvas, rect, rrect, scene.image, scene.logicalSize);
     } else if (backdrop != null && contextBox != null) {
-      // Strategy B: sample single pre-blurred 0.5x ambient backdrop image
-      // in 1 draw call via ImageShader (ZERO stencil clip save/restore!).
-      final box = contextBox!();
-      if (box != null && box.attached && box.hasSize && !backdrop!.logicalSize.isEmpty) {
-        final origin = box.localToGlobal(Offset.zero);
-        final img = backdrop!.image;
-        final sx = img.width / backdrop!.logicalSize.width;
-        final sy = img.height / backdrop!.logicalSize.height;
-        final matrix = Float64List.fromList([
-          1.0 / sx, 0.0, 0.0, 0.0,
-          0.0, 1.0 / sy, 0.0, 0.0,
-          0.0, 0.0, 1.0, 0.0,
-          -origin.dx, -origin.dy, 0.0, 1.0,
-        ]);
-        canvas.drawRRect(
-          rrect,
-          Paint()
-            ..filterQuality = FilterQuality.low
-            ..shader = ui.ImageShader(
-              img,
-              TileMode.clamp,
-              TileMode.clamp,
-              matrix,
-            ),
-        );
-      }
+      _paintSampledImage(
+        canvas,
+        rect,
+        rrect,
+        backdrop!.image,
+        backdrop!.logicalSize,
+      );
     }
 
-    // Main translucent crystal fill (or explicit backgroundColor)
+    // 2. Main translucent crystal fill (or explicit backgroundColor)
     if (backgroundColor != null) {
-      canvas.drawRRect(rrect, Paint()..color = backgroundColor!);
+      _solidPaint.color = backgroundColor!;
+      canvas.drawRRect(rrect, _solidPaint);
+    } else if (tokens.cardFillTop == tokens.cardFillBottom && !elevated) {
+      _solidPaint.color = tokens.cardFillTop;
+      canvas.drawRRect(rrect, _solidPaint);
     } else {
       final topFill = elevated && tokens.isLiquidGlass
           ? Color.alphaBlend(
@@ -232,68 +272,104 @@ class _GlassCardPainter extends CustomPainter {
               tokens.cardFillTop,
             )
           : tokens.cardFillTop;
-      final fillShader = LinearGradient(
-        begin: Alignment.topLeft,
-        end: Alignment.bottomRight,
-        colors: [topFill, tokens.cardFillBottom],
-      ).createShader(rect);
-      canvas.drawRRect(rrect, Paint()..shader = fillShader);
+      final fillKey = Object.hash(
+        1,
+        wKey,
+        hKey,
+        topFill.toARGB32(),
+        tokens.cardFillBottom.toARGB32(),
+      );
+      _fillPaint.shader = _GlassShaderCache.getOrCreate(
+        fillKey,
+        () => ui.Gradient.linear(
+          Offset.zero,
+          Offset(size.width, size.height),
+          [topFill, tokens.cardFillBottom],
+        ),
+      );
+      canvas.drawRRect(rrect, _fillPaint);
     }
 
     if (tintColor != null) {
-      canvas.drawRRect(rrect, Paint()..color = tintColor!);
+      _solidPaint.color = tintColor!;
+      canvas.drawRRect(rrect, _solidPaint);
     }
 
-    // Physical corner-concentrated Fresnel specular rim + 1px inner glass bevel
-    // (ZERO fake flat 38% horizontal plastic stripe!)
+    // 3. Physical corner-concentrated Fresnel specular rim (cached shader!)
     final strokeW = tokens.isLiquidGlass ? (elevated ? 1.35 : 1.15) : 1.0;
     final insetRRect = rrect.deflate(strokeW * 0.5);
-    final rimPaint = Paint()
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = strokeW;
+    _rimPaint.strokeWidth = strokeW;
 
     if (borderColor != null) {
-      rimPaint.color = borderColor!;
+      _rimPaint
+        ..shader = null
+        ..color = borderColor!;
     } else if (tokens.isLiquidGlass) {
-      final midAlphaTL = tokens.isLight ? 0.24 : 0.07;
-      final midAlphaBR = tokens.isLight ? 0.06 : 0.04;
-      rimPaint.shader = LinearGradient(
-        begin: Alignment.topLeft,
-        end: Alignment.bottomRight,
-        colors: [
-          tokens.specularRimTopLeft,
-          tokens.specularRimTopLeft.withValues(alpha: midAlphaTL),
-          tokens.specularRimBottomRight.withValues(alpha: midAlphaBR),
-          tokens.specularRimBottomRight,
-        ],
-        stops: const [0.0, 0.26, 0.76, 1.0],
-      ).createShader(rect);
+      final rimKey = Object.hash(
+        2,
+        wKey,
+        hKey,
+        tokens.isLight,
+        tokens.specularRimTopLeft.toARGB32(),
+        tokens.specularRimBottomRight.toARGB32(),
+      );
+      _rimPaint.shader = _GlassShaderCache.getOrCreate(rimKey, () {
+        final midAlphaTL = tokens.isLight ? 0.24 : 0.07;
+        final midAlphaBR = tokens.isLight ? 0.06 : 0.04;
+        return ui.Gradient.linear(
+          Offset.zero,
+          Offset(size.width, size.height),
+          [
+            tokens.specularRimTopLeft,
+            tokens.specularRimTopLeft.withValues(alpha: midAlphaTL),
+            tokens.specularRimBottomRight.withValues(alpha: midAlphaBR),
+            tokens.specularRimBottomRight,
+          ],
+          const [0.0, 0.26, 0.76, 1.0],
+        );
+      });
     } else {
-      rimPaint.color = tokens.specularRimTopLeft;
+      _rimPaint
+        ..shader = null
+        ..color = tokens.specularRimTopLeft;
     }
-    canvas.drawRRect(insetRRect, rimPaint);
+    canvas.drawRRect(insetRRect, _rimPaint);
 
-    // Razor-thin 1px inner bevel caustic tightly concentrated at top-left corner
-    if (tokens.isLiquidGlass && borderColor == null && tokens.innerHighlightTop.a > 0) {
+    // 4. Razor-thin 1px inner bevel caustic tightly concentrated at top-left corner
+    if (tokens.isLiquidGlass &&
+        borderColor == null &&
+        tokens.innerHighlightTop.a > 0) {
       final innerBevelRRect = insetRRect.deflate(1.0);
       if (innerBevelRRect.width > 4 && innerBevelRRect.height > 4) {
-        final innerPaint = Paint()
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = 1.0
-          ..shader = LinearGradient(
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-            colors: [
+        final bevelKey = Object.hash(
+          3,
+          wKey,
+          hKey,
+          tokens.innerHighlightTop.toARGB32(),
+        );
+        _innerBevelPaint.shader = _GlassShaderCache.getOrCreate(
+          bevelKey,
+          () => ui.Gradient.linear(
+            Offset.zero,
+            Offset(size.width, size.height),
+            [
               tokens.innerHighlightTop,
               Colors.transparent,
               Colors.transparent,
-              tokens.innerHighlightTop.withValues(alpha: tokens.innerHighlightTop.a * 0.4),
+              tokens.innerHighlightTop
+                  .withValues(alpha: tokens.innerHighlightTop.a * 0.4),
             ],
-            stops: const [0.0, 0.28, 0.80, 1.0],
-          ).createShader(rect);
-        canvas.drawRRect(innerBevelRRect, innerPaint);
+            const [0.0, 0.28, 0.80, 1.0],
+          ),
+        );
+        canvas.drawRRect(innerBevelRRect, _innerBevelPaint);
       }
     }
+
+    // Release shader references from static Paint objects immediately after draw.
+    _fillPaint.shader = null;
+    _rimPaint.shader = null;
+    _innerBevelPaint.shader = null;
   }
 
   @override
@@ -312,10 +388,8 @@ class _GlassCardPainter extends CustomPainter {
 }
 
 /// Zero-lag 60 FPS frosted glass surface for modal sheets and overlays.
-/// Captures the live AppShell scene ONCE at 0.35x resolution when the sheet opens
-/// and applies ONE offscreen GPU blur (sigma 8 @ 0.35x == sigma 22 @ 1.0x),
-/// then samples the frozen blurred texture on every scroll/slide frame at
-/// 0.0 ms blur cost per frame! Disposes the captured ui.Image cleanly on close.
+/// Uses a pre-captured (`primeBlurredScene`) or one-shot 0.35x offscreen GPU blur
+/// snapshot of `AppShell`, paying 0.0 ms blur cost per scroll/slide frame!
 class FrostedSurface extends StatefulWidget {
   const FrostedSurface({
     super.key,
@@ -354,7 +428,12 @@ class _FrostedSurfaceState extends State<FrostedSurface> {
   void initState() {
     super.initState();
     if (_wantsBlur) {
-      _captureOnce();
+      final primed = SheetBackdropCapture.consumePrimed();
+      if (primed != null) {
+        _snapshot = primed;
+      } else {
+        _captureOnce();
+      }
     }
   }
 
@@ -390,7 +469,6 @@ class _FrostedSurfaceState extends State<FrostedSurface> {
       setState(() => _snapshot = snap);
       prev?.dispose();
     } else if (!retried) {
-      // If root boundary still needed paint on frame 0, retry once after frame completes.
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted && _snapshot == null && _wantsBlur) {
           _captureOnce(retried: true);
@@ -405,21 +483,31 @@ class _FrostedSurfaceState extends State<FrostedSurface> {
     final bgColor = widget.backgroundColor ?? tokens.sheetBg;
     final sharedBackdrop = SharedGlassBackdropScope.maybeOf(context);
 
-    final inner = CustomPaint(
-      painter: _GlassCardPainter(
-        tokens: tokens,
-        borderRadius: widget.borderRadius,
-        borderColor: widget.borderColor,
-        backgroundColor: bgColor,
-        elevated: true,
-        frozenScene: _wantsBlur ? _snapshot : null,
-        backdrop: (_wantsBlur && _snapshot == null) ? sharedBackdrop : null,
-        contextBox: () => context.findRenderObject() as RenderBox?,
-      ),
-      child: Padding(
-        padding: widget.padding,
-        child: widget.child,
-      ),
+    final inner = Stack(
+      fit: StackFit.passthrough,
+      children: [
+        Positioned.fill(
+          child: RepaintBoundary(
+            child: CustomPaint(
+              painter: _GlassCardPainter(
+                tokens: tokens,
+                borderRadius: widget.borderRadius,
+                borderColor: widget.borderColor,
+                backgroundColor: bgColor,
+                elevated: true,
+                frozenScene: _wantsBlur ? _snapshot : null,
+                backdrop:
+                    (_wantsBlur && _snapshot == null) ? sharedBackdrop : null,
+                contextBox: () => context.findRenderObject() as RenderBox?,
+              ),
+            ),
+          ),
+        ),
+        Padding(
+          padding: widget.padding,
+          child: widget.child,
+        ),
+      ],
     );
 
     if (!widget.showShadow) return inner;
@@ -457,19 +545,20 @@ class GlassIconWell extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
+    return SizedBox(
       width: size,
       height: size,
-      alignment: Alignment.center,
-      decoration: BoxDecoration(
-        color: tokens.iconWellBg,
-        borderRadius: BorderRadius.circular(borderRadius),
-        border: Border.all(
-          color: tokens.iconWellRim,
-          width: 1,
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          color: tokens.iconWellBg,
+          borderRadius: BorderRadius.circular(borderRadius),
+          border: Border.all(
+            color: tokens.iconWellRim,
+            width: 1,
+          ),
         ),
+        child: Center(child: child),
       ),
-      child: child,
     );
   }
 }

@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import '../../core/ffi/dto.dart';
 import '../../icons/brand_icon.dart';
 import '../../icons/ui_icons.dart';
@@ -176,18 +177,25 @@ class _BillsScreenState extends State<BillsScreen> {
                         ),
                       ),
                     )
-                  : ListView.separated(
+                  : ListView.builder(
                       key: const PageStorageKey('bills_list'),
+                      scrollCacheExtent: const ScrollCacheExtent.pixels(600.0),
                       padding: const EdgeInsets.fromLTRB(16, 4, 16, 136),
                       itemCount: bills.items.length,
-                      separatorBuilder: (_, _) => const SizedBox(height: 8),
+                      itemExtent: (!ctrl.settings.largeText &&
+                              MediaQuery.textScalerOf(context).scale(14) <= 15.5)
+                          ? 86.0
+                          : null,
                       itemBuilder: (ctx, i) {
                         final sub = bills.items[i];
-                        return _BillRow(
-                          tokens: tokens,
-                          sub: sub,
-                          frost: frost,
-                          onTap: () => showBillDetailSheet(context, sub: sub),
+                        return Padding(
+                          padding: const EdgeInsets.only(bottom: 8),
+                          child: _BillRow(
+                            tokens: tokens,
+                            sub: sub,
+                            frost: frost,
+                            onTap: () => showBillDetailSheet(context, sub: sub),
+                          ),
                         );
                       },
                     ),
@@ -265,6 +273,7 @@ class _BillRow extends StatelessWidget {
           const SizedBox(width: 12),
           Expanded(
             child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Row(

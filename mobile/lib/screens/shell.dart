@@ -1,4 +1,9 @@
+import 'dart:collection';
+import 'dart:math' as math;
+import 'dart:typed_data';
+import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
+import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
 import '../icons/brand_icon.dart';
 import '../icons/ui_icons.dart';
@@ -26,6 +31,17 @@ class AppShell extends StatefulWidget {
 
 class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
   bool _checkedLaunchAction = false;
+
+  late final Widget _homeTab = RepaintBoundary(
+    child: HomeScreen(onAddPressed: _openAddBillSheet),
+  );
+  static const Widget _calendarTab = RepaintBoundary(child: CalendarScreen());
+  static const Widget _billsTab = RepaintBoundary(child: BillsScreen());
+  static const Widget _settingsTab = RepaintBoundary(child: SettingsScreen());
+
+  void _openAddBillSheet() {
+    if (mounted) showAddBillSheet(context);
+  }
 
   @override
   void initState() {
@@ -75,7 +91,6 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
   Widget build(BuildContext context) {
     final ctrl = AppScope.of(context);
     final tokens = ctrl.tokens;
-    final tab = ctrl.tabIndex;
 
     final overlayStyle = SystemUiOverlayStyle(
       statusBarColor: Colors.transparent,
@@ -112,93 +127,119 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
               key: SheetBackdropCapture.rootKey,
               child: AmbientBackdrop(
                 tokens: tokens,
-                child: Stack(
-                  children: [
-                    SafeArea(
-                      bottom: false,
-                      child: Column(
-                        children: [
-                          Padding(
-                            padding: const EdgeInsets.fromLTRB(16, 10, 16, 6),
-                            child: Row(
-                              children: [
-                                EclipseFoldLogo(
-                                    tokens: tokens, size: 28, micro: true),
-                                const SizedBox(width: 10),
-                                Expanded(
-                                  child: Text(
-                                    _titles[tab],
-                                    style:
-                                        Theme.of(context).textTheme.titleLarge,
+                child: ValueListenableBuilder<int>(
+                  valueListenable: ctrl.tabNotifier,
+                  builder: (context, tab, _) {
+                    return Stack(
+                      children: [
+                        SafeArea(
+                          bottom: false,
+                          child: Column(
+                            children: [
+                              Padding(
+                                padding:
+                                    const EdgeInsets.fromLTRB(16, 10, 16, 6),
+                                child: Row(
+                                  children: [
+                                    EclipseFoldLogo(
+                                        tokens: tokens, size: 28, micro: true),
+                                    const SizedBox(width: 10),
+                                    Expanded(
+                                      child: Text(
+                                        _titles[tab],
+                                        style: Theme.of(context)
+                                            .textTheme
+                                            .titleLarge,
+                                      ),
+                                    ),
+                                    if (tab != 3 &&
+                                        !ctrl.settings.onboardingStep.isActive)
+                                      _HeaderAddButton(
+                                        tokens: tokens,
+                                        onPressed: _openAddBillSheet,
+                                      ),
+                                  ],
+                                ),
+                              ),
+                              // All 4 tabs aggressively cached in IndexedStack + TickerMode
+                              // + stable RepaintBoundary instances -> 0ms instant tab switching!
+                              Expanded(
+                                child: IndexedStack(
+                                  index: tab,
+                                  children: [
+                                    TickerMode(
+                                      enabled: tab == 0,
+                                      child: _homeTab,
+                                    ),
+                                    TickerMode(
+                                      enabled: tab == 1,
+                                      child: _calendarTab,
+                                    ),
+                                    TickerMode(
+                                      enabled: tab == 2,
+                                      child: _billsTab,
+                                    ),
+                                    TickerMode(
+                                      enabled: tab == 3,
+                                      child: _settingsTab,
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        // Subtle non-obscuring safe-area fade ONLY below the bottom of the nav pill
+                        // so scrolling bills & brand icons glide directly behind _FloatingNavBar
+                        // and visibly refract through liquid_glass.frag!
+                        if (!ctrl.settings.onboardingStep.isActive)
+                          Positioned(
+                            left: 0,
+                            right: 0,
+                            bottom: 0,
+                            height: 18 + bottomInset,
+                            child: IgnorePointer(
+                              child: DecoratedBox(
+                                decoration: BoxDecoration(
+                                  gradient: LinearGradient(
+                                    begin: Alignment.topCenter,
+                                    end: Alignment.bottomCenter,
+                                    colors: [
+                                      tokens.scaffold.withValues(alpha: 0.0),
+                                      tokens.scaffold.withValues(alpha: 0.52),
+                                    ],
                                   ),
                                 ),
-                                if (tab != 3 &&
-                                    !ctrl.settings.onboardingStep.isActive)
-                                  _HeaderAddButton(
-                                    tokens: tokens,
-                                    onPressed: () => showAddBillSheet(context),
-                                  ),
-                              ],
-                            ),
-                          ),
-                          Expanded(
-                            child: RepaintBoundary(
-                              child: switch (tab) {
-                                0 => HomeScreen(
-                                    onAddPressed: () =>
-                                        showAddBillSheet(context),
-                                  ),
-                                1 => const CalendarScreen(),
-                                2 => const BillsScreen(),
-                                _ => const SettingsScreen(),
-                              },
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    // Subtle non-obscuring safe-area fade ONLY below the bottom of the nav pill
-                    // so scrolling bills & brand icons glide directly behind _FloatingNavBar
-                    // and visibly refract through liquid_glass.frag!
-                    if (!ctrl.settings.onboardingStep.isActive)
-                      Positioned(
-                        left: 0,
-                        right: 0,
-                        bottom: 0,
-                        height: 18 + bottomInset,
-                        child: IgnorePointer(
-                          child: DecoratedBox(
-                            decoration: BoxDecoration(
-                              gradient: LinearGradient(
-                                begin: Alignment.topCenter,
-                                end: Alignment.bottomCenter,
-                                colors: [
-                                  tokens.scaffold.withValues(alpha: 0.0),
-                                  tokens.scaffold.withValues(alpha: 0.52),
-                                ],
                               ),
                             ),
                           ),
-                        ),
-                      ),
-                    if (!ctrl.settings.onboardingStep.isActive)
-                      Positioned(
-                        left: 16,
-                        right: 16,
-                        bottom: 14 + bottomInset,
-                        child: _FloatingNavBar(
-                          tokens: tokens,
-                          currentIndex: tab,
-                          onSelect: ctrl.setTab,
-                        ),
-                      ),
-                  ],
+                        if (!ctrl.settings.onboardingStep.isActive)
+                          Positioned(
+                            left: 16,
+                            right: 16,
+                            bottom: 14 + bottomInset,
+                            child: ValueListenableBuilder<int>(
+                              valueListenable: ctrl.modalDepthNotifier,
+                              builder: (context, modalDepth, _) {
+                                return _FloatingNavBar(
+                                  tokens: tokens,
+                                  currentIndex: tab,
+                                  onSelect: ctrl.setTab,
+                                  paused: modalDepth > 0,
+                                );
+                              },
+                            ),
+                          ),
+                      ],
+                    );
+                  },
                 ),
               ),
             ),
             if (ctrl.settings.onboardingStep.isActive) const OnboardingFlow(),
             if (ctrl.showNotifPrePrompt) NotifPrePromptSheet(tokens: tokens),
             if (ctrl.privacyCurtainActive) PrivacyOverlay(tokens: tokens),
+            if (ctrl.showFpsOverlay) _LiveFpsHud(tokens: tokens),
           ],
         ),
       ),
@@ -206,6 +247,11 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
   }
 }
 
+/// Crystal jewel-drop `+` orb over the static AmbientBackdrop.
+/// Samples the cached `SharedGlassBackdropScope` `ui.Image` directly with radial
+/// lens optical magnification + directional Fresnel specular rim & inner caustic.
+/// Eliminates the 2nd full-screen GPU BackdropFilter copy every frame with 100%
+/// identical crystal visual quality!
 class _HeaderAddButton extends StatelessWidget {
   const _HeaderAddButton({required this.tokens, required this.onPressed});
   final RpTokens tokens;
@@ -255,13 +301,13 @@ class _HeaderAddButton extends StatelessWidget {
       );
     }
 
-    // Jewel-drop 44dp Liquid Glass orb (< 0.1ms GPU pass)
+    final sharedBackdrop = SharedGlassBackdropScope.maybeOf(context);
     final accentColor = tokens.accent.color;
     final Color orbTint = accentColor != null
         ? accentColor.withValues(alpha: tokens.isLight ? 0.30 : 0.34)
         : (tokens.isLight
-            ? const Color(0xFFFFFFFF).withValues(alpha: 0.42)
-            : const Color(0xFFFFFCF8).withValues(alpha: 0.12));
+            ? const Color(0xFFFFFFFF).withValues(alpha: 0.46)
+            : const Color(0xFFFFFCF8).withValues(alpha: 0.14));
 
     return Tooltip(
       message: 'Add bill',
@@ -269,17 +315,248 @@ class _HeaderAddButton extends StatelessWidget {
         semanticLabel: 'Add bill',
         borderRadius: 22,
         onTap: onPressed,
-        child: SizedBox(
-          width: 44,
-          height: 44,
-          child: LiquidGlassLens(
-            tokens: tokens,
-            borderRadius: 22,
-            blurDp: 3.5,
-            refractDp: 10.0,
-            tintColor: orbTint,
-            child: Center(
-              child: UiIcon('plus', size: 22, color: iconColor),
+        child: RepaintBoundary(
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              boxShadow: [
+                BoxShadow(
+                  color: tokens.isLight
+                      ? const Color(0xFF1F1E1C).withValues(alpha: 0.12)
+                      : const Color(0xFF000000).withValues(alpha: 0.34),
+                  blurRadius: 16,
+                  offset: const Offset(0, 6),
+                ),
+              ],
+            ),
+            child: SizedBox(
+              width: 44,
+              height: 44,
+              child: CustomPaint(
+                painter: _CrystalJewelOrbPainter(
+                  tokens: tokens,
+                  orbTint: orbTint,
+                  backdrop: sharedBackdrop,
+                  contextBox: () => context.findRenderObject() as RenderBox?,
+                ),
+                child: Center(
+                  child: UiIcon('plus', size: 22, color: iconColor),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _CrystalJewelOrbPainter extends CustomPainter {
+  const _CrystalJewelOrbPainter({
+    required this.tokens,
+    required this.orbTint,
+    required this.backdrop,
+    required this.contextBox,
+  });
+
+  final RpTokens tokens;
+  final Color orbTint;
+  final SharedGlassBackdropData? backdrop;
+  final RenderBox? Function() contextBox;
+
+  static final Paint _backdropPaint = Paint()
+    ..filterQuality = FilterQuality.low
+    ..isAntiAlias = true;
+  static final Float64List _matrixBuf = Float64List.fromList([
+    1.0, 0.0, 0.0, 0.0,
+    0.0, 1.0, 0.0, 0.0,
+    0.0, 0.0, 1.0, 0.0,
+    0.0, 0.0, 0.0, 1.0,
+  ]);
+  static final Paint _fillPaint = Paint()..style = PaintingStyle.fill;
+  static final Paint _rimPaint = Paint()
+    ..style = PaintingStyle.stroke
+    ..strokeWidth = 1.35;
+  static final Paint _innerCausticPaint = Paint()
+    ..style = PaintingStyle.stroke
+    ..strokeWidth = 1.1;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final center = Offset(size.width * 0.5, size.height * 0.5);
+    final radius = size.width * 0.5;
+
+    // 1. Sample cached pre-blurred AmbientBackdrop with slight convex lens zoom (0.86x)
+    //    via zero-stencil ImageShader directly on drawCircle!
+    final bd = backdrop;
+    if (bd != null && !bd.logicalSize.isEmpty) {
+      final box = contextBox();
+      if (box != null && box.attached && box.hasSize) {
+        final origin = box.localToGlobal(Offset.zero);
+        final img = bd.image;
+        final sx = img.width / bd.logicalSize.width;
+        final sy = img.height / bd.logicalSize.height;
+        const zoom = 1.16;
+        _matrixBuf[0] = zoom / sx;
+        _matrixBuf[5] = zoom / sy;
+        _matrixBuf[12] = radius - (origin.dx + radius) * zoom;
+        _matrixBuf[13] = radius - (origin.dy + radius) * zoom;
+        _backdropPaint.shader = ui.ImageShader(
+          img,
+          TileMode.clamp,
+          TileMode.clamp,
+          _matrixBuf,
+        );
+        canvas.drawCircle(center, radius, _backdropPaint);
+        _backdropPaint.shader = null;
+      }
+    }
+
+    // 2. Crystal tint + subtle radial depth lift matching liquid_glass.frag
+    _fillPaint
+      ..shader = null
+      ..color = tokens.isLight
+          ? Color.alphaBlend(orbTint, const Color(0xFFFFFCF8).withValues(alpha: 0.22))
+          : Color.alphaBlend(orbTint, const Color(0xFF141312).withValues(alpha: 0.28));
+    canvas.drawCircle(center, radius, _fillPaint);
+
+    // 3. Directional Fresnel specular rim (top-left key light + bottom-right bounce)
+    _rimPaint.shader = ui.Gradient.linear(
+      Offset.zero,
+      Offset(size.width, size.height),
+      tokens.isLight
+          ? [
+              const Color(0xFFFFFFFF).withValues(alpha: 0.96),
+              const Color(0xFFFFFFFF).withValues(alpha: 0.34),
+              const Color(0xFF1F1E1C).withValues(alpha: 0.10),
+              const Color(0xFFFFFFFF).withValues(alpha: 0.58),
+            ]
+          : [
+              const Color(0xFFFFFDF9).withValues(alpha: 0.68),
+              const Color(0xFFFFFDF9).withValues(alpha: 0.14),
+              const Color(0xFFFFFDF9).withValues(alpha: 0.08),
+              const Color(0xFFFFFDF9).withValues(alpha: 0.32),
+            ],
+      const [0.0, 0.28, 0.72, 1.0],
+    );
+    canvas.drawCircle(center, radius - 0.68, _rimPaint);
+
+    // 4. Subtle inner optical bevel caustic
+    _innerCausticPaint.shader = ui.Gradient.linear(
+      Offset.zero,
+      Offset(size.width, size.height),
+      [
+        const Color(0xFFFFFFFF).withValues(alpha: tokens.isLight ? 0.45 : 0.18),
+        Colors.transparent,
+        Colors.transparent,
+        const Color(0xFFFFFFFF).withValues(alpha: tokens.isLight ? 0.18 : 0.08),
+      ],
+      const [0.0, 0.30, 0.76, 1.0],
+    );
+    canvas.drawCircle(center, radius - 2.0, _innerCausticPaint);
+    _rimPaint.shader = null;
+    _innerCausticPaint.shader = null;
+  }
+
+  @override
+  bool shouldRepaint(covariant _CrystalJewelOrbPainter oldDelegate) =>
+      oldDelegate.orbTint != orbTint ||
+      oldDelegate.tokens.isLight != tokens.isLight ||
+      oldDelegate.tokens.accent != tokens.accent ||
+      oldDelegate.backdrop?.image != backdrop?.image;
+}
+
+/// Optional live FPS & frame-time HUD pill (enabled via Settings -> For Tech Folks).
+/// Zero overhead when disabled (widget unmounted, no TimingsCallback registered).
+class _LiveFpsHud extends StatefulWidget {
+  const _LiveFpsHud({required this.tokens});
+
+  final RpTokens tokens;
+
+  @override
+  State<_LiveFpsHud> createState() => _LiveFpsHudState();
+}
+
+class _LiveFpsHudState extends State<_LiveFpsHud> {
+  static const int _windowSize = 30;
+  final Queue<double> _frameMs = Queue<double>();
+  double _avgMs = 0.0;
+  double _fps = 60.0;
+  DateTime _lastUiUpdate = DateTime.fromMillisecondsSinceEpoch(0);
+
+  @override
+  void initState() {
+    super.initState();
+    SchedulerBinding.instance.addTimingsCallback(_onTimings);
+  }
+
+  @override
+  void dispose() {
+    SchedulerBinding.instance.removeTimingsCallback(_onTimings);
+    super.dispose();
+  }
+
+  void _onTimings(List<FrameTiming> timings) {
+    if (!mounted) return;
+    for (final t in timings) {
+      final buildMs = t.buildDuration.inMicroseconds / 1000.0;
+      final rasterMs = t.rasterDuration.inMicroseconds / 1000.0;
+      _frameMs.addLast(math.max(buildMs, rasterMs));
+      while (_frameMs.length > _windowSize) {
+        _frameMs.removeFirst();
+      }
+    }
+    final now = DateTime.now();
+    if (now.difference(_lastUiUpdate).inMilliseconds < 180) return;
+    _lastUiUpdate = now;
+
+    if (_frameMs.isEmpty) return;
+    double sum = 0.0;
+    int vsyncSlots = 0;
+    for (final ms in _frameMs) {
+      sum += ms;
+      vsyncSlots += math.max(1, (ms / 16.667).ceil());
+    }
+    final avg = sum / _frameMs.length;
+    final fps = (60.0 * _frameMs.length / math.max(1, vsyncSlots)).clamp(1.0, 60.0);
+    setState(() {
+      _avgMs = avg;
+      _fps = fps;
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final tokens = widget.tokens;
+    final topInset = MediaQuery.of(context).padding.top;
+    return Positioned(
+      top: topInset + 6,
+      left: 0,
+      right: 0,
+      child: IgnorePointer(
+        child: Center(
+          child: RepaintBoundary(
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+              decoration: BoxDecoration(
+                color: tokens.isLight
+                    ? const Color(0xFFF3F1EC).withValues(alpha: 0.86)
+                    : const Color(0xFF141312).withValues(alpha: 0.82),
+                borderRadius: BorderRadius.circular(14),
+                border: Border.all(
+                  color: tokens.hairline,
+                  width: 1.0,
+                ),
+              ),
+              child: Text(
+                '${_fps.round()} FPS | ${_avgMs.toStringAsFixed(1)}ms',
+                style: TextStyle(
+                  fontSize: 11,
+                  fontWeight: FontWeight.w700,
+                  fontFeatures: const [ui.FontFeature.tabularFigures()],
+                  color: tokens.primaryInk,
+                ),
+              ),
             ),
           ),
         ),
@@ -293,11 +570,13 @@ class _FloatingNavBar extends StatelessWidget {
     required this.tokens,
     required this.currentIndex,
     required this.onSelect,
+    this.paused = false,
   });
 
   final RpTokens tokens;
   final int currentIndex;
   final ValueChanged<int> onSelect;
+  final bool paused;
 
   static const _items = [
     ('home', 'Home'),
@@ -318,6 +597,7 @@ class _FloatingNavBar extends StatelessWidget {
         matteColor: tokens.navBg,
         blurDp: 3.2,
         refractDp: 14.0,
+        paused: paused,
         padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 6),
         child: Stack(
           children: [

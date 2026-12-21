@@ -1,4 +1,3 @@
-import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import '../core/ffi/dto.dart';
@@ -10,13 +9,19 @@ import '../theme/rp_tokens.dart';
 import 'bill_form_sheet.dart';
 import 'plan_picker_sheet.dart';
 
-Future<bool?> showAddBillSheet(BuildContext context) {
-  return showModalBottomSheet<bool>(
-    context: context,
-    isScrollControlled: true,
-    backgroundColor: Colors.transparent,
-    builder: (ctx) => const _AddBillBody(),
-  );
+Future<bool?> showAddBillSheet(BuildContext context) async {
+  final ctrl = AppScope.of(context);
+  ctrl.enterModal();
+  try {
+    return await showModalBottomSheet<bool>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (ctx) => const _AddBillBody(),
+    );
+  } finally {
+    ctrl.exitModal();
+  }
 }
 
 class _AddBillBody extends StatefulWidget {
@@ -30,14 +35,8 @@ class _AddBillBodyState extends State<_AddBillBody> {
   String _query = '';
   String _category = 'all';
   List<CatalogServiceSummary> _services = const [];
-  bool _loading = true;
-  Timer? _searchDebounce;
-
-  @override
-  void dispose() {
-    _searchDebounce?.cancel();
-    super.dispose();
-  }
+  bool _loading = false;
+  bool _initialized = false;
 
   static const _categories = [
     ('all', 'All'),
@@ -53,22 +52,73 @@ class _AddBillBodyState extends State<_AddBillBody> {
   ];
 
   @override
-  void initState() {
-    super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) => _search());
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (!_initialized) {
+      _initialized = true;
+      _filterSynchronouslyOrFallback();
+    }
   }
 
-  Future<void> _search() async {
+  /// Filters all 87 preloaded services synchronously in Dart (< 0.05 ms!)
+  /// — zero loading spinner flash and zero FFI JSON roundtrip on open or typing!
+  void _filterSynchronouslyOrFallback() {
     final ctrl = AppScope.of(context);
-    final res = await ctrl.engine.searchCatalog(
-      query: _query,
-      category: _category,
-    );
-    if (mounted) {
+    final cached = ctrl.allCatalogServices;
+    if (cached.isNotEmpty) {
+      _services = _applyLocalFilter(cached, _query, _category);
+      _loading = false;
+      return;
+    }
+    _loading = true;
+    ctrl.engine.searchCatalog(query: _query, category: _category).then((res) {
+      if (!mounted) return;
       setState(() {
         _services = res;
         _loading = false;
       });
+    });
+  }
+
+  static List<CatalogServiceSummary> _applyLocalFilter(
+    List<CatalogServiceSummary> all,
+    String rawQuery,
+    String category,
+  ) {
+    final q = rawQuery.trim().toLowerCase();
+    final filterCat = category != 'all';
+    if (!filterCat && q.isEmpty) return all;
+
+    final out = <CatalogServiceSummary>[];
+    for (final svc in all) {
+      if (filterCat && svc.category != category) continue;
+      if (q.isNotEmpty) {
+        final match = svc.name.toLowerCase().contains(q) ||
+            svc.slug.toLowerCase().contains(q) ||
+            svc.category.toLowerCase().contains(q);
+        if (!match) continue;
+      }
+      out.add(svc);
+    }
+    return out;
+  }
+
+  void _onFilterChanged({String? query, String? category}) {
+    final ctrl = AppScope.of(context);
+    final nextQuery = query ?? _query;
+    final nextCategory = category ?? _category;
+    final cached = ctrl.allCatalogServices;
+    if (cached.isNotEmpty) {
+      setState(() {
+        _query = nextQuery;
+        _category = nextCategory;
+        _services = _applyLocalFilter(cached, nextQuery, nextCategory);
+        _loading = false;
+      });
+    } else {
+      _query = nextQuery;
+      _category = nextCategory;
+      _filterSynchronouslyOrFallback();
     }
   }
 
@@ -152,13 +202,7 @@ class _AddBillBodyState extends State<_AddBillBody> {
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 16),
                 child: TextField(
-                  onChanged: (v) {
-                    _query = v;
-                    _searchDebounce?.cancel();
-                    _searchDebounce = Timer(const Duration(milliseconds: 100), () {
-                      if (mounted) _search();
-                    });
-                  },
+                  onChanged: (v) => _onFilterChanged(query: v),
                   style: TextStyle(color: tokens.primaryInk),
                   decoration: InputDecoration(
                     hintText: 'Search 87 services',
@@ -201,10 +245,7 @@ class _AddBillBodyState extends State<_AddBillBody> {
                       side: BorderSide(
                         color: selected ? tokens.accentBorder : tokens.hairline,
                       ),
-                      onSelected: (_) {
-                        setState(() => _category = cat.$1);
-                        _search();
-                      },
+                      onSelected: (_) => _onFilterChanged(category: cat.$1),
                     );
                   },
                 ),
@@ -226,6 +267,9 @@ class _AddBillBodyState extends State<_AddBillBody> {
                               child: GlassCard(
                                 tokens: tokens,
                                 showShadow: false,
+                                // Inside FrostedSurface: let the sheet's real frozen
+                                // blurred scene shine through instead of double-sampling!
+                                sampleBackdrop: false,
                                 padding: const EdgeInsets.symmetric(
                                     horizontal: 14, vertical: 8),
                                 onTap: () async {

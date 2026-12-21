@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import '../../core/ffi/dto.dart';
 import '../../icons/brand_icon.dart';
 import '../../icons/ui_icons.dart';
@@ -20,6 +21,8 @@ class _CalendarScreenState extends State<CalendarScreen> {
   int? _selectedDay;
   int? _lastYear;
   int? _lastMonth;
+  CalendarMonth? _cachedCal;
+  List<({int day, CalendarItem item})> _cachedMonthBills = const [];
 
   static String _monthFull(String title) {
     final trimmed = title.trim();
@@ -64,13 +67,18 @@ class _CalendarScreenState extends State<CalendarScreen> {
     final monthFull = _monthFull(cal.title);
     final monthShort = _monthShort(cal.title);
 
-    // Flatten all month bills sorted by day number for the live agenda below the grid.
-    final sortedDays = cal.days.keys.toList()..sort();
-    final List<({int day, CalendarItem item})> monthBills = [
-      for (final d in sortedDays)
-        for (final item in (cal.days[d] ?? const <CalendarItem>[]))
-          (day: d, item: item),
-    ];
+    // Cache flattened & sorted month bills per CalendarMonth instance so
+    // tapping individual days does ZERO re-sorting!
+    if (!identical(_cachedCal, cal)) {
+      _cachedCal = cal;
+      final sortedDays = cal.days.keys.toList()..sort();
+      _cachedMonthBills = [
+        for (final d in sortedDays)
+          for (final item in (cal.days[d] ?? const <CalendarItem>[]))
+            (day: d, item: item),
+      ];
+    }
+    final monthBills = _cachedMonthBills;
 
     final int? selectedDay = _selectedDay;
     final List<({int day, CalendarItem item})> visibleAgenda = selectedDay == null
@@ -82,6 +90,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
 
     return ListView(
       key: const PageStorageKey('calendar_list'),
+      scrollCacheExtent: const ScrollCacheExtent.pixels(600.0),
       padding: const EdgeInsets.fromLTRB(10, 6, 10, 116),
       children: [
         GlassCard(
@@ -148,37 +157,62 @@ class _CalendarScreenState extends State<CalendarScreen> {
           ],
         ),
         const SizedBox(height: 6),
-        GridView.builder(
-          shrinkWrap: true,
-          physics: const NeverScrollableScrollPhysics(),
-          itemCount: rows * 7,
-          gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-            crossAxisCount: 7,
-            crossAxisSpacing: 4,
-            mainAxisSpacing: 4,
-            childAspectRatio: 0.86,
+        RepaintBoundary(
+          child: Builder(
+            builder: (context) {
+              // Compute cell width & icon size ONCE instead of 35 LayoutBuilders
+              // and avoid shrinkWrap GridView double-layout pass!
+              final availW = MediaQuery.sizeOf(context).width - 20.0;
+              final cellW = (availW - 24.0) / 7.0;
+              final cellH = cellW / 0.86;
+              final iconSize = cellW >= 46.0 ? 26.0 : 22.0;
+              return Column(
+                children: [
+                  for (int r = 0; r < rows; r++) ...[
+                    if (r > 0) const SizedBox(height: 4),
+                    SizedBox(
+                      height: cellH,
+                      child: Row(
+                        children: [
+                          for (int c = 0; c < 7; c++) ...[
+                            if (c > 0) const SizedBox(width: 4),
+                            Expanded(
+                              child: () {
+                                final index = r * 7 + c;
+                                final dayNum = index - cal.firstWeekday + 1;
+                                if (dayNum < 1 || dayNum > cal.daysInMonth) {
+                                  return const SizedBox.shrink();
+                                }
+                                final items =
+                                    cal.days[dayNum] ?? const <CalendarItem>[];
+                                final isToday =
+                                    isCurrentMonth && dayNum == todayDay;
+                                final isSelected = selectedDay == dayNum;
+                                return _DayCell(
+                                  tokens: tokens,
+                                  day: dayNum,
+                                  items: items,
+                                  isToday: isToday,
+                                  isSelected: isSelected,
+                                  iconSize: iconSize,
+                                  onTap: () {
+                                    setState(() {
+                                      _selectedDay =
+                                          (_selectedDay == dayNum) ? null : dayNum;
+                                    });
+                                  },
+                                );
+                              }(),
+                            ),
+                          ],
+                        ],
+                      ),
+                    ),
+                  ],
+                ],
+              );
+            },
           ),
-          itemBuilder: (ctx, index) {
-            final dayNum = index - cal.firstWeekday + 1;
-            if (dayNum < 1 || dayNum > cal.daysInMonth) {
-              return const SizedBox.shrink();
-            }
-            final items = cal.days[dayNum] ?? const <CalendarItem>[];
-            final isToday = isCurrentMonth && dayNum == todayDay;
-            final isSelected = selectedDay == dayNum;
-            return _DayCell(
-              tokens: tokens,
-              day: dayNum,
-              items: items,
-              isToday: isToday,
-              isSelected: isSelected,
-              onTap: () {
-                setState(() {
-                  _selectedDay = (_selectedDay == dayNum) ? null : dayNum;
-                });
-              },
-            );
-          },
         ),
         const SizedBox(height: 16),
         Padding(
@@ -394,6 +428,7 @@ class _DayCell extends StatelessWidget {
     required this.items,
     required this.isToday,
     required this.isSelected,
+    required this.iconSize,
     this.onTap,
   });
 
@@ -402,6 +437,7 @@ class _DayCell extends StatelessWidget {
   final List<CalendarItem> items;
   final bool isToday;
   final bool isSelected;
+  final double iconSize;
   final VoidCallback? onTap;
 
   @override
@@ -433,106 +469,101 @@ class _DayCell extends StatelessWidget {
       backgroundColor: cellBg,
       borderRadius: 12.0,
       onTap: onTap,
-      child: LayoutBuilder(
-        builder: (context, constraints) {
-          final iconSize = constraints.maxWidth >= 46 ? 26.0 : 22.0;
-          return Stack(
-            children: [
-              // Top-left day number
-              Positioned(
-                top: 0,
-                left: 1,
-                child: isToday
-                    ? Container(
-                        padding: const EdgeInsets.symmetric(
-                            horizontal: 4, vertical: 0.5),
-                        decoration: BoxDecoration(
-                          color: tokens.primaryCtaBg,
-                          borderRadius: BorderRadius.circular(5),
-                        ),
-                        child: Text(
-                          '$day',
-                          style: TextStyle(
-                            fontSize: 11,
-                            fontWeight: FontWeight.w700,
-                            height: 1.15,
-                            color: tokens.primaryCtaInk,
-                          ),
-                        ),
-                      )
-                    : Text(
-                        '$day',
-                        style: TextStyle(
-                          fontSize: 12,
-                          fontWeight: (items.isNotEmpty || isSelected)
-                              ? FontWeight.w700
-                              : FontWeight.w500,
-                          height: 1.1,
-                          color: isSelected
-                              ? tokens.accentText
-                              : (items.isNotEmpty
-                                  ? tokens.primaryInk
-                                  : tokens.mutedInk),
-                        ),
-                      ),
-              ),
-              // Top-right +N badge or Crimson trial dot
-              if (overflow > 0)
-                Positioned(
-                  top: 0,
-                  right: 0,
-                  child: Container(
-                    padding:
-                        const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
+      child: Stack(
+        children: [
+          // Top-left day number
+          Positioned(
+            top: 0,
+            left: 1,
+            child: isToday
+                ? Container(
+                    padding: const EdgeInsets.symmetric(
+                        horizontal: 4, vertical: 0.5),
                     decoration: BoxDecoration(
-                      color: hasTrial
-                          ? RpPalette.crimson600.withValues(alpha: 0.88)
-                          : tokens.iconWellBg,
-                      borderRadius: BorderRadius.circular(6),
-                      border: Border.all(
-                        color: hasTrial
-                            ? RpPalette.crimson600
-                            : tokens.iconWellRim,
-                        width: 0.75,
-                      ),
+                      color: tokens.primaryCtaBg,
+                      borderRadius: BorderRadius.circular(5),
                     ),
                     child: Text(
-                      '+$overflow',
+                      '$day',
                       style: TextStyle(
-                        fontSize: 9,
+                        fontSize: 11,
                         fontWeight: FontWeight.w700,
-                        height: 1.1,
-                        color: hasTrial ? RpPalette.paper50 : tokens.primaryInk,
+                        height: 1.15,
+                        color: tokens.primaryCtaInk,
                       ),
                     ),
-                  ),
-                )
-              else if (hasTrial)
-                Positioned(
-                  top: 2,
-                  right: 2,
-                  child: Container(
-                    width: 6,
-                    height: 6,
-                    decoration: const BoxDecoration(
-                      shape: BoxShape.circle,
-                      color: RpPalette.crimson600,
+                  )
+                : Text(
+                    '$day',
+                    style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: (items.isNotEmpty || isSelected)
+                          ? FontWeight.w700
+                          : FontWeight.w500,
+                      height: 1.1,
+                      color: isSelected
+                          ? tokens.accentText
+                          : (items.isNotEmpty
+                              ? tokens.primaryInk
+                              : tokens.mutedInk),
                     ),
                   ),
-                ),
-              // Centered enlarged primary brand icon
-              if (items.isNotEmpty)
-                Align(
-                  alignment: const Alignment(0, 0.36),
-                  child: BrandIcon(
-                    slug: items.first.iconSlug,
-                    tokens: tokens,
-                    size: iconSize,
+          ),
+          // Top-right +N badge or Crimson trial dot
+          if (overflow > 0)
+            Positioned(
+              top: 0,
+              right: 0,
+              child: Container(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
+                decoration: BoxDecoration(
+                  color: hasTrial
+                      ? RpPalette.crimson600.withValues(alpha: 0.88)
+                      : tokens.iconWellBg,
+                  borderRadius: BorderRadius.circular(6),
+                  border: Border.all(
+                    color: hasTrial
+                        ? RpPalette.crimson600
+                        : tokens.iconWellRim,
+                    width: 0.75,
                   ),
                 ),
-            ],
-          );
-        },
+                child: Text(
+                  '+$overflow',
+                  style: TextStyle(
+                    fontSize: 9,
+                    fontWeight: FontWeight.w700,
+                    height: 1.1,
+                    color: hasTrial ? RpPalette.paper50 : tokens.primaryInk,
+                  ),
+                ),
+              ),
+            )
+          else if (hasTrial)
+            Positioned(
+              top: 2,
+              right: 2,
+              child: Container(
+                width: 6,
+                height: 6,
+                decoration: const BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: RpPalette.crimson600,
+                ),
+              ),
+            ),
+          // Centered enlarged primary brand icon
+          if (items.isNotEmpty)
+            Align(
+              alignment: const Alignment(0, 0.36),
+              child: BrandIcon(
+                slug: items.first.iconSlug,
+                tokens: tokens,
+                size: iconSize,
+              ),
+            ),
+        ],
       ),
     );
   }

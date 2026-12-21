@@ -141,6 +141,40 @@ void main() {
     ));
     await snap('10-settings-light-glass');
 
+    // 20 & 21: Settings Expanded (BOTH Advanced & For Tech Folks open, Dark & Light, zero grey box!)
+    await ctrl.debugApply(const ShotSpec(
+      themeMode: RpThemeMode.dark,
+      surfaceStyle: SurfaceStyle.liquidGlass,
+      accent: GlassAccentId.clearGlass,
+      tab: 3,
+    ));
+    await tester.pumpAndSettle();
+    final settingsList = find.byKey(const PageStorageKey('settings_list'));
+    await tester.drag(settingsList, const Offset(0, -900));
+    await tester.pumpAndSettle();
+    await tester.drag(settingsList, const Offset(0, -900));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Advanced'));
+    await tester.pumpAndSettle();
+    await tester.drag(settingsList, const Offset(0, -500));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('For Tech Folks'));
+    await tester.pumpAndSettle();
+    await tester.drag(settingsList, const Offset(0, -350));
+    await tester.pumpAndSettle();
+    expect(find.byType(ErrorWidget), findsNothing);
+    await snap('20-settings-expanded-dark');
+
+    await ctrl.debugApply(const ShotSpec(
+      themeMode: RpThemeMode.light,
+      surfaceStyle: SurfaceStyle.liquidGlass,
+      accent: GlassAccentId.clearGlass,
+      tab: 3,
+    ));
+    await tester.pumpAndSettle();
+    expect(find.byType(ErrorWidget), findsNothing);
+    await snap('21-settings-expanded-light');
+
     // 11: Accent Coral Dark
     await ctrl.debugApply(const ShotSpec(
       themeMode: RpThemeMode.dark,

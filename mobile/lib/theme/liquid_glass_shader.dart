@@ -74,10 +74,12 @@ class LiquidGlassShader {
 }
 
 /// Real GPU-refracted Liquid Glass surface for compact floating chrome
-/// (Floating Nav Bar & `+` Crystal Orb).
+/// (Floating Nav Bar).
 /// - In Liquid Glass mode on Impeller: runs `liquid_glass.frag` in a SINGLE
-///   GPU pass via `ImageFilter.shader` (Snell edge bend + 7-tap micro-frost +
-///   subtle chromatic dispersion + directional specular rim).
+///   GPU pass via `ImageFilter.shader` (analytical Snell edge bend + 4-tap
+///   Kawase micro-frost + conditional chromatic dispersion + specular rim).
+/// - Caches `ui.ImageFilter` across builds when uniforms are unchanged and
+///   measures bounds only when viewport/layout changes.
 /// - In Liquid Glass mode without Impeller shader support (e.g. `flutter_test`):
 ///   falls back cleanly to a low-alpha frosted crystal surface with Fresnel rim.
 /// - In Clean Matte mode: renders a crisp 100% solid opaque surface with zero
@@ -94,6 +96,7 @@ class LiquidGlassLens extends StatefulWidget {
     this.blurDp = 4.5,
     this.refractDp = 14.0,
     this.showShadow = true,
+    this.paused = false,
   });
 
   final RpTokens tokens;
@@ -105,6 +108,7 @@ class LiquidGlassLens extends StatefulWidget {
   final double blurDp;
   final double refractDp;
   final bool showShadow;
+  final bool paused;
 
   @override
   State<LiquidGlassLens> createState() => _LiquidGlassLensState();
@@ -113,8 +117,19 @@ class LiquidGlassLens extends StatefulWidget {
 class _LiquidGlassLensState extends State<LiquidGlassLens> {
   final GlobalKey _lensKey = GlobalKey();
   ui.FragmentShader? _shader;
+  ui.ImageFilter? _cachedFilter;
   Rect? _globalLogicalRect;
+  Size? _lastScreenSize;
+  EdgeInsets? _lastViewPadding;
   bool _measureScheduled = false;
+
+  // Last shader uniform snapshot to avoid redundant ImageFilter allocations
+  Rect? _uBounds;
+  double? _uRadius;
+  bool? _uIsLight;
+  int? _uTintArgb;
+  double? _uBlurPx;
+  double? _uRefractPx;
 
   @override
   void initState() {
@@ -124,16 +139,34 @@ class _LiquidGlassLensState extends State<LiquidGlassLens> {
   }
 
   @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final screenSize = MediaQuery.sizeOf(context);
+    final viewPadding = MediaQuery.viewPaddingOf(context);
+    if (_lastScreenSize != screenSize || _lastViewPadding != viewPadding) {
+      _lastScreenSize = screenSize;
+      _lastViewPadding = viewPadding;
+      _scheduleMeasure();
+    }
+  }
+
+  @override
   void didUpdateWidget(covariant LiquidGlassLens oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (widget.tokens.isLiquidGlass && _shader == null) {
       _initShaderIfNeeded();
     }
-    _scheduleMeasure();
+    if (oldWidget.borderRadius != widget.borderRadius ||
+        oldWidget.padding != widget.padding ||
+        oldWidget.tokens.isLiquidGlass != widget.tokens.isLiquidGlass ||
+        _globalLogicalRect == null) {
+      _scheduleMeasure();
+    }
   }
 
   @override
   void dispose() {
+    _cachedFilter = null;
     _shader?.dispose();
     _shader = null;
     super.dispose();
@@ -149,6 +182,7 @@ class _LiquidGlassLensState extends State<LiquidGlassLens> {
         if (LiquidGlassShader.isReady && _shader == null) {
           setState(() {
             _shader = LiquidGlassShader.createShader();
+            _cachedFilter = null;
           });
         }
       });
@@ -169,6 +203,47 @@ class _LiquidGlassLensState extends State<LiquidGlassLens> {
         setState(() => _globalLogicalRect = next);
       }
     });
+  }
+
+  ui.ImageFilter _getOrUpdateFilter({
+    required ui.FragmentShader shader,
+    required Rect physBounds,
+    required double physRadius,
+    required bool isLight,
+    required Color tint,
+    required double physBlurPx,
+    required double physRefractPx,
+  }) {
+    final tintArgb = tint.toARGB32();
+    final cached = _cachedFilter;
+    if (cached != null &&
+        _uBounds == physBounds &&
+        _uRadius == physRadius &&
+        _uIsLight == isLight &&
+        _uTintArgb == tintArgb &&
+        _uBlurPx == physBlurPx &&
+        _uRefractPx == physRefractPx) {
+      return cached;
+    }
+
+    LiquidGlassShader.configureShader(
+      shader,
+      physicalBounds: physBounds,
+      physicalRadius: physRadius,
+      isLight: isLight,
+      tint: tint,
+      physicalBlurPx: physBlurPx,
+      physicalRefractPx: physRefractPx,
+    );
+    _uBounds = physBounds;
+    _uRadius = physRadius;
+    _uIsLight = isLight;
+    _uTintArgb = tintArgb;
+    _uBlurPx = physBlurPx;
+    _uRefractPx = physRefractPx;
+    final filter = ui.ImageFilter.shader(shader);
+    _cachedFilter = filter;
+    return filter;
   }
 
   Color _resolvedCrystalTint(RpTokens tokens) {
@@ -228,7 +303,8 @@ class _LiquidGlassLensState extends State<LiquidGlassLens> {
     final logicalRect = _globalLogicalRect;
 
     Widget backdropLayer;
-    if (shader != null &&
+    if (!widget.paused &&
+        shader != null &&
         LiquidGlassShader.isReady &&
         logicalRect != null &&
         !logicalRect.isEmpty) {
@@ -238,17 +314,17 @@ class _LiquidGlassLensState extends State<LiquidGlassLens> {
         logicalRect.width * dpr,
         logicalRect.height * dpr,
       );
-      LiquidGlassShader.configureShader(
-        shader,
-        physicalBounds: physBounds,
-        physicalRadius: widget.borderRadius * dpr,
+      final filter = _getOrUpdateFilter(
+        shader: shader,
+        physBounds: physBounds,
+        physRadius: widget.borderRadius * dpr,
         isLight: tokens.isLight,
         tint: tint,
-        physicalBlurPx: widget.blurDp * dpr,
-        physicalRefractPx: widget.refractDp * dpr,
+        physBlurPx: widget.blurDp * dpr,
+        physRefractPx: widget.refractDp * dpr,
       );
       backdropLayer = BackdropFilter(
-        filter: ui.ImageFilter.shader(shader),
+        filter: filter,
         child: const SizedBox.expand(),
       );
     } else {

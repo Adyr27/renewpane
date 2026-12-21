@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import '../../core/ffi/dto.dart';
 import '../../icons/brand_icon.dart';
 import '../../icons/ui_icons.dart';
@@ -27,6 +28,7 @@ class HomeScreen extends StatelessWidget {
 
     return ListView(
       key: const PageStorageKey('home_list'),
+      scrollCacheExtent: const ScrollCacheExtent.pixels(600.0),
       padding: const EdgeInsets.fromLTRB(16, 6, 16, 136),
       children: [
         if (ctrl.updateResult != null &&

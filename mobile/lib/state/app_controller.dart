@@ -80,6 +80,7 @@ class AppController extends ChangeNotifier {
   PaydaySplitResult? paydaySplit;
 
   List<CurrencyInfo> currencies = const [];
+  List<CatalogServiceSummary> allCatalogServices = const [];
   FxStatus? fxStatus;
   UpdateCheckResult? updateResult;
 
@@ -87,9 +88,26 @@ class AppController extends ChangeNotifier {
   bool notificationsAllowed = false;
   bool privacyCurtainActive = false;
   bool showNotifPrePrompt = false;
-  int tabIndex = 0;
+  bool showFpsOverlay = false;
+  final ValueNotifier<int> tabNotifier = ValueNotifier<int>(0);
+  final ValueNotifier<int> modalDepthNotifier = ValueNotifier<int>(0);
+  int get tabIndex => tabNotifier.value;
+  set tabIndex(int value) => tabNotifier.value = value;
+
+  void enterModal() => modalDepthNotifier.value = modalDepthNotifier.value + 1;
+  void exitModal() =>
+      modalDepthNotifier.value = (modalDepthNotifier.value - 1).clamp(0, 99);
   String _activeFixture = 'rich';
   bool _disposed = false;
+
+  static const Set<String> _visualOnlySettingKeys = {
+    'themeMode',
+    'surfaceStyle',
+    'glassAccent',
+    'glassPreset',
+    'textScale',
+    'privacyFrost',
+  };
 
   void _safeNotify() {
     if (!_disposed) notifyListeners();
@@ -98,6 +116,8 @@ class AppController extends ChangeNotifier {
   @override
   void dispose() {
     _disposed = true;
+    tabNotifier.dispose();
+    modalDepthNotifier.dispose();
     super.dispose();
   }
 
@@ -132,19 +152,46 @@ class AppController extends ChangeNotifier {
       settings.glassAccent,
       systemBrightness: systemBrightness,
     );
+    // Load all 87 catalog services ONCE into memory for <0.05ms sync filtering.
+    allCatalogServices = await engine.searchCatalog(query: '', category: 'all');
     initialized = true;
 
-    // Pre-compile SVG PictureInfo caches asynchronously off critical path
-    unawaited(IconRegistry.prewarmCommonIcons(
-      isLight: tokens.isLight,
-      fallbackInk: tokens.primaryInk,
-    ));
-    unawaited(UiIcon.prewarm([
-      tokens.primaryInk,
-      tokens.mutedInk,
-      tokens.accentText,
-      tokens.primaryCtaInk,
-    ]));
+    // Aggressively pre-rasterize BOTH Light & Dark GPU icon bitmaps in
+    // non-blocking 6-icon chunks (active mode first, then opposite mode)
+    // so scrolling & theme toggling pay 0.0ms icon rasterization cost!
+    // Skip unawaited bulk prewarm under host FLUTTER_TEST (icons load on-demand
+    // there without racing flutter_tester isolate teardown).
+    if (!Platform.environment.containsKey('FLUTTER_TEST')) {
+      final darkTokens = RpTokens.resolveAppearance(
+        RpThemeMode.dark,
+        SurfaceStyle.liquidGlass,
+        settings.glassAccent,
+      );
+      final lightTokens = RpTokens.resolveAppearance(
+        RpThemeMode.light,
+        SurfaceStyle.liquidGlass,
+        settings.glassAccent,
+      );
+      unawaited(IconRegistry.prewarmAllBrandIconsBothModes(
+        darkInk: darkTokens.primaryInk,
+        lightInk: lightTokens.primaryInk,
+        startWithLight: tokens.isLight,
+      ));
+      unawaited(UiIcon.prewarm([
+        tokens.primaryInk,
+        tokens.mutedInk,
+        tokens.accentText,
+        tokens.primaryCtaInk,
+        darkTokens.primaryInk,
+        darkTokens.mutedInk,
+        darkTokens.accentText,
+        darkTokens.primaryCtaInk,
+        lightTokens.primaryInk,
+        lightTokens.mutedInk,
+        lightTokens.accentText,
+        lightTokens.primaryCtaInk,
+      ]));
+    }
 
     await refreshAll();
     await refreshPermissions();
@@ -194,9 +241,14 @@ class AppController extends ChangeNotifier {
   }
 
   void setTab(int index) {
-    if (tabIndex == index) return;
-    tabIndex = index;
-    notifyListeners();
+    if (tabNotifier.value == index) return;
+    tabNotifier.value = index;
+  }
+
+  void setShowFpsOverlay(bool value) {
+    if (showFpsOverlay == value) return;
+    showFpsOverlay = value;
+    _safeNotify();
   }
 
   void setPrivacyCurtain(bool active) {
@@ -216,16 +268,16 @@ class AppController extends ChangeNotifier {
         settings.glassAccent,
         systemBrightness: systemBrightness,
       );
-      unawaited(IconRegistry.prewarmCommonIcons(
-        isLight: tokens.isLight,
-        fallbackInk: tokens.primaryInk,
-      ));
       _safeNotify();
     }
   }
 
   Future<void> updateSettings(Map<String, dynamic> patch) async {
     final prevLight = tokens.isLight;
+    final prevFrost = settings.privacyFrost;
+    final isVisualOnly = patch.isNotEmpty &&
+        patch.keys.every(_visualOnlySettingKeys.contains);
+
     settings = await engine.updateSettings(patch);
     tokens = RpTokens.resolveAppearance(
       settings.themeMode,
@@ -233,18 +285,22 @@ class AppController extends ChangeNotifier {
       settings.glassAccent,
       systemBrightness: systemBrightness,
     );
-    if (prevLight != tokens.isLight) {
-      unawaited(IconRegistry.prewarmCommonIcons(
-        isLight: tokens.isLight,
-        fallbackInk: tokens.primaryInk,
-      ));
-      unawaited(UiIcon.prewarm([
-        tokens.primaryInk,
-        tokens.mutedInk,
-        tokens.accentText,
-        tokens.primaryCtaInk,
-      ]));
+
+    if (isVisualOnly) {
+      // Pure visual change (Light/Dark, Surface, Accent, Text size, Privacy Frost):
+      // skip 5-query refreshAll() and alarm resync for 0ms instant theme switching!
+      if ((prevLight != tokens.isLight || prevFrost != settings.privacyFrost) &&
+          home != null) {
+        unawaited(HomeWidgetSync.sync(
+          dashboard: home!,
+          settings: settings,
+          isLight: tokens.isLight,
+        ));
+      }
+      _safeNotify();
+      return;
     }
+
     await refreshAll();
     await alarmSync.resync(alertsEnabled: settings.alertsEnabled);
   }
@@ -412,6 +468,8 @@ class AppController extends ChangeNotifier {
     if (catRes.ok && catRes.body != null) {
       try {
         await engine.applyRemoteCatalog(catRes.body!);
+        allCatalogServices =
+            await engine.searchCatalog(query: '', category: 'all');
       } catch (_) {
         // Ignore stale revision if local embedded revision is already >= remote.
       }
@@ -471,6 +529,7 @@ class AppController extends ChangeNotifier {
       settings.glassAccent,
       systemBrightness: systemBrightness,
     );
+    allCatalogServices = await engine.searchCatalog(query: '', category: 'all');
     await IconRegistry.prewarmCommonIcons(
       isLight: tokens.isLight,
       fallbackInk: tokens.primaryInk,

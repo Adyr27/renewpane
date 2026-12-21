@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import '../../core/config/distribution.dart';
 import '../../core/ffi/dto.dart';
 import '../../core/format/plain_time.dart';
@@ -120,6 +121,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
     return ListView(
       key: const PageStorageKey('settings_list'),
+      scrollCacheExtent: const ScrollCacheExtent.pixels(600.0),
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 136),
       children: [
         _SectionTitle(tokens: tokens, title: 'Look'),
@@ -486,6 +488,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
           showShadow: false,
           padding: const EdgeInsets.symmetric(horizontal: 8),
           child: ExpansionTile(
+            key: const PageStorageKey<String>('settings_advanced_tile'),
             title: Text(
               'Advanced',
               style: Theme.of(context).textTheme.titleMedium,
@@ -595,6 +598,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
           showShadow: false,
           padding: const EdgeInsets.symmetric(horizontal: 8),
           child: ExpansionTile(
+            key: const PageStorageKey<String>('settings_tech_folks_tile'),
             title: Text(
               'For Tech Folks',
               style: Theme.of(context).textTheme.titleMedium,
@@ -623,6 +627,18 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 value: ctrl.fxStatus == null
                     ? 'Bundled'
                     : '${ctrl.fxStatus!.source} (${ctrl.fxStatus!.asOfDate})',
+              ),
+              SwitchListTile(
+                title: Text(
+                  'Show live FPS overlay',
+                  style: Theme.of(context).textTheme.bodyLarge,
+                ),
+                subtitle: Text(
+                  'Display frame rate and frame time at top of screen.',
+                  style: Theme.of(context).textTheme.bodySmall,
+                ),
+                value: ctrl.showFpsOverlay,
+                onChanged: ctrl.setShowFpsOverlay,
               ),
             ],
           ),
