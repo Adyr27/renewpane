@@ -181,6 +181,8 @@ pub enum Message {
     SyncWifiPollTick,
     SyncWifiJoinUriChanged(String),
     SyncWifiJoinSubmit,
+    SyncCopyWifiCode,
+    ToggleSyncAdvanced,
     SyncPickVaultFolder,
     SyncFolderNow,
     SyncFolderClear,

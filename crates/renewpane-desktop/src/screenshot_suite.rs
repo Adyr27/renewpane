@@ -42,6 +42,11 @@ impl ScreenshotRunner {
             10 => Some("11-showcase-custom.png"),
             11 => Some("12-settings-general-support.png"),
             12 => Some("13-privacy-frost-dark.png"),
+            13 => Some("05-settings-appearance-light.png"),
+            14 => Some("06-settings-sync-e2e-light.png"),
+            15 => Some("09-showcase-services-light.png"),
+            16 => Some("10-showcase-plans-light.png"),
+            17 => Some("11-showcase-custom-light.png"),
             _ => None,
         }
     }
@@ -281,18 +286,18 @@ pub fn composite_premul_over_studio_backdrop(
             let diag = 0.5 * nx + 0.5 * ny;
 
             let (bg_r, bg_g, bg_b) = if is_light {
-                // Bright warm studio paper/linen backdrop (zero muddy gray vignette)
+                // Warm stone/parchment studio backdrop (#E2DCD2 base, #F8F5EE orb top-left, #D5CEC2 bottom-right)
                 (
-                    (0.80 - diag * 0.04 + patch1 * 0.10 - patch2 * 0.02).clamp(0.0, 1.0),
-                    (0.78 - diag * 0.04 + patch1 * 0.095 - patch2 * 0.02).clamp(0.0, 1.0),
-                    (0.73 - diag * 0.04 + patch1 * 0.085 - patch2 * 0.02).clamp(0.0, 1.0),
+                    (0.761 + patch1 * 0.178 - patch2 * 0.096 - diag * 0.015).clamp(0.0, 1.0),
+                    (0.716 + patch1 * 0.197 - patch2 * 0.098 - diag * 0.015).clamp(0.0, 1.0),
+                    (0.644 + patch1 * 0.211 - patch2 * 0.105 - diag * 0.015).clamp(0.0, 1.0),
                 )
             } else {
-                // Warm architectural stone/slate studio bokeh (zero neon)
+                // Deep obsidian studio backdrop (#121110 base, #2D2924 top-left, #23211E bottom-right — linear!)
                 (
-                    (0.055 + diag * 0.035 + patch1 * 0.24 + patch2 * 0.12).clamp(0.0, 1.0),
-                    (0.053 + diag * 0.033 + patch1 * 0.22 + patch2 * 0.115).clamp(0.0, 1.0),
-                    (0.050 + diag * 0.030 + patch1 * 0.195 + patch2 * 0.110).clamp(0.0, 1.0),
+                    (0.00605 + patch1 * 0.0202 + patch2 * 0.0108).clamp(0.0, 1.0),
+                    (0.00561 + patch1 * 0.0166 + patch2 * 0.0096).clamp(0.0, 1.0),
+                    (0.00518 + patch1 * 0.0125 + patch2 * 0.0078).clamp(0.0, 1.0),
                 )
             };
 

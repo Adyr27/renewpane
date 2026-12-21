@@ -118,6 +118,7 @@ pub struct AppState {
     settings_open: bool,
     settings_tab: SettingsTab,
     settings_advanced_open: bool,
+    sync_advanced_open: bool,
     mini_radar_mode: bool,
     show_all_radar: bool,
     expanded_sub_menu: Option<SubscriptionId>,
@@ -287,6 +288,7 @@ impl AppState {
             settings_open: false,
             settings_tab: SettingsTab::General,
             settings_advanced_open: false,
+            sync_advanced_open: false,
             mini_radar_mode: false,
             show_all_radar: false,
             expanded_sub_menu: None,
@@ -1252,6 +1254,15 @@ impl AppState {
             }
             Message::ToggleSettingsAdvanced => {
                 self.settings_advanced_open = !self.settings_advanced_open;
+            }
+            Message::ToggleSyncAdvanced => {
+                self.sync_advanced_open = !self.sync_advanced_open;
+            }
+            Message::SyncCopyWifiCode => {
+                if let Some(uri) = self.sync_ui.wifi_host_uri.clone() {
+                    self.sync_ui.status_msg = Some("Sync code copied.".to_string());
+                    return iced::clipboard::write(uri);
+                }
             }
             Message::ToggleAutoCheckUpdates(on) => {
                 self.settings.auto_check_updates = on;
@@ -2298,7 +2309,8 @@ impl AppState {
                             self.settings.surface_style = SurfaceStyle::LiquidGlass;
                             self.settings.glass_accent = GlassAccentId::ClearGlass;
                             self.apply_appearance_defaults();
-                            let sample_uri = "renewpane-sync://v1?h=192.0.2.42&p=54321&k=sample_key_preview_only&t=sample_tok";
+                            let sample_uri =
+                                "renewpane-sync://v1?h=192.0.2.42&p=54321&k=demo&t=demo";
                             if let Ok(svg) = generate_qr_svg(sample_uri) {
                                 self.sync_ui.wifi_host_qr_handle =
                                     Some(iced::widget::svg::Handle::from_memory(svg.into_bytes()));
@@ -2391,6 +2403,85 @@ impl AppState {
                             self.settings.glass_accent = GlassAccentId::ClearGlass;
                             self.settings.privacy_frost = true;
                             self.apply_appearance_defaults();
+                        }
+                        13 => {
+                            self.settings.privacy_frost = false;
+                            self.settings.theme_mode = ThemeMode::Light;
+                            self.settings.surface_style = SurfaceStyle::LiquidGlass;
+                            self.settings.glass_accent = GlassAccentId::Coral;
+                            self.settings.radar_backdrop = false;
+                            self.apply_appearance_defaults();
+                            self.settings_open = true;
+                            self.settings_tab = SettingsTab::AppearanceAndGlass;
+                            self.add_bill_modal = None;
+                        }
+                        14 => {
+                            self.settings.theme_mode = ThemeMode::Light;
+                            self.settings.surface_style = SurfaceStyle::LiquidGlass;
+                            self.settings.glass_accent = GlassAccentId::ClearGlass;
+                            self.sync_advanced_open = false;
+                            self.apply_appearance_defaults();
+                            let sample_uri =
+                                "renewpane-sync://v1?h=192.0.2.42&p=54321&k=demo&t=demo";
+                            if let Ok(svg) = generate_qr_svg(sample_uri) {
+                                self.sync_ui.wifi_host_qr_handle =
+                                    Some(iced::widget::svg::Handle::from_memory(svg.into_bytes()));
+                                self.sync_ui.wifi_host_addr = Some("192.0.2.42:54321".to_string());
+                                self.sync_ui.wifi_host_uri = Some(sample_uri.to_string());
+                                self.sync_ui.wifi_host_status =
+                                    "Waiting for your phone...".to_string();
+                            }
+                            self.settings_open = true;
+                            self.settings_tab = SettingsTab::BackupAndData;
+                            self.add_bill_modal = None;
+                        }
+                        15 => {
+                            self.sync_ui.wifi_host_qr_handle = None;
+                            self.sync_ui.wifi_host_uri = None;
+                            self.sync_ui.wifi_host_addr = None;
+                            self.settings.theme_mode = ThemeMode::Light;
+                            self.settings.surface_style = SurfaceStyle::LiquidGlass;
+                            self.settings.glass_accent = GlassAccentId::ClearGlass;
+                            self.apply_appearance_defaults();
+                            self.settings_open = false;
+                            self.add_bill_modal = Some(AddBillModalState::new(
+                                self.settings.synced.home_currency,
+                                default_due,
+                            ));
+                        }
+                        16 => {
+                            let mut modal = AddBillModalState::new(
+                                self.settings.synced.home_currency,
+                                default_due,
+                            );
+                            modal.select_provider(
+                                "netflix",
+                                &self.catalog,
+                                self.settings.synced.home_currency,
+                                &self.fx,
+                                default_due,
+                            );
+                            self.add_bill_modal = Some(modal);
+                        }
+                        17 => {
+                            let mut modal = AddBillModalState::new(
+                                self.settings.synced.home_currency,
+                                default_due,
+                            );
+                            modal.start_custom(self.settings.synced.home_currency, default_due);
+                            modal.draft.name = "City Electric Bill".to_string();
+                            modal.draft.price_input = "84.50".to_string();
+                            modal.draft.category =
+                                renewpane_core::domain::subscription::ServiceCategory::Utilities;
+                            modal.draft.service_slug = ServiceSlug::parse("icon-bolt").ok();
+                            modal.draft.brand_color = HexColor::parse("#E0A23A").unwrap();
+                            modal.draft.icon_picker_open = false;
+                            modal.draft.schedule_preset = SchedulePreset::Custom;
+                            modal.draft.custom_every_input = "14".to_string();
+                            modal.draft.custom_unit =
+                                renewpane_core::domain::subscription::CustomIntervalUnit::Days;
+                            modal.step = AddBillStep::Form { from_slug: None };
+                            self.add_bill_modal = Some(modal);
                         }
                         _ => {
                             self.settings.privacy_frost = false;
@@ -2588,6 +2679,7 @@ impl AppState {
                 &self.settings,
                 self.settings_tab,
                 self.settings_advanced_open,
+                self.sync_advanced_open,
                 &self.currency_search,
                 &self.hourly_rate_input,
                 self.recording_hotkey,

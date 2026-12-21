@@ -71,13 +71,13 @@ fn sd_squircle(p: vec2<f32>, half_size: vec2<f32>, radius: f32) -> f32 {
     return p_norm + inside - r;
 }
 
-// Continuous world-space backdrop (matches liquid_glass.wgsl so card bevels refract real geometry)
+// Continuous world-space backdrop (matches liquid_glass.wgsl so card bevels refract real depth)
 fn sample_world_backdrop(global_px: vec2<f32>, win_res: vec2<f32>) -> vec3<f32> {
     let is_light = u.is_light_preset != 0u;
     let is_clean_matte = (u.ascii_mode & 4u) != 0u;
     let base_col = select(
-        vec3<f32>(0.00700, 0.00651, 0.00605),
-        select(vec3<f32>(0.82200, 0.78500, 0.71500), vec3<f32>(0.86300, 0.83100, 0.76100), is_clean_matte),
+        select(vec3<f32>(0.00605, 0.00561, 0.00518), vec3<f32>(0.00700, 0.00651, 0.00605), is_clean_matte),
+        select(vec3<f32>(0.76052, 0.71569, 0.64448), vec3<f32>(0.86316, 0.83077, 0.76052), is_clean_matte),
         is_light
     );
     let ink_col = select(
@@ -88,14 +88,20 @@ fn sample_world_backdrop(global_px: vec2<f32>, win_res: vec2<f32>) -> vec3<f32> 
 
     var col = base_col;
     if (!is_clean_matte) {
-        // Two soft warm-neutral ambient studio orbs in world space (zero neon)
+        // Two soft warm ambient studio orbs (#2D2924 / #23211E Dark, #F8F5EE / #D5CEC2 Light)
         let norm_pos = global_px / win_res;
-        let orb1 = 1.0 - smoothstep(0.0, 0.85, length(norm_pos - vec2<f32>(0.22, 0.16)));
-        let orb2 = 1.0 - smoothstep(0.0, 0.90, length(norm_pos - vec2<f32>(0.78, 0.82)));
-        let orb1_col = select(vec3<f32>(0.020, 0.018, 0.015), vec3<f32>(0.915, 0.890, 0.830), is_light);
-        let orb2_col = select(vec3<f32>(0.013, 0.012, 0.011), vec3<f32>(0.716, 0.672, 0.590), is_light);
-        col = mix(base_col, orb1_col, orb1 * select(0.55, 0.55, is_light));
-        col = mix(col, orb2_col, orb2 * select(0.45, 0.45, is_light));
+        let orb1 = 1.0 - smoothstep(0.0, 0.76, length(norm_pos - vec2<f32>(0.16, 0.14)));
+        let orb2 = 1.0 - smoothstep(0.0, 0.84, length(norm_pos - vec2<f32>(0.82, 0.84)));
+        let orb3 = 1.0 - smoothstep(0.0, 0.65, length(norm_pos - vec2<f32>(0.52, 0.06)));
+        let orb1_col = select(vec3<f32>(0.02624, 0.02217, 0.01764), vec3<f32>(0.93869, 0.91309, 0.85499), is_light);
+        let orb2_col = select(vec3<f32>(0.01681, 0.01521, 0.01298), vec3<f32>(0.66539, 0.61721, 0.53948), is_light);
+        col = mix(base_col, orb1_col, orb1 * orb1 * select(0.95, 0.90, is_light));
+        col = mix(col, orb2_col, orb2 * orb2 * select(0.88, 0.82, is_light));
+        col = mix(col, orb1_col, orb3 * orb3 * select(0.32, 0.36, is_light));
+        if (u.accent_strength > 0.001) {
+            let wash = (orb1 * orb1 * 0.75 + orb2 * orb2 * 0.40) * u.accent_strength;
+            col = mix(col, u.accent_rgb, clamp(wash * select(0.085, 0.11, is_light), 0.0, 0.15));
+        }
     }
 
     if ((u.ascii_mode & 2u) == 0u) {
@@ -225,81 +231,83 @@ fn liquid_capsule(
     let v_bot = clamp(uv.y, 0.0, 1.0);
     let h_center = 1.0 - smoothstep(0.0, 0.55, abs(uv.x - 0.5));
 
-    // Base frosted crystal body (smoked translucent crystal on Dark Clear Glass — never flat white!)
+    // Base frosted crystal body (deep smoked crystal Dark / luminous frosted white Light)
     let is_clean_matte = (u.ascii_mode & 4u) != 0u;
     let is_tinted = u.accent_mode != 0u && u.accent_strength > 0.01;
-    let hover_lift = u.hover * select(0.022, 0.030, is_light);
-    let press_drop = u.press * select(0.012, 0.020, is_light);
+    let hover_lift = u.hover * select(0.012, 0.025, is_light);
+    let press_drop = u.press * select(0.008, 0.020, is_light);
     var body = select(
-        u.tint_rgb + vec3<f32>(select(0.042, 0.020, is_tinted) + hover_lift - press_drop),
+        vec3<f32>(0.022, 0.020, 0.018) + vec3<f32>(select(0.016, 0.008, is_tinted) + hover_lift - press_drop),
         select(
             vec3<f32>(0.995, 0.992, 0.986) - vec3<f32>(press_drop * 0.6),
-            min(u.tint_rgb + vec3<f32>(0.015 + hover_lift - press_drop), vec3<f32>(0.97)),
+            vec3<f32>(0.96, 0.95, 0.93) - vec3<f32>(press_drop * 0.6),
             is_tinted
         ),
         is_light
     );
 
-    // Optional Tinted Liquid Glass (desaturated, WCAG AA luminance clamped)
+    // Optional Tinted Liquid Glass (crisp visible accent tint on Light & Dark capsules!)
     var clean_accent = vec3<f32>(0.0);
     if (is_tinted) {
-        clean_accent = desat(u.accent_rgb, 0.15);
-        let tint_mix = select(0.55, 0.36, is_light) * clamp(u.accent_strength, 0.0, 1.0);
-        body = safe_accent_mix(body, clean_accent, tint_mix, is_light);
+        clean_accent = desat(u.accent_rgb, 0.06);
+        let tint_mix = select(0.50, 0.48, is_light) * clamp(u.accent_strength, 0.0, 1.0);
+        body = mix(body, clean_accent, tint_mix);
     }
 
-    // Backlit top-inner glow + lower caustic bounce
+    // Top inner glass sheen + subtle lower caustic bounce
     let rim_col = select(u.rim_rgb, vec3<f32>(1.0, 1.0, 1.0), is_light);
-    let top_backlight = pow(v_top, 2.6) * h_center * select(0.040, 0.055, is_light);
-    let lower_caustic_env = pow(v_bot, 3.2) * h_center * select(0.032, 0.038, is_light);
-    let caustic_col = select(rim_col, mix(rim_col, clean_accent, 0.65), is_tinted);
-    body = body + rim_col * top_backlight + caustic_col * lower_caustic_env;
-
-    // Directional Schlick Fresnel + inside-only hairline rim + subtle optical dispersion
-    let hairline_band = 1.0 - smoothstep(0.0, 0.90, abs(dist_px + 0.55));
-    if (is_light && !is_tinted) {
-        body = mix(body, vec3<f32>(0.42, 0.41, 0.39), hairline_band * 0.45);
+    if (!is_clean_matte) {
+        let top_sheen_t = smoothstep(0.45, 0.0, uv.y);
+        body = body + rim_col * top_sheen_t * select(0.018, 0.055, is_light);
+        let lower_caustic_env = pow(v_bot, 3.0) * h_center * select(0.012, 0.032, is_light);
+        let caustic_col = select(rim_col, mix(rim_col, clean_accent, 0.65), is_tinted);
+        body = body + caustic_col * lower_caustic_env;
     }
+
+    // Crisp directional top-left specular rim (1.25px inside-only) fading to 0.06 bottom-right
+    let hairline_band = 1.0 - smoothstep(0.0, 1.25, abs(dist_px + 0.65));
+    let tl_dir = normalize(vec2<f32>(-1.0, -1.0));
+    let tl_grad = clamp(dot(grad, tl_dir) * 0.5 + 0.5, 0.0, 1.0);
+    let dir_rim = mix(0.10, 1.0, pow(tl_grad, 1.9));
+
+    if (is_tinted) {
+        // Bold crisp accent rim so active USD / Coral / Sage tabs pop immediately at a glance!
+        let rim_accent = mix(clean_accent, vec3<f32>(1.0, 1.0, 1.0), select(0.20, 0.05, is_light));
+        body = mix(body, rim_accent, hairline_band * select(0.72, 0.85, is_light));
+    } else if (is_light) {
+        let edge_dark = mix(0.24, 0.10, tl_grad);
+        body = mix(body, vec3<f32>(0.014, 0.013, 0.012), hairline_band * edge_dark);
+    } else {
+        body = mix(body, vec3<f32>(1.0, 1.0, 1.0), hairline_band * mix(0.06, 0.36, pow(tl_grad, 1.8)));
+    }
+
     let r0 = pow((1.0 - u.ior) / (1.0 + u.ior), 2.0);
     let cos_theta = clamp(normal.z, 0.0, 1.0);
-    let fresnel = r0 + (1.0 - r0) * pow(1.0 - cos_theta, 3.4);
-
-    let light_dir = vec2<f32>(cos(u.light_angle_rad), sin(u.light_angle_rad));
-    let primary_dot = clamp(dot(normal_xy, light_dir), 0.0, 1.0);
-    let counter_dot = clamp(dot(normal_xy, -light_dir), 0.0, 1.0);
-    let dir_boost = 0.08 + 0.92 * pow(primary_dot, 1.8) + 0.10 * counter_dot;
-
+    let fresnel = r0 + (1.0 - r0) * pow(1.0 - cos_theta, 3.2);
     let cursor_dist = length(global_px - u.cursor_pos);
-    let cursor_sheen = 1.0 + 0.35 * (1.0 - smoothstep(0.0, 180.0, cursor_dist));
+    let cursor_sheen = 1.0 + 0.30 * (1.0 - smoothstep(0.0, 180.0, cursor_dist));
 
     let rim_boost = 1.0 + u.hover * 0.25;
-    let max_rim = select(0.20, 0.55, is_light);
     let rim_strength = clamp(
-        (fresnel * 0.55 + hairline_band * 0.36) * u.rim_intensity * dir_boost * cursor_sheen * rim_boost,
+        (fresnel * edge_weight * 0.45 + hairline_band * 0.28) * u.rim_intensity * dir_rim * cursor_sheen * rim_boost,
         0.0,
-        max_rim
+        select(0.16, 0.24, is_light)
     );
-    let rim_tint = select(rim_col, mix(rim_col, clean_accent, 0.42), is_tinted);
-
-    let disp_shoulder = edge_weight * (1.0 - edge_weight) * 4.0 * clamp(fresnel * 2.5, 0.0, 1.0) * (0.15 + 0.85 * primary_dot);
-    let disp_band = disp_shoulder * clamp(u.dispersion, 0.0, 1.0) * 0.08;
-    let prism_col = mix(vec3<f32>(0.78, 0.88, 1.0), vec3<f32>(1.0, 0.86, 0.78), 0.5 + 0.5 * grad.x);
-    let prism = prism_col * disp_band;
+    let rim_tint = select(rim_col, mix(rim_col, clean_accent, 0.50), is_tinted);
 
     let capsule_alpha = clamp(
         select(
-            select(select(0.44, 0.50, is_tinted), select(0.78, 0.72, is_tinted), is_light),
-            select(0.92, 0.94, is_light),
+            select(select(0.72, 0.82, is_tinted), select(0.84, 0.90, is_tinted), is_light),
+            select(0.95, 0.96, is_light),
             is_clean_matte
         )
-            + u.hover * 0.08
-            + u.press * 0.06
-            + select(0.0, 0.08, is_tinted),
-        0.35,
+            + u.hover * 0.06
+            + u.press * 0.04,
+        0.50,
         0.96
     );
     let a = clamp(capsule_alpha * mask * u.opacity, 0.0, 1.0);
-    let emissive = min((rim_tint * rim_strength + prism) * mask * u.opacity, vec3<f32>(0.18));
+    let emissive = min((rim_tint * rim_strength) * mask * u.opacity, vec3<f32>(0.22));
     return vec4<f32>(body * a + emissive, a);
 }
 
@@ -357,14 +365,15 @@ fn fs_main(in: VertexOut) -> @location(0) vec4<f32> {
     let shape_half = max(half_size - vec2<f32>(shadow_pad), vec2<f32>(1.0));
     let dist_px = sd_squircle(p, shape_half, u.corner_radius);
 
-    // Outer contact shadow halo (smooth Gaussian-like falloff)
+    // Outer contact shadow halo (warm soft drop shadow for Light Liquid Glass, deep for Dark)
     if (dist_px > 0.75) {
-        if (shadow_pad > 0.1) {
+        if (!is_clean_matte && shadow_pad > 0.1) {
             let t = clamp(dist_px / max(shadow_pad, 0.001), 0.0, 1.0);
-            let light_shadow = select(1.0, 0.36, is_light);
-            let shadow_alpha = exp(-t * t * 3.8) * shadow_strength * light_shadow * (1.0 - smoothstep(0.65, 1.0, t));
+            let light_shadow = select(1.0, 0.42, is_light);
+            let shadow_alpha = exp(-t * t * 3.2) * shadow_strength * light_shadow * (1.0 - smoothstep(0.60, 1.0, t));
             if (shadow_alpha > 0.002) {
-                return vec4<f32>(0.0, 0.0, 0.0, shadow_alpha * u.opacity);
+                let shadow_col = select(vec3<f32>(0.0, 0.0, 0.0), vec3<f32>(0.06, 0.04, 0.02), is_light);
+                return vec4<f32>(shadow_col * shadow_alpha * u.opacity, shadow_alpha * u.opacity);
             }
         }
         return vec4<f32>(0.0, 0.0, 0.0, 0.0);
@@ -419,96 +428,128 @@ fn fs_main(in: VertexOut) -> @location(0) vec4<f32> {
         refracted = vec3<f32>(col_r, col_g, col_b);
     }
 
-    // Subtle elevation lift on tint so cards separate cleanly from the base canvas
+    // Vertical crystal fill gradient (deep smoked crystal Dark / luminous frosted white Light)
+    let v_top = clamp(1.0 - uv.y, 0.0, 1.0);
+    let grad_tint = select(
+        mix(vec3<f32>(0.0086, 0.0080, 0.0070), vec3<f32>(0.0160, 0.0144, 0.0130), v_top),
+        mix(vec3<f32>(0.904, 0.880, 0.823), vec3<f32>(1.0, 1.0, 1.0), v_top),
+        is_light
+    );
     let elevated_tint = select(
-        u.tint_rgb + vec3<f32>(lift_amount),
-        min(u.tint_rgb + vec3<f32>(lift_amount * 1.4), vec3<f32>(0.96)),
+        grad_tint + vec3<f32>(lift_amount * select(0.45, 0.25, u.elevation == 2u)),
+        min(grad_tint + vec3<f32>(lift_amount * 0.5), vec3<f32>(1.0)),
         is_light
     );
 
-    let y_bound = select(0.052, 0.620, is_light);
+    let eff_smoke = select(
+        clamp(u.smoke_alpha, 0.56, 0.68),
+        mix(0.56, 0.72, v_top),
+        is_light
+    );
+    let y_bound = select(0.055, 0.580, is_light);
     var glass = select(
-        clamp_glass_contrast(refracted, elevated_tint, u.smoke_alpha, u.is_light_preset, y_bound),
+        clamp_glass_contrast(refracted, elevated_tint, eff_smoke, u.is_light_preset, y_bound),
         u.tint_rgb,
         is_clean_matte
     );
 
-    // Frosted inner depth gradient (top catches soft overhead light, bottom settles deeper)
-    let rim_col = select(u.rim_rgb, vec3<f32>(1.0, 1.0, 1.0), is_light);
-    if (!is_clean_matte) {
-        let v_grad = 1.0 - uv.y;
-        let depth_lift = (v_grad - 0.35) * select(0.018, 0.025, is_light);
-        glass = max(glass + rim_col * max(depth_lift, 0.0), vec3<f32>(0.0));
+    // FloatingModal keeps rich frosted glass feel with softened world orbs behind readable text
+    if (u.elevation == 2u && !is_clean_matte) {
+        let modal_tint = select(
+            mix(vec3<f32>(0.010, 0.009, 0.008), vec3<f32>(0.020, 0.018, 0.016), v_top),
+            mix(vec3<f32>(0.915, 0.895, 0.850), vec3<f32>(0.995, 0.992, 0.988), v_top),
+            is_light
+        );
+        glass = mix(refracted, modal_tint, select(0.66, 0.72, is_light));
     }
 
-    // Dual Specular Rim Lighting (Schlick Fresnel + 1.1px inside-only catch-light + faint counter-rim)
+    // Soft top inner glass sheen across top 30% of card (Liquid Glass only)
+    let rim_col = select(u.rim_rgb, vec3<f32>(1.0, 1.0, 1.0), is_light);
+    if (!is_clean_matte && u.elevation != 4u) {
+        let sheen_env = smoothstep(0.32, 0.0, uv.y);
+        let sheen_pow = sheen_env * sheen_env;
+        glass = mix(glass, rim_col, sheen_pow * select(0.042, 0.26, is_light));
+    }
+
+    // Crisp directional top-left specular rim (1.25px inside-only) fading to 0.06 bottom-right
     let r0 = pow((1.0 - u.ior) / (1.0 + u.ior), 2.0);
     let cos_theta = clamp(normal.z, 0.0, 1.0);
     let fresnel = r0 + (1.0 - r0) * pow(1.0 - cos_theta, 3.6);
 
-    let light_dir = vec2<f32>(cos(u.light_angle_rad), sin(u.light_angle_rad));
-    let primary_dot = clamp(dot(normal_xy, light_dir), 0.0, 1.0);
-    let counter_dot = clamp(dot(normal_xy, -light_dir), 0.0, 1.0);
-    let dir_boost = 0.08 + 0.92 * pow(primary_dot, 1.8) + 0.10 * counter_dot;
+    let tl_dir = normalize(vec2<f32>(-1.0, -1.0));
+    let tl_grad = clamp(dot(grad, tl_dir) * 0.5 + 0.5, 0.0, 1.0);
+    let dir_boost = mix(0.06, 1.0, pow(tl_grad, 2.0));
 
     let cursor_dist = length(global_px - u.cursor_pos);
-    let cursor_sheen = 1.0 + 0.32 * (1.0 - smoothstep(0.0, 220.0, cursor_dist));
+    let cursor_sheen = 1.0 + 0.30 * (1.0 - smoothstep(0.0, 220.0, cursor_dist));
 
-    let hairline_band = 1.0 - smoothstep(0.0, 0.90, abs(dist_px + 0.55));
-    let inner_glow = (1.0 - smoothstep(0.0, 1.6, abs(dist_px + 0.7))) * 0.06;
-    let top_sheen = select(
-        pow(clamp(1.0 - uv.y, 0.0, 1.0), 2.4) * select(0.018, 0.028, is_light),
-        0.0,
-        is_clean_matte
-    );
-    var rim_strength = select(
-        (fresnel * 0.34 + hairline_band * 0.24 + inner_glow) * u.rim_intensity * rim_mult * dir_boost * cursor_sheen,
-        hairline_band * u.rim_intensity * 0.90,
-        is_clean_matte
-    );
+    let hairline_band = 1.0 - smoothstep(0.0, 1.25, abs(dist_px + 0.65));
+    let inner_bevel = 1.0 - smoothstep(0.0, 2.6, abs(dist_px + 1.2));
 
-    // For TitleBar, emphasize the bottom hairline edge cleanly
-    if (u.elevation == 4u) {
+    var rim_light = vec3<f32>(0.0);
+    if (is_clean_matte) {
+        let matte_edge = 1.0 - smoothstep(0.0, 0.95, abs(dist_px + 0.55));
+        let matte_col = select(vec3<f32>(0.896, 0.880, 0.839), vec3<f32>(0.014, 0.013, 0.012), is_light);
+        glass = mix(glass, matte_col, matte_edge * select(0.06, 0.14, is_light));
+    } else if (u.elevation == 4u) {
         let bottom_dist = res.y - local_px.y;
-        let bottom_line = 1.0 - smoothstep(0.0, 1.10, bottom_dist);
-        rim_strength = bottom_line * u.rim_intensity * 0.26 * cursor_sheen;
-    }
+        let bottom_line = 1.0 - smoothstep(0.0, 1.15, bottom_dist);
+        glass = mix(glass, select(rim_col, vec3<f32>(0.014, 0.013, 0.012), is_light), bottom_line * select(0.12, 0.14, is_light));
+        rim_light = rim_col * (bottom_line * 0.05);
+    } else {
+        // Bake directional top-left specular rim right into the linear glass edge for crisp 1.25px clarity
+        if (is_light) {
+            // Luminous white top-left highlight + delicate dark bottom-right outer edge
+            let br_edge = mix(0.14, 0.0, tl_grad);
+            glass = mix(glass, vec3<f32>(0.014, 0.013, 0.012), hairline_band * br_edge);
+            glass = mix(glass, vec3<f32>(1.0, 1.0, 1.0), hairline_band * mix(0.08, 0.92, pow(tl_grad, 1.6)));
+            glass = mix(glass, vec3<f32>(1.0, 1.0, 1.0), inner_bevel * pow(tl_grad, 2.2) * 0.34);
+        } else {
+            // Crisp warm-white top-left specular catchlight fading cleanly to 0.06 bottom-right
+            glass = mix(glass, rim_col, hairline_band * mix(0.06, 0.32, pow(tl_grad, 1.9)));
+            glass = mix(glass, rim_col, inner_bevel * pow(tl_grad, 2.4) * 0.065);
+        }
 
-    let max_rim = select(0.14, 0.45, is_light);
-    let disp_shoulder = edge_weight * (1.0 - edge_weight) * 4.0 * clamp(fresnel * 2.5, 0.0, 1.0) * (0.15 + 0.85 * primary_dot);
-    let disp_band = disp_shoulder * clamp(u.dispersion, 0.0, 1.0) * 0.08;
-    let prism_col = mix(vec3<f32>(0.78, 0.88, 1.0), vec3<f32>(1.0, 0.86, 0.78), 0.5 + 0.5 * grad.x);
-    var rim_light = rim_col * (clamp(rim_strength, 0.0, max_rim) + top_sheen) + prism_col * disp_band;
+        let rim_strength = clamp(
+            (fresnel * edge_weight * 0.42 + hairline_band * 0.24) * u.rim_intensity * rim_mult * dir_boost * cursor_sheen,
+            0.0,
+            select(0.18, 0.22, is_light)
+        );
+        let disp_shoulder = edge_weight * (1.0 - edge_weight) * 4.0 * clamp(fresnel * 2.5, 0.0, 1.0) * dir_boost;
+        let disp_band = disp_shoulder * clamp(u.dispersion, 0.0, 1.0) * 0.05;
+        let prism_col = mix(vec3<f32>(0.78, 0.88, 1.0), vec3<f32>(1.0, 0.86, 0.78), 0.5 + 0.5 * grad.x);
+        rim_light = rim_col * rim_strength + prism_col * disp_band;
+    }
 
     // Optional matte semantic accent rim (strictly gated on u.accent_mode != 0u)
     if (u.accent_mode != 0u && u.accent_strength > 0.001) {
         let accent_band = hairline_band * u.accent_strength;
-        glass = mix(glass, u.accent_rgb, clamp(accent_band * 0.55, 0.0, 0.65));
+        glass = mix(glass, u.accent_rgb, clamp(accent_band * 0.65, 0.0, 0.72));
         rim_light = mix(rim_light, u.accent_rgb * 0.22, clamp(accent_band, 0.0, 0.70));
     }
 
     // Perceptual monochromatic blue-noise micro-grain (disabled in Clean Matte)
     if (!is_clean_matte) {
-        let grain_scale = u.grain_amount * select(0.045, 0.16, is_light);
+        let grain_scale = u.grain_amount * select(0.028, 0.09, is_light);
         let grain = (hash12(global_px + vec2<f32>(0.0, 17.0)) - 0.5) * grain_scale;
         glass = max(glass + vec3<f32>(grain), vec3<f32>(0.0));
     }
 
-    // Composite card alpha cleanly (FloatingModal interior is 1.0 so underlying text never bleeds through)
+    // Composite card alpha cleanly (FloatingModal stays crisp against underlying cockpit text)
     var card_alpha = select(
         select(
-            clamp(u.smoke_alpha + 0.04, 0.50, 0.84),
-            clamp(u.smoke_alpha - 0.04, 0.64, 0.88),
+            clamp(eff_smoke + 0.14, 0.62, 0.84),
+            clamp(eff_smoke + 0.12, 0.64, 0.88),
             is_light
         ),
         1.0,
         is_clean_matte
     );
     if (u.elevation == 2u) {
-        card_alpha = 1.0;
+        card_alpha = select(0.95, 1.0, is_clean_matte);
     }
 
     let a = clamp(card_alpha * mask * u.opacity, 0.0, 1.0);
-    let emissive = min(rim_light * mask * u.opacity, vec3<f32>(0.18));
+    let emissive = min(rim_light * mask * u.opacity, vec3<f32>(0.22));
     return vec4<f32>(glass * a + emissive, a);
 }

@@ -117,10 +117,10 @@ fn sample_radar_pattern(px: vec2<f32>, res: vec2<f32>) -> f32 {
 fn sample_radar_backdrop(px: vec2<f32>, res: vec2<f32>) -> vec3<f32> {
     let is_light = u.is_light_preset != 0u;
     let is_clean_matte = (u.flags & 8u) != 0u;
-    // Base canvas: Graphite-950 (#141312) or Warm Parchment (#EAE5DC)
+    // Deep obsidian (#121110) or warm stone/parchment (#E2DCD2); matte uses flat #141312 / #EFEBE2
     let base_col = select(
-        vec3<f32>(0.00700, 0.00651, 0.00605),
-        select(vec3<f32>(0.82200, 0.78500, 0.71500), vec3<f32>(0.86300, 0.83100, 0.76100), is_clean_matte),
+        select(vec3<f32>(0.00605, 0.00561, 0.00518), vec3<f32>(0.00700, 0.00651, 0.00605), is_clean_matte),
+        select(vec3<f32>(0.76052, 0.71569, 0.64448), vec3<f32>(0.86316, 0.83077, 0.76052), is_clean_matte),
         is_light
     );
     let ink_col = select(
@@ -132,15 +132,18 @@ fn sample_radar_backdrop(px: vec2<f32>, res: vec2<f32>) -> vec3<f32> {
     var lit_base = base_col;
     if (!is_clean_matte) {
         let norm_pos = px / res;
-        // Two soft warm-neutral ambient studio orbs (zero neon) so glass bevels refract real depth
-        let orb1_dist = length(norm_pos - vec2<f32>(0.22, 0.16));
-        let orb2_dist = length(norm_pos - vec2<f32>(0.78, 0.82));
-        let orb1 = (1.0 - smoothstep(0.0, 0.85, orb1_dist));
-        let orb2 = (1.0 - smoothstep(0.0, 0.90, orb2_dist));
-        let orb1_col = select(vec3<f32>(0.018, 0.016, 0.014), vec3<f32>(0.915, 0.890, 0.830), is_light);
-        let orb2_col = select(vec3<f32>(0.012, 0.011, 0.010), vec3<f32>(0.716, 0.672, 0.590), is_light);
-        lit_base = mix(base_col, orb1_col, orb1 * select(0.55, 0.52, is_light));
-        lit_base = mix(lit_base, orb2_col, orb2 * select(0.45, 0.42, is_light));
+        // Two soft warm ambient studio orbs (#2D2924 top-left, #23211E bottom-right in Dark;
+        // #F8F5EE top-left, #D5CEC2 bottom-right in Light) — zero neon!
+        let orb1 = 1.0 - smoothstep(0.0, 0.78, length(norm_pos - vec2<f32>(0.18, 0.14)));
+        let orb2 = 1.0 - smoothstep(0.0, 0.86, length(norm_pos - vec2<f32>(0.82, 0.84)));
+        let orb1_col = select(vec3<f32>(0.02624, 0.02217, 0.01764), vec3<f32>(0.93869, 0.91309, 0.85499), is_light);
+        let orb2_col = select(vec3<f32>(0.01681, 0.01521, 0.01298), vec3<f32>(0.66539, 0.61721, 0.53948), is_light);
+        lit_base = mix(base_col, orb1_col, orb1 * orb1 * select(0.92, 0.88, is_light));
+        lit_base = mix(lit_base, orb2_col, orb2 * orb2 * select(0.85, 0.78, is_light));
+        if (u.accent_strength > 0.001) {
+            let wash_t = (orb1 * 0.68 + orb2 * 0.34) * u.accent_strength;
+            lit_base = mix(lit_base, u.accent_rgb, clamp(wash_t * select(0.09, 0.12, is_light), 0.0, 0.16));
+        }
     }
 
     let pattern = sample_radar_pattern(px, res);
@@ -247,31 +250,34 @@ fn fs_main(in: VertexOut) -> @location(0) vec4<f32> {
         if (is_clean_matte) {
             body = select(
                 vec3<f32>(0.00700, 0.00651, 0.00605),
-                vec3<f32>(0.86300, 0.83100, 0.76100),
+                vec3<f32>(0.86316, 0.83077, 0.76052),
                 is_light
             );
         } else {
-            let frost_veil = clamp(u.blur_px / 36.0, 0.0, 1.0) * select(0.024, 0.042, is_light);
-            let bevel_contour = edge_weight * (1.0 - edge_weight) * 4.0 * select(0.016, 0.028, is_light);
             let base_scaffold = select(
-                vec3<f32>(0.00700, 0.00651, 0.00605),
-                vec3<f32>(0.82200, 0.78500, 0.71500),
+                vec3<f32>(0.00605, 0.00561, 0.00518),
+                vec3<f32>(0.76052, 0.71569, 0.64448),
                 is_light
             );
-            // Two soft warm-neutral ambient studio orbs (zero neon)
-            let orb1 = 1.0 - smoothstep(0.0, 0.82, length(norm_pos - vec2<f32>(0.20, 0.16)));
-            let orb2 = 1.0 - smoothstep(0.0, 0.88, length(norm_pos - vec2<f32>(0.80, 0.84)));
-            let orb1_col = select(vec3<f32>(0.020, 0.018, 0.015), vec3<f32>(0.915, 0.890, 0.830), is_light);
-            let orb2_col = select(vec3<f32>(0.013, 0.012, 0.011), vec3<f32>(0.716, 0.672, 0.590), is_light);
-            var ambient = mix(base_scaffold, orb1_col, orb1 * select(0.55, 0.55, is_light));
-            ambient = mix(ambient, orb2_col, orb2 * select(0.45, 0.45, is_light));
-            body = mix(ambient, u.tint_rgb, select(0.28, 0.24, is_light)) + vec3<f32>(frost_veil + bevel_contour);
+            // Two soft warm ambient studio orbs (#2D2924 / #23211E Dark, #F8F5EE / #D5CEC2 Light)
+            let orb1 = 1.0 - smoothstep(0.0, 0.76, length(norm_pos - vec2<f32>(0.16, 0.14)));
+            let orb2 = 1.0 - smoothstep(0.0, 0.84, length(norm_pos - vec2<f32>(0.82, 0.84)));
+            let orb3 = 1.0 - smoothstep(0.0, 0.65, length(norm_pos - vec2<f32>(0.52, 0.06)));
+            let orb1_col = select(vec3<f32>(0.02624, 0.02217, 0.01764), vec3<f32>(0.93869, 0.91309, 0.85499), is_light);
+            let orb2_col = select(vec3<f32>(0.01681, 0.01521, 0.01298), vec3<f32>(0.66539, 0.61721, 0.53948), is_light);
+            var ambient = mix(base_scaffold, orb1_col, orb1 * orb1 * select(0.95, 0.90, is_light));
+            ambient = mix(ambient, orb2_col, orb2 * orb2 * select(0.88, 0.82, is_light));
+            ambient = mix(ambient, orb1_col, orb3 * orb3 * select(0.32, 0.36, is_light));
 
-            let v_grad = clamp(1.0 - in.uv.y, 0.0, 1.0);
-            body = body + u.rim_rgb * pow(v_grad, 2.4) * select(0.012, 0.022, is_light);
+            // Subtle accent-tinted ambient wash (zero neon!) when Coral/Sage/Sky/Amber is active
+            if (u.accent_strength > 0.001) {
+                let wash = (orb1 * orb1 * 0.75 + orb2 * orb2 * 0.40) * u.accent_strength;
+                ambient = mix(ambient, u.accent_rgb, clamp(wash * select(0.085, 0.11, is_light), 0.0, 0.15));
+            }
+            body = ambient;
         }
 
-        // Optional monochrome Braille radar rings/sweep when RADAR_BACKDROP is active
+        // Optional monochrome Braille radar rings/sweep when Soft background glow is active
         let radar_pat = sample_radar_pattern(px, res);
         if (radar_pat > 0.0001) {
             let ink_col = select(
@@ -282,39 +288,32 @@ fn fs_main(in: VertexOut) -> @location(0) vec4<f32> {
             body = mix(body, ink_col, clamp(radar_pat, 0.0, 0.24));
         }
 
-        // Subtle tinted edge reflection if an accent is selected
-        if (u.accent_strength > 0.001) {
-            body = mix(body, u.accent_rgb, clamp(hairline_band * 0.28 * u.accent_strength, 0.0, 0.35));
-        }
-
         // Perceptual monochromatic micro-grain (disabled in Clean Matte)
         if (!is_clean_matte) {
-            let grain_scale = u.grain_amount * select(0.045, 0.16, is_light);
+            let grain_scale = u.grain_amount * select(0.032, 0.10, is_light);
             let grain = (hash12(px + vec2<f32>(0.0, 17.0)) - 0.5) * grain_scale;
             body = max(body + vec3<f32>(grain), vec3<f32>(0.0));
         }
 
+        // Keep window backdrop crisp & rich so translucent glass cards read cleanly over ambient orbs
         let body_a = select(
-            select(clamp(u.smoke_alpha, 0.28, 0.96), clamp(u.smoke_alpha, 0.62, 0.96), is_light),
-            0.98,
+            select(0.95, 0.96, is_light),
+            0.99,
             is_clean_matte
         );
 
         var emissive = vec3<f32>(0.0);
         if (is_clean_matte) {
-            let matte_rim = hairline_band * u.rim_intensity * 0.35;
-            emissive = min(u.rim_rgb * matte_rim * mask, vec3<f32>(0.10));
+            let matte_rim = hairline_band * 0.04;
+            emissive = min(u.rim_rgb * matte_rim * mask, vec3<f32>(0.08));
         } else {
-            let v_grad = clamp(1.0 - in.uv.y, 0.0, 1.0);
-            let top_sheen = pow(v_grad, 2.8) * select(0.018, 0.032, is_light);
-            let max_rim = select(0.16, 0.45, is_light);
-            let rim_strength = clamp((fresnel * 0.65 + hairline_band * 0.34) * u.rim_intensity * dir_boost * cursor_sheen, 0.0, max_rim);
-            let disp_shoulder = edge_weight * (1.0 - edge_weight) * 4.0 * clamp(fresnel * 2.5, 0.0, 1.0) * (0.15 + 0.85 * primary_dot);
-            let disp_band = disp_shoulder * clamp(u.dispersion, 0.0, 1.0) * 0.08;
-            let prism_col = mix(vec3<f32>(0.78, 0.88, 1.0), vec3<f32>(1.0, 0.86, 0.78), 0.5 + 0.5 * grad.x);
-            let prism = prism_col * disp_band;
-            let light = u.rim_rgb * (rim_strength + top_sheen) + prism;
-            emissive = min(light * mask, vec3<f32>(0.18));
+            let tl_dir = normalize(vec2<f32>(-1.0, -1.0));
+            let tl_grad = clamp(dot(grad, tl_dir) * 0.5 + 0.5, 0.0, 1.0);
+            let dir_rim = mix(0.06, 1.0, pow(tl_grad, 2.0));
+            let rim_band = 1.0 - smoothstep(0.0, 1.25, abs(dist_px + 0.65));
+            body = mix(body, u.rim_rgb, rim_band * dir_rim * select(0.14, 0.72, is_light));
+            let rim_strength = clamp((fresnel * edge_weight * 0.42 + rim_band * 0.24) * u.rim_intensity * dir_rim * cursor_sheen, 0.0, 0.22);
+            emissive = min(u.rim_rgb * rim_strength * mask, vec3<f32>(0.22));
         }
 
         let a = clamp(body_a * mask, 0.0, 1.0);

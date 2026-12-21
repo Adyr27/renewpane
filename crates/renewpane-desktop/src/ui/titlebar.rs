@@ -6,9 +6,7 @@ use renewpane_core::fx::staleness::FxStalenessState;
 
 use crate::glass::uniforms::GlassElevation;
 use crate::message::Message;
-use crate::theme::palette::{
-    hex_to_color, with_alpha, AMBER, CRIMSON, GRAPHITE, PAPER, SAGE, SLATE,
-};
+use crate::theme::palette::{hex_to_color, with_alpha, CRIMSON, GRAPHITE, PAPER, SLATE};
 use crate::theme::presets::ResolvedTheme;
 use crate::ui::gliding_capsule::{gliding_item_button_style, GlidingCapsuleGroup};
 use crate::ui::{eclipse_fold_svg, font_medium, font_semibold, glass_card, segmented_well_style};
@@ -64,29 +62,10 @@ pub fn view_titlebar<'a>(
     theme: &ResolvedTheme,
     quick_input: &'a str,
     strict_offline: bool,
-    fx_staleness: &FxStalenessState,
+    _fx_staleness: &FxStalenessState,
     settings_open: bool,
     reduced_motion: bool,
 ) -> Element<'a, Message> {
-    let status_dot_color = if strict_offline {
-        SLATE
-    } else {
-        match fx_staleness {
-            FxStalenessState::Fresh { .. } => SAGE,
-            FxStalenessState::Stale { .. } | FxStalenessState::RefreshFailed { .. } => AMBER,
-            _ => SLATE,
-        }
-    };
-
-    let status_dot = container(Space::with_width(8).height(8)).style(move |_| container::Style {
-        background: Some(status_dot_color.into()),
-        border: Border {
-            radius: 4.0.into(),
-            ..Default::default()
-        },
-        ..Default::default()
-    });
-
     let ctrl_r = theme.control_radius();
     let well_r = theme.well_radius();
     let badge_r = (ctrl_r * 0.65).round();
@@ -98,7 +77,6 @@ pub fn view_titlebar<'a>(
                 .size(theme.scale_font(16.0))
                 .font(font_semibold())
                 .color(theme.primary_ink),
-            status_dot,
         ]
         .spacing(8)
         .align_y(Alignment::Center),

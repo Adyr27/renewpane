@@ -4,7 +4,7 @@ use renewpane_core::domain::settings::{
     ThemeMode,
 };
 
-use super::palette::{hex_to_color, with_alpha, GRAPHITE, GRAPHITE_950, PAPER};
+use super::palette::{hex_to_color, with_alpha, GRAPHITE, GRAPHITE_950};
 use crate::glass::quality::EffectiveQualityTier;
 use crate::glass::uniforms::{GlassCardUniforms, GlassUniforms};
 
@@ -132,35 +132,35 @@ impl ResolvedTheme {
         )
     }
 
-    /// Blueprint §5.2B active pill/chip translucent glass fill (NEVER flat white on Dark!).
+    /// Active pill/chip translucent frosted Liquid Glass fill (linear-calibrated for wgpu!).
     pub fn accent_color(&self) -> Color {
         match (self.spec.is_light, self.accent) {
-            // Dark Mode — translucent tinted crystal
-            (false, GlassAccentId::ClearGlass) => with_alpha(Color::WHITE, 0.12),
-            (false, GlassAccentId::Coral) => with_alpha(hex_to_color("#E2664B"), 0.22),
-            (false, GlassAccentId::Sage) => with_alpha(hex_to_color("#6E8A6A"), 0.24),
-            (false, GlassAccentId::Sky) => with_alpha(hex_to_color("#4C93C9"), 0.22),
-            (false, GlassAccentId::Amber) => with_alpha(hex_to_color("#E0A23A"), 0.18),
-            // Light Mode — luminous frosted crystal
-            (true, GlassAccentId::ClearGlass) => with_alpha(Color::WHITE, 0.78),
-            (true, GlassAccentId::Coral) => with_alpha(hex_to_color("#E2664B"), 0.16),
-            (true, GlassAccentId::Sage) => with_alpha(hex_to_color("#6E8A6A"), 0.18),
-            (true, GlassAccentId::Sky) => with_alpha(hex_to_color("#4C93C9"), 0.18),
-            (true, GlassAccentId::Amber) => with_alpha(hex_to_color("#E0A23A"), 0.20),
+            // Dark Mode — deep translucent smoked crystal (linear-calibrated for wgpu!)
+            (false, GlassAccentId::ClearGlass) => with_alpha(Color::WHITE, 0.028),
+            (false, GlassAccentId::Coral) => with_alpha(hex_to_color("#E2664B"), 0.24),
+            (false, GlassAccentId::Sage) => with_alpha(hex_to_color("#6E8A6A"), 0.26),
+            (false, GlassAccentId::Sky) => with_alpha(hex_to_color("#4C93C9"), 0.24),
+            (false, GlassAccentId::Amber) => with_alpha(hex_to_color("#E0A23A"), 0.20),
+            // Light Mode — luminous frosted white crystal & vivid tinted glass
+            (true, GlassAccentId::ClearGlass) => with_alpha(Color::WHITE, 0.82),
+            (true, GlassAccentId::Coral) => with_alpha(hex_to_color("#E2664B"), 0.24),
+            (true, GlassAccentId::Sage) => with_alpha(hex_to_color("#6E8A6A"), 0.26),
+            (true, GlassAccentId::Sky) => with_alpha(hex_to_color("#4C93C9"), 0.24),
+            (true, GlassAccentId::Amber) => with_alpha(hex_to_color("#E0A23A"), 0.26),
         }
     }
 
-    /// Blueprint §5.2B specular glass border.
+    /// Specular glass border for active pills/chips.
     pub fn accent_border(&self) -> Color {
         match (self.spec.is_light, self.accent) {
-            (false, GlassAccentId::ClearGlass) => with_alpha(Color::WHITE, 0.34),
-            (false, _) => with_alpha(hex_to_color(self.accent.hex().unwrap_or("#FFFFFF")), 0.72),
-            (true, GlassAccentId::ClearGlass) => with_alpha(GRAPHITE, 0.26),
-            (true, _) => with_alpha(hex_to_color(self.accent.hex().unwrap_or("#1F1E1C")), 0.74),
+            (false, GlassAccentId::ClearGlass) => with_alpha(Color::WHITE, 0.36),
+            (false, _) => with_alpha(hex_to_color(self.accent.hex().unwrap_or("#FFFFFF")), 0.78),
+            (true, GlassAccentId::ClearGlass) => with_alpha(GRAPHITE, 0.22),
+            (true, _) => with_alpha(hex_to_color(self.accent.hex().unwrap_or("#141312")), 0.82),
         }
     }
 
-    /// Blueprint §5.2B active pill ink (>= 12.0:1 verified contrast across all 5 accents).
+    /// Active pill ink (>= 12.0:1 verified contrast across all 5 accents).
     pub fn accent_text(&self) -> Color {
         if self.spec.is_light {
             GRAPHITE_950
@@ -177,46 +177,46 @@ impl ResolvedTheme {
         }
     }
 
-    /// Blueprint §5.2B Primary CTA smoked/frosted crystal background.
+    /// Primary CTA translucent frosted Liquid Glass background (NEVER solid charcoal on Light!).
     pub fn primary_cta_bg(&self) -> Color {
         if self.spec.is_light {
             match self.accent {
-                GlassAccentId::ClearGlass => with_alpha(GRAPHITE_950, 0.88),
+                GlassAccentId::ClearGlass => with_alpha(Color::WHITE, 0.86),
                 GlassAccentId::Coral => {
-                    mix_color(Color::WHITE, hex_to_color("#E2664B"), 0.22, 0.82)
+                    mix_color(Color::WHITE, hex_to_color("#E2664B"), 0.24, 0.86)
                 }
-                GlassAccentId::Sage => mix_color(Color::WHITE, hex_to_color("#6E8A6A"), 0.24, 0.82),
-                GlassAccentId::Sky => mix_color(Color::WHITE, hex_to_color("#4C93C9"), 0.22, 0.82),
+                GlassAccentId::Sage => mix_color(Color::WHITE, hex_to_color("#6E8A6A"), 0.26, 0.86),
+                GlassAccentId::Sky => mix_color(Color::WHITE, hex_to_color("#4C93C9"), 0.24, 0.86),
                 GlassAccentId::Amber => {
-                    mix_color(Color::WHITE, hex_to_color("#E0A23A"), 0.24, 0.82)
+                    mix_color(Color::WHITE, hex_to_color("#E0A23A"), 0.26, 0.86)
                 }
             }
         } else {
             let base = hex_to_color("#171614");
             match self.accent {
-                GlassAccentId::ClearGlass => mix_color(base, PAPER, 0.13, 0.86),
-                GlassAccentId::Coral => mix_color(base, hex_to_color("#E2664B"), 0.26, 0.86),
-                GlassAccentId::Sage => mix_color(base, hex_to_color("#6E8A6A"), 0.28, 0.86),
-                GlassAccentId::Sky => mix_color(base, hex_to_color("#4C93C9"), 0.26, 0.86),
-                GlassAccentId::Amber => mix_color(base, hex_to_color("#E0A23A"), 0.20, 0.86),
+                GlassAccentId::ClearGlass => with_alpha(Color::WHITE, 0.036),
+                GlassAccentId::Coral => mix_color(base, hex_to_color("#E2664B"), 0.26, 0.84),
+                GlassAccentId::Sage => mix_color(base, hex_to_color("#6E8A6A"), 0.28, 0.84),
+                GlassAccentId::Sky => mix_color(base, hex_to_color("#4C93C9"), 0.26, 0.84),
+                GlassAccentId::Amber => mix_color(base, hex_to_color("#E0A23A"), 0.22, 0.84),
             }
         }
     }
 
     pub fn primary_cta_border(&self) -> Color {
         match (self.spec.is_light, self.accent) {
-            (false, GlassAccentId::ClearGlass) => with_alpha(Color::WHITE, 0.42),
+            (false, GlassAccentId::ClearGlass) => with_alpha(Color::WHITE, 0.40),
             (false, _) => with_alpha(hex_to_color(self.accent.hex().unwrap_or("#FFFFFF")), 0.82),
-            (true, GlassAccentId::ClearGlass) => with_alpha(Color::WHITE, 0.30),
+            (true, GlassAccentId::ClearGlass) => with_alpha(GRAPHITE, 0.22),
             (true, _) => with_alpha(hex_to_color(self.accent.hex().unwrap_or("#141312")), 0.82),
         }
     }
 
     pub fn primary_cta_text(&self) -> Color {
-        match (self.spec.is_light, self.accent) {
-            (true, GlassAccentId::ClearGlass) => Color::WHITE,
-            (true, _) => GRAPHITE_950,
-            (false, _) => Color::WHITE,
+        if self.spec.is_light {
+            GRAPHITE_950
+        } else {
+            Color::WHITE
         }
     }
 

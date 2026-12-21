@@ -148,6 +148,7 @@ pub fn view_settings<'a>(
     settings: &'a UserSettings,
     active_tab: SettingsTab,
     settings_advanced_open: bool,
+    sync_advanced_open: bool,
     currency_search: &'a str,
     hourly_rate_input: &'a str,
     recording_hotkey: bool,
@@ -308,6 +309,7 @@ pub fn view_settings<'a>(
         SettingsTab::BackupAndData => view_backup_tab(
             theme,
             settings,
+            sync_advanced_open,
             fx_staleness,
             catalog,
             catalog_refresh_state,
@@ -323,7 +325,7 @@ pub fn view_settings<'a>(
                     .padding(Padding {
                         top: 0.0,
                         right: 18.0,
-                        bottom: 8.0,
+                        bottom: 24.0,
                         left: 0.0,
                     })
                     .width(Length::Fill),
@@ -351,13 +353,18 @@ pub fn view_settings<'a>(
     )
     .width(Length::Fixed(890.0));
 
+    let scrim = if theme.spec.is_light {
+        with_alpha(hex_to_color("#D5CEC2"), 0.62)
+    } else {
+        with_alpha(GRAPHITE_950, 0.74)
+    };
     container(modal)
         .width(Length::Fill)
         .height(Length::Fill)
         .center_x(Length::Fill)
         .center_y(Length::Fill)
-        .style(|_| container::Style {
-            background: Some(with_alpha(GRAPHITE_950, 0.92).into()),
+        .style(move |_| container::Style {
+            background: Some(scrim.into()),
             ..Default::default()
         })
         .into()
@@ -931,7 +938,7 @@ fn view_general_tab<'a>(
                     .size(theme.scale_font(15.0))
                     .font(font_medium())
                     .color(theme.primary_ink),
-                text("Free forever, AGPLv3 open source. Voluntary tips help keep it going.")
+                text("Free, open-source software. Voluntary tips help keep it going.")
                     .size(theme.scale_font(13.0))
                     .color(theme.muted_ink),
             ]
@@ -1047,79 +1054,29 @@ fn view_appearance_tab<'a>(
     } else {
         86.0
     };
-    let (sw_a, sw_b, sw_c, sw_d) = if theme.spec.is_light {
-        (
-            hex_to_color("#EAE6DD"),
-            hex_to_color("#C9C5BC"),
-            hex_to_color("#B5B1A8"),
-            hex_to_color("#DFDBD2"),
-        )
-    } else {
-        (
-            hex_to_color("#1F1E1C"),
-            hex_to_color("#4A4D54"),
-            SLATE,
-            hex_to_color("#32312F"),
-        )
-    };
-    let swatch_strip = |col: iced::Color, portion: u16, rad: Radius| {
-        container(Space::with_width(Length::Fill).height(Length::Fill))
-            .width(Length::FillPortion(portion))
-            .height(Length::Fill)
-            .style(move |_| container::Style {
-                background: Some(col.into()),
-                border: Border {
-                    radius: rad,
-                    ..Default::default()
-                },
-                ..Default::default()
-            })
-    };
-    let swatch_bg = container(
-        row![
-            swatch_strip(
-                sw_a,
-                2,
-                Radius {
-                    top_left: modal_r,
-                    bottom_left: modal_r,
-                    top_right: 0.0,
-                    bottom_right: 0.0,
-                }
-            ),
-            swatch_strip(sw_b, 2, Radius::default()),
-            swatch_strip(sw_c, 2, Radius::default()),
-            swatch_strip(theme.accent_color(), 1, Radius::default()),
-            swatch_strip(
-                sw_d,
-                2,
-                Radius {
-                    top_left: 0.0,
-                    bottom_left: 0.0,
-                    top_right: modal_r,
-                    bottom_right: modal_r,
-                }
-            ),
-        ]
+    let mut preview_uniforms = theme.base_uniforms;
+    preview_uniforms.corner_radius = modal_r;
+    preview_uniforms.resolution = [600.0, preview_h];
+    // Force subtle warm ambient gradient/orb showcase inside Live Glass Preview (no flat stripes!)
+    preview_uniforms.flags = (preview_uniforms.flags
+        & !crate::glass::uniforms::glass_flags::SURFACE_CLEAN_MATTE)
+        | if theme.surface == SurfaceStyle::CleanMatte {
+            crate::glass::uniforms::glass_flags::SURFACE_CLEAN_MATTE
+        } else {
+            0
+        };
+    let preview_bg = container(
+        iced::widget::shader(crate::glass::pipeline::LiquidGlassProgram {
+            uniforms: preview_uniforms,
+        })
         .width(Length::Fill)
-        .height(Length::Fill),
+        .height(Length::Fixed(preview_h)),
     )
     .width(Length::Fill)
-    .height(Length::Fixed(preview_h))
-    .style({
-        let border_col = theme.hairline;
-        move |_| container::Style {
-            border: Border {
-                color: border_col,
-                width: 1.0,
-                radius: modal_r.into(),
-            },
-            ..Default::default()
-        }
-    });
+    .height(Length::Fixed(preview_h));
 
     let preview_showcase = container(stack![
-        swatch_bg,
+        preview_bg,
         container(preview_card)
             .padding(8)
             .width(Length::Fill)
@@ -1429,7 +1386,7 @@ fn view_appearance_tab<'a>(
         column![
             section_heading(theme, "Backdrop & Highlight"),
             row![
-                text("Radar Backdrop")
+                text("Soft background glow")
                     .size(theme.scale_font(16.0))
                     .color(theme.primary_ink),
                 Space::with_width(Length::Fill),
@@ -1479,6 +1436,7 @@ fn view_appearance_tab<'a>(
 fn view_backup_tab<'a>(
     theme: &ResolvedTheme,
     settings: &'a UserSettings,
+    sync_advanced_open: bool,
     fx_staleness: &FxStalenessState,
     catalog: &'a CatalogRegistry,
     catalog_refresh_state: &'a CatalogRefreshUiState,
@@ -1623,7 +1581,7 @@ fn view_backup_tab<'a>(
         ]
         .spacing(8)
         .align_y(Alignment::Center),
-        text("Free forever with zero accounts. Your 24-word recovery key stays only in Windows Credential Manager.")
+        text("Free forever with zero accounts. Your 24-word recovery key stays locked safely on this Windows PC.")
             .size(theme.scale_font(13.0))
             .color(theme.muted_ink),
     ]
@@ -1775,14 +1733,31 @@ fn view_backup_tab<'a>(
                 small_r
             ))
             .on_press(Message::SyncRevealKeyToggle),
-            button(text("Remove").size(theme.scale_font(13.0)).color(CRIMSON),)
-                .padding([5, 10])
-                .style(pill_button_style(
-                    with_alpha(CRIMSON, 0.14),
-                    CRIMSON,
-                    small_r
-                ))
-                .on_press(Message::SyncDeleteLocalKey),
+            button(
+                text("Remove")
+                    .size(theme.scale_font(13.0))
+                    .font(font_semibold())
+                    .color(iced::Color::WHITE),
+            )
+            .padding([5, 12])
+            .style(move |_, status| {
+                let factor = match status {
+                    iced::widget::button::Status::Hovered => 0.96,
+                    iced::widget::button::Status::Pressed => 0.84,
+                    _ => 0.88,
+                };
+                iced::widget::button::Style {
+                    background: Some(with_alpha(CRIMSON, factor).into()),
+                    text_color: iced::Color::WHITE,
+                    border: Border {
+                        color: with_alpha(iced::Color::from_rgb8(230, 100, 100), 0.85),
+                        width: 1.0,
+                        radius: small_r.into(),
+                    },
+                    ..Default::default()
+                }
+            })
+            .on_press(Message::SyncDeleteLocalKey),
         ]
         .spacing(8)
         .align_y(Alignment::Center)]
@@ -1868,10 +1843,10 @@ fn view_backup_tab<'a>(
     };
     sync_card_body = sync_card_body.push(key_section);
 
-    // 2. Encrypted Vault File
+    // 2. Encrypted Vault File (plain English labels)
     let vault_row = row![
         button(
-            text("Export Vault (.renewpane)")
+            text("Export Locked Backup")
                 .size(theme.scale_font(13.0))
                 .font(font_medium())
                 .color(if sync_ui.has_saved_key {
@@ -1881,7 +1856,7 @@ fn view_backup_tab<'a>(
                 }),
         )
         .height(Length::Fixed(38.0))
-        .padding([7, 12])
+        .padding([7, 14])
         .style(pill_button_style(
             theme.recessed_well,
             if sync_ui.has_saved_key {
@@ -1893,13 +1868,13 @@ fn view_backup_tab<'a>(
         ))
         .on_press(Message::SyncExportEncryptedVault),
         button(
-            text("Import (.renewpane / .json)")
+            text("Import Backup")
                 .size(theme.scale_font(13.0))
                 .font(font_medium())
                 .color(theme.primary_ink),
         )
         .height(Length::Fixed(38.0))
-        .padding([7, 12])
+        .padding([7, 14])
         .style(pill_button_style(
             theme.recessed_well,
             theme.primary_ink,
@@ -1910,7 +1885,7 @@ fn view_backup_tab<'a>(
     .spacing(8);
     sync_card_body = sync_card_body.push(vault_row);
 
-    // 3. Home Wi-Fi QR Sync (on-demand only; blocked in Offline Mode)
+    // 3. Home Wi-Fi Sync (QR) — on-demand only; blocked in Offline Mode
     let mut wifi_col = column![row![
         ui_icon_svg(UiIconKind::Wifi, theme.primary_ink, 15.0),
         text("Home Wi-Fi Sync (QR)")
@@ -1923,14 +1898,27 @@ fn view_backup_tab<'a>(
                 button(
                     text("Stop Sharing")
                         .size(theme.scale_font(13.0))
-                        .color(CRIMSON),
+                        .font(font_semibold())
+                        .color(iced::Color::WHITE),
                 )
-                .padding([5, 10])
-                .style(pill_button_style(
-                    with_alpha(CRIMSON, 0.14),
-                    CRIMSON,
-                    small_r,
-                ))
+                .padding([6, 12])
+                .style(move |_, status| {
+                    let alpha = match status {
+                        iced::widget::button::Status::Hovered => 0.96,
+                        iced::widget::button::Status::Pressed => 0.82,
+                        _ => 0.88,
+                    };
+                    iced::widget::button::Style {
+                        background: Some(with_alpha(CRIMSON, alpha).into()),
+                        text_color: iced::Color::WHITE,
+                        border: Border {
+                            color: with_alpha(iced::Color::from_rgb8(230, 100, 100), 0.85),
+                            width: 1.0,
+                            radius: small_r.into(),
+                        },
+                        ..Default::default()
+                    }
+                })
                 .on_press(Message::SyncWifiStopHost),
             )
         } else {
@@ -1970,8 +1958,6 @@ fn view_backup_tab<'a>(
     .spacing(6);
 
     if let Some(qr_handle) = &sync_ui.wifi_host_qr_handle {
-        let addr_line = sync_ui.wifi_host_addr.as_deref().unwrap_or("Local Wi-Fi");
-        let uri_preview = sync_ui.wifi_host_uri.as_deref().unwrap_or("");
         wifi_col = wifi_col.push(
             row![
                 container(
@@ -1989,9 +1975,9 @@ fn view_backup_tab<'a>(
                     ..Default::default()
                 }),
                 column![
-                    text(format!("Scan from Renewpane on Android ({addr_line})"))
-                        .size(theme.scale_font(13.0))
-                        .font(font_medium())
+                    text("Scan with your phone on the same Wi-Fi")
+                        .size(theme.scale_font(14.0))
+                        .font(font_semibold())
                         .color(theme.primary_ink),
                     text(&sync_ui.wifi_host_status)
                         .size(theme.scale_font(13.0))
@@ -1999,10 +1985,20 @@ fn view_backup_tab<'a>(
                     text("Closes automatically right after one sync.")
                         .size(theme.scale_font(12.0))
                         .color(theme.muted_ink),
-                    text_input("Sync code", uri_preview)
-                        .size(theme.scale_font(11.0))
-                        .padding([4, 8])
-                        .style(glass_text_input_style(theme)),
+                    Space::with_height(2),
+                    button(
+                        text("Copy sync code")
+                            .size(theme.scale_font(13.0))
+                            .font(font_medium())
+                            .color(theme.primary_ink),
+                    )
+                    .padding([6, 12])
+                    .style(pill_button_style(
+                        theme.recessed_well,
+                        theme.primary_ink,
+                        small_r,
+                    ))
+                    .on_press(Message::SyncCopyWifiCode),
                 ]
                 .spacing(6)
                 .width(Length::Fill),
@@ -2011,47 +2007,13 @@ fn view_backup_tab<'a>(
             .align_y(Alignment::Center),
         );
     }
-
-    wifi_col = wifi_col.push(
-        row![
-            text_input(
-                "Paste renewpane-sync://v1?... code from phone",
-                &sync_ui.wifi_join_uri
-            )
-            .on_input(Message::SyncWifiJoinUriChanged)
-            .size(theme.scale_font(13.0))
-            .padding([6, 10])
-            .width(Length::Fill)
-            .style(glass_text_input_style(theme)),
-            button(
-                text("Join")
-                    .size(theme.scale_font(13.0))
-                    .font(font_medium())
-                    .color(if settings.strict_offline {
-                        theme.muted_ink
-                    } else {
-                        theme.primary_ink
-                    }),
-            )
-            .height(Length::Fixed(36.0))
-            .padding([6, 12])
-            .style(pill_button_style(
-                theme.recessed_well,
-                theme.primary_ink,
-                small_r
-            ))
-            .on_press(Message::SyncWifiJoinSubmit),
-        ]
-        .spacing(8)
-        .align_y(Alignment::Center),
-    );
     sync_card_body = sync_card_body.push(wifi_col);
 
-    // 4. BYO Cloud / Shared Folder Sync
+    // 4. Shared Cloud Folder Sync
     let folder_desc = settings
         .vault_folder_path
         .as_deref()
-        .unwrap_or("No folder picked yet (OneDrive, Google Drive, Dropbox, Syncthing).");
+        .unwrap_or("No folder picked yet (OneDrive, Google Drive, or Dropbox).");
     let mut folder_btns = row![button(
         text("Pick Folder")
             .size(theme.scale_font(13.0))
@@ -2117,74 +2079,146 @@ fn view_backup_tab<'a>(
         .spacing(4),
     );
 
-    // 5. WebDAV Sync (password stored strictly in Windows Credential Manager)
-    sync_card_body = sync_card_body.push(
-        column![
-            row![
-                ui_icon_svg(UiIconKind::Cloud, theme.primary_ink, 15.0),
-                text("WebDAV Sync (Nextcloud / OwnCloud)")
-                    .size(theme.scale_font(14.0))
-                    .font(font_semibold())
-                    .color(theme.primary_ink)
-                    .width(Length::Fill),
-                button(
-                    text(if sync_ui.webdav_syncing {
-                        "Syncing..."
-                    } else if settings.strict_offline {
-                        "Offline"
-                    } else {
-                        "Sync WebDAV"
-                    })
-                    .size(theme.scale_font(13.0))
-                    .font(font_medium())
-                    .color(
-                        if settings.strict_offline || sync_ui.webdav_syncing {
-                            theme.muted_ink
-                        } else {
-                            theme.primary_ink
-                        }
-                    ),
-                )
-                .padding([5, 10])
-                .style(pill_button_style(
-                    theme.recessed_well,
-                    theme.primary_ink,
-                    small_r
-                ))
-                .on_press(Message::SyncWebDavSyncNow),
-            ]
-            .spacing(8)
-            .align_y(Alignment::Center),
-            text_input(
-                "https://cloud.example.com/remote.php/dav/files/you/Renewpane",
-                &sync_ui.webdav_url
-            )
-            .on_input(Message::SyncWebDavUrlChanged)
-            .size(theme.scale_font(13.0))
-            .padding([6, 10])
-            .style(glass_text_input_style(theme)),
-            row![
-                text_input("Username", &sync_ui.webdav_username)
-                    .on_input(Message::SyncWebDavUserChanged)
+    // 5. Collapsed "For Tech Folks (Advanced sync)" drawer (WebDAV + raw sync code join)
+    let tech_toggle_btn = button(
+        row![
+            chevron_svg(
+                if sync_advanced_open {
+                    ChevronDir::Down
+                } else {
+                    ChevronDir::Right
+                },
+                theme.primary_ink,
+                12.0,
+            ),
+            Space::with_width(6),
+            text("For Tech Folks (Advanced sync)")
+                .size(theme.scale_font(14.0))
+                .font(font_semibold())
+                .color(theme.primary_ink),
+            Space::with_width(Length::Fill),
+            text("WebDAV & manual sync code")
+                .size(theme.scale_font(12.0))
+                .color(theme.muted_ink),
+        ]
+        .align_y(Alignment::Center)
+        .width(Length::Fill),
+    )
+    .width(Length::Fill)
+    .height(Length::Fixed(38.0))
+    .padding([7, 12])
+    .style(pill_button_style(
+        theme.recessed_well,
+        theme.primary_ink,
+        small_r,
+    ))
+    .on_press(Message::ToggleSyncAdvanced);
+
+    let mut tech_col = column![tech_toggle_btn].spacing(8);
+    if sync_advanced_open {
+        tech_col = tech_col.push(
+            container(
+                column![
+                    row![
+                        text_input(
+                            "Paste renewpane-sync://v1?... code from phone",
+                            &sync_ui.wifi_join_uri
+                        )
+                        .on_input(Message::SyncWifiJoinUriChanged)
+                        .size(theme.scale_font(13.0))
+                        .padding([6, 10])
+                        .width(Length::Fill)
+                        .style(glass_text_input_style(theme)),
+                        button(
+                            text("Join")
+                                .size(theme.scale_font(13.0))
+                                .font(font_medium())
+                                .color(if settings.strict_offline {
+                                    theme.muted_ink
+                                } else {
+                                    theme.primary_ink
+                                }),
+                        )
+                        .height(Length::Fixed(36.0))
+                        .padding([6, 12])
+                        .style(pill_button_style(
+                            theme.recessed_well,
+                            theme.primary_ink,
+                            small_r
+                        ))
+                        .on_press(Message::SyncWifiJoinSubmit),
+                    ]
+                    .spacing(8)
+                    .align_y(Alignment::Center),
+                    Space::with_height(4),
+                    row![
+                        ui_icon_svg(UiIconKind::Cloud, theme.primary_ink, 15.0),
+                        text("WebDAV Sync (Nextcloud / OwnCloud)")
+                            .size(theme.scale_font(14.0))
+                            .font(font_semibold())
+                            .color(theme.primary_ink)
+                            .width(Length::Fill),
+                        button(
+                            text(if sync_ui.webdav_syncing {
+                                "Syncing..."
+                            } else if settings.strict_offline {
+                                "Offline"
+                            } else {
+                                "Sync WebDAV"
+                            })
+                            .size(theme.scale_font(13.0))
+                            .font(font_medium())
+                            .color(
+                                if settings.strict_offline || sync_ui.webdav_syncing {
+                                    theme.muted_ink
+                                } else {
+                                    theme.primary_ink
+                                }
+                            ),
+                        )
+                        .padding([5, 10])
+                        .style(pill_button_style(
+                            theme.recessed_well,
+                            theme.primary_ink,
+                            small_r
+                        ))
+                        .on_press(Message::SyncWebDavSyncNow),
+                    ]
+                    .spacing(8)
+                    .align_y(Alignment::Center),
+                    text_input(
+                        "https://cloud.example.com/remote.php/dav/files/you/Renewpane",
+                        &sync_ui.webdav_url
+                    )
+                    .on_input(Message::SyncWebDavUrlChanged)
                     .size(theme.scale_font(13.0))
                     .padding([6, 10])
-                    .width(Length::Fill)
                     .style(glass_text_input_style(theme)),
-                text_input(
-                    "App password (stored in Credential Manager)",
-                    &sync_ui.webdav_password
-                )
-                .secure(true)
-                .on_input(Message::SyncWebDavPasswordChanged)
-                .size(theme.scale_font(13.0))
-                .padding([6, 10])
-                .width(Length::Fill)
-                .style(glass_text_input_style(theme)),
-            ]
-            .spacing(8),
-        ]
-        .spacing(6),
-    );
+                    row![
+                        text_input("Username", &sync_ui.webdav_username)
+                            .on_input(Message::SyncWebDavUserChanged)
+                            .size(theme.scale_font(13.0))
+                            .padding([6, 10])
+                            .width(Length::Fill)
+                            .style(glass_text_input_style(theme)),
+                        text_input("App password (stored securely)", &sync_ui.webdav_password)
+                            .secure(true)
+                            .on_input(Message::SyncWebDavPasswordChanged)
+                            .size(theme.scale_font(13.0))
+                            .padding([6, 10])
+                            .width(Length::Fill)
+                            .style(glass_text_input_style(theme)),
+                    ]
+                    .spacing(8),
+                ]
+                .spacing(6),
+            )
+            .padding(10)
+            .width(Length::Fill)
+            .style(segmented_well_style(theme, small_r)),
+        );
+    }
+    sync_card_body = sync_card_body.push(tech_col);
 
     let sync_card = container(sync_card_body)
         .padding(14)
@@ -2200,13 +2234,13 @@ fn view_backup_tab<'a>(
                 .color(theme.muted_ink),
             row![
                 button(
-                    text("Save Backup (.json)")
+                    text("Save Backup")
                         .size(theme.scale_font(13.0))
                         .font(font_medium())
                         .color(theme.primary_ink)
                 )
                 .height(Length::Fixed(38.0))
-                .padding([7, 12])
+                .padding([7, 14])
                 .style(pill_button_style(
                     theme.recessed_well,
                     theme.primary_ink,
@@ -2214,13 +2248,13 @@ fn view_backup_tab<'a>(
                 ))
                 .on_press(Message::ExportBackupJson),
                 button(
-                    text("Restore Backup (.json)")
+                    text("Restore Backup")
                         .size(theme.scale_font(13.0))
                         .font(font_medium())
                         .color(theme.primary_ink)
                 )
                 .height(Length::Fixed(38.0))
-                .padding([7, 12])
+                .padding([7, 14])
                 .style(pill_button_style(
                     theme.recessed_well,
                     theme.primary_ink,
@@ -2228,13 +2262,13 @@ fn view_backup_tab<'a>(
                 ))
                 .on_press(Message::ImportWebJson),
                 button(
-                    text("Export Calendar (.ics)")
+                    text("Export Calendar")
                         .size(theme.scale_font(13.0))
                         .font(font_medium())
                         .color(theme.primary_ink)
                 )
                 .height(Length::Fixed(38.0))
-                .padding([7, 12])
+                .padding([7, 14])
                 .style(pill_button_style(
                     theme.recessed_well,
                     theme.primary_ink,
@@ -2253,7 +2287,7 @@ fn view_backup_tab<'a>(
                         .size(theme.scale_font(16.0))
                         .font(font_medium())
                         .color(theme.primary_ink),
-                    text("Block all internet connections for updates, Wi-Fi/WebDAV sync, plan prices, and exchange rates.")
+                    text("Block all internet connections for updates, sync, plan prices, and exchange rates.")
                         .size(theme.scale_font(13.0))
                         .color(theme.muted_ink),
                 ]

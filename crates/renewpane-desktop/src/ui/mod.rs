@@ -182,13 +182,21 @@ fn brand_icon_cache() -> &'static HashMap<(&'static str, bool), svg::Handle> {
     BRAND_ICON_CACHE.get_or_init(|| {
         let mut map = HashMap::with_capacity(BRAND_ICONS.len() * 2);
         for entry in BRAND_ICONS {
+            let effective_vb = match entry.slug {
+                "disney-plus" => "0 4.8 24 14.4",
+                "amazon-prime" | "prime-video" => "0 4.2 24 16.0",
+                _ => entry.view_box,
+            };
             for is_light in [false, true] {
                 let color = entry.fill_hex_for_mode(is_light);
                 let raw = format!(
                     r#"<svg viewBox="{}" xmlns="http://www.w3.org/2000/svg"><path d="{}" fill="{}"/></svg>"#,
-                    entry.view_box, entry.path, color
+                    effective_vb, entry.path, color
                 );
-                map.insert((entry.slug, is_light), svg::Handle::from_memory(raw.into_bytes()));
+                map.insert(
+                    (entry.slug, is_light),
+                    svg::Handle::from_memory(raw.into_bytes()),
+                );
             }
         }
         map
@@ -230,9 +238,14 @@ pub fn brand_icon_widget<'a>(
 ) -> Element<'a, Message> {
     if let Some(target_slug) = slug {
         if let Some(handle) = brand_icon_cache().get(&(target_slug, is_light)) {
+            let (w, h) = match target_slug {
+                "disney-plus" => ((size * 1.38).round(), size),
+                "amazon-prime" | "prime-video" => ((size * 1.24).round(), size),
+                _ => (size, size),
+            };
             return svg::Svg::new(handle.clone())
-                .width(Length::Fixed(size))
-                .height(Length::Fixed(size))
+                .width(Length::Fixed(w))
+                .height(Length::Fixed(h))
                 .into();
         }
     }
@@ -486,15 +499,25 @@ pub fn segmented_well_style(
     theme: &ResolvedTheme,
     radius: f32,
 ) -> impl Fn(&iced::Theme) -> container::Style {
+    let is_matte = theme.surface == renewpane_core::domain::settings::SurfaceStyle::CleanMatte;
     let (bg, border_col) = if theme.spec.is_light {
+        if is_matte {
+            (
+                with_alpha(hex_to_color("#E2DDD2"), 0.96),
+                with_alpha(GRAPHITE, 0.16),
+            )
+        } else {
+            (with_alpha(Color::WHITE, 0.34), with_alpha(GRAPHITE, 0.14))
+        }
+    } else if is_matte {
         (
-            with_alpha(hex_to_color("#E2DDD2"), 0.92),
-            with_alpha(GRAPHITE, 0.18),
+            with_alpha(theme.recessed_well, 0.96),
+            with_alpha(PAPER, 0.10),
         )
     } else {
         (
-            with_alpha(theme.recessed_well, 0.72),
-            with_alpha(PAPER, 0.12),
+            with_alpha(Color::BLACK, 0.24),
+            with_alpha(Color::WHITE, 0.12),
         )
     };
     move |_| container::Style {

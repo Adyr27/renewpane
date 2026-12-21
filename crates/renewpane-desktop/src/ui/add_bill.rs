@@ -895,13 +895,18 @@ pub fn view_add_bill_modal<'a>(
     )
     .width(Length::Fixed(900.0));
 
+    let scrim = if theme.spec.is_light {
+        with_alpha(hex_to_color("#D5CEC2"), 0.62)
+    } else {
+        with_alpha(GRAPHITE_950, 0.74)
+    };
     container(modal)
         .width(Length::Fill)
         .height(Length::Fill)
         .center_x(Length::Fill)
         .center_y(Length::Fill)
-        .style(|_| container::Style {
-            background: Some(with_alpha(GRAPHITE_950, 0.92).into()),
+        .style(move |_| container::Style {
+            background: Some(scrim.into()),
             ..Default::default()
         })
         .into()

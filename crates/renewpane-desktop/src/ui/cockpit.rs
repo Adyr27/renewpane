@@ -103,7 +103,11 @@ pub fn view_cockpit<'a>(
     let currency_btn = button(
         text(settings.synced.home_currency.as_str())
             .size(theme.scale_font(14.0))
-            .font(font_medium()),
+            .font(if !hours_mode {
+                font_semibold()
+            } else {
+                font_medium()
+            }),
     )
     .padding([6, 12])
     .style(gliding_item_button_style(
@@ -119,7 +123,11 @@ pub fn view_cockpit<'a>(
     let hours_btn = button(
         text("Hours")
             .size(theme.scale_font(14.0))
-            .font(font_medium()),
+            .font(if hours_mode {
+                font_semibold()
+            } else {
+                font_medium()
+            }),
     )
     .padding([6, 12])
     .style(gliding_item_button_style(
@@ -532,30 +540,32 @@ pub fn view_cockpit<'a>(
                     if is_matte {
                         hex_to_color("#EAE5DC")
                     } else if day_subs.is_empty() {
-                        with_alpha(hex_to_color("#FFFFFF"), 0.34)
+                        with_alpha(hex_to_color("#FFFFFF"), 0.42)
                     } else {
-                        with_alpha(hex_to_color("#FFFFFF"), 0.62)
+                        with_alpha(hex_to_color("#FFFFFF"), 0.78)
                     }
                 } else if is_matte {
                     hex_to_color("#23221F")
                 } else if day_subs.is_empty() {
-                    with_alpha(theme.recessed_well, 0.38)
+                    with_alpha(Color::WHITE, 0.010)
                 } else {
-                    with_alpha(hex_to_color("#2E2C29"), 0.64)
+                    with_alpha(Color::WHITE, 0.024)
                 };
                 let tile_hover = if theme.spec.is_light {
-                    with_alpha(hex_to_color("#FFFFFF"), 0.80)
+                    with_alpha(hex_to_color("#FFFFFF"), 0.88)
                 } else {
-                    with_alpha(hex_to_color("#383632"), 0.82)
+                    with_alpha(Color::WHITE, 0.048)
                 };
                 let (tile_border_col, tile_border_w) = if is_selected {
                     (theme.accent_border(), 1.5)
                 } else if is_today {
-                    (with_alpha(theme.accent_border(), 0.72), 1.0)
+                    (with_alpha(theme.accent_border(), 0.78), 1.0)
                 } else if has_trial_bomb {
-                    (with_alpha(CRIMSON, 0.60), 1.0)
+                    (with_alpha(CRIMSON, 0.70), 1.0)
                 } else if theme.spec.is_light && !is_matte {
-                    (with_alpha(Color::WHITE, 0.78), 1.0)
+                    (with_alpha(Color::WHITE, 0.88), 1.0)
+                } else if !is_matte {
+                    (with_alpha(Color::WHITE, 0.08), 1.0)
                 } else {
                     (theme.hairline, 1.0)
                 };
