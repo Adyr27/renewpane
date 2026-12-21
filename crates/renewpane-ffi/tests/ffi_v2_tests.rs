@@ -39,7 +39,14 @@ fn ffi_v2_crypto_vault_sync_and_icon_contrast_roundtrips() {
         let viu = brands.iter().find(|b| b["slug"] == "viu").unwrap();
         assert_eq!(viu["lightHex"], "#A17200");
 
-        // 2. settings.update supports decoupled themeMode + surfaceStyle + clear_glass
+        // 2. settings.get defaults supportUrl to DEFAULT_SUPPORT_URL; settings.update allows override
+        let initial_settings = call_json("settings.get", &json!({}));
+        assert_eq!(initial_settings["ok"], true);
+        assert_eq!(
+            initial_settings["data"]["supportUrl"],
+            "https://buymeacoffee.com/adyyyyr"
+        );
+
         let upd = call_json(
             "settings.update",
             &json!({

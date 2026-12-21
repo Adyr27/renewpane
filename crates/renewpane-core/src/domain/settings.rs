@@ -39,9 +39,9 @@ pub mod palette {
     ];
 }
 
-/// Optional voluntary support link placeholder (filled before release if configured).
-/// Overridable via `user_settings.support_url` (validated with `SafeHttpUrl::parse`).
-pub const DEFAULT_SUPPORT_URL: Option<&str> = None;
+/// Optional voluntary support link (overridable via `user_settings.support_url`,
+/// validated with `SafeHttpUrl::parse`).
+pub const DEFAULT_SUPPORT_URL: Option<&str> = Some("https://buymeacoffee.com/adyyyyr");
 
 /// Legacy v1/v2 JSON backup theme wire format (`"paper"` | `"cockpit"`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]

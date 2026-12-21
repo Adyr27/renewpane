@@ -6,7 +6,7 @@
     "architecture": {
         "64bit": {
             "url": "https://github.com/Adyr27/renewpane/releases/download/v2.0.0/Renewpane.exe",
-            "hash": "<SHA256_FILLED_AT_RELEASE_TAG>"
+            "hash": "5e68f6915258e3a059720dc3dd81addbce95fba09ccfbcecf965155a554775cc"
         }
     },
     "bin": "Renewpane.exe",

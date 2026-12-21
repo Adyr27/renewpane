@@ -7,6 +7,6 @@ Commands:
 Installers:
   - Architecture: x64
     InstallerUrl: https://github.com/Adyr27/renewpane/releases/download/v2.0.0/Renewpane.exe
-    InstallerSha256: <FILLED_AT_RELEASE_TAG>
+    InstallerSha256: 5E68F6915258E3A059720DC3DD81ADDBCE95FBA09CCFBCECF965155A554775CC
 ManifestType: installer
 ManifestVersion: 1.6.0

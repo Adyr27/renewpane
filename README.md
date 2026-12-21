@@ -110,4 +110,4 @@ powershell -File tool\build_release_apk.ps1
 
 ---
 
-Renewpane is free forever and licensed under [AGPLv3](LICENSE) so every fork stays open source. If it saves you from a forgotten renewal, consider leaving a star on GitHub or visiting the quiet **Support Renewpane** option inside Settings.
+Renewpane is free forever and licensed under [AGPLv3](LICENSE) so every fork stays open source. If it saves you from a forgotten renewal, consider leaving a star on GitHub, leaving a voluntary tip on [Buy Me a Coffee](https://buymeacoffee.com/adyyyyr), or visiting **Support Renewpane** inside Settings.

@@ -12,7 +12,7 @@ use renewpane_core::domain::ids::{
 use renewpane_core::domain::merge::{merge_subscriptions, merge_user_settings};
 use renewpane_core::domain::settings::{
     palette, AlertSchedule, GlassAccentId, GlassPresetId, GlassUniformConfig, HoursOfWorkConfig,
-    LegacyThemeWire, SyncedUserSettings, TextScale, UserSettings,
+    LegacyThemeWire, SyncedUserSettings, TextScale, UserSettings, DEFAULT_SUPPORT_URL,
 };
 use renewpane_core::domain::subscription::{
     BillingCycle, RecurringCycleKind, ServiceCategory, Subscription, SubscriptionStatus,
@@ -95,6 +95,13 @@ fn safe_http_url_allows_http_https_and_rejects_dangerous_schemes() {
             "expected UnsafeUrl for {bad:?}"
         );
     }
+}
+
+#[test]
+fn default_support_url_is_set_and_parses_as_safe_http_url() {
+    let url = DEFAULT_SUPPORT_URL.expect("DEFAULT_SUPPORT_URL must be Some");
+    let parsed = SafeHttpUrl::parse(url).expect("DEFAULT_SUPPORT_URL must parse cleanly");
+    assert_eq!(parsed.as_str(), "https://buymeacoffee.com/adyyyyr");
 }
 
 #[test]

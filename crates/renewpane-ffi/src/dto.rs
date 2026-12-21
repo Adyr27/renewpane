@@ -5,7 +5,7 @@ use renewpane_core::domain::ids::{
     HexColor, IsoCurrencyCode, IsoDate, MinorUnitAmount, SafeHttpUrl, ServiceSlug, SubscriptionId,
 };
 use renewpane_core::domain::samples::is_sample_bill;
-use renewpane_core::domain::settings::{PaydaySplitConfig, UserSettings};
+use renewpane_core::domain::settings::{PaydaySplitConfig, UserSettings, DEFAULT_SUPPORT_URL};
 use renewpane_core::domain::subscription::{
     BillingCycle, ServiceCategory, Subscription, SubscriptionStatus,
 };
@@ -196,7 +196,10 @@ impl AppSettingsDto {
             webdav_url: s.webdav_url.clone(),
             webdav_username: s.webdav_username.clone(),
             last_sync_at_ms: s.last_sync_at_ms,
-            support_url: s.support_url.clone(),
+            support_url: s
+                .support_url
+                .clone()
+                .or_else(|| DEFAULT_SUPPORT_URL.map(str::to_string)),
         }
     }
 }

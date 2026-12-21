@@ -567,8 +567,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     ),
                     Text(
                       (s.supportUrl != null && s.supportUrl!.isNotEmpty)
-                          ? 'Free forever, AGPLv3 open source. Voluntary tips help keep it going.'
-                          : 'Free forever, AGPLv3 open source. Tip link coming soon.',
+                          ? 'Free, open-source software. Voluntary tips help keep it going.'
+                          : 'Free, open-source software. Tip link coming soon.',
                       style: Theme.of(context).textTheme.bodySmall,
                     ),
                   ],
