@@ -151,6 +151,8 @@ pub struct AppSettingsDto {
     pub home_currency: String,
     pub glass_preset: String,
     pub glass_accent: String,
+    pub theme_mode: String,
+    pub surface_style: String,
     pub text_scale: String,
     pub strict_offline: bool,
     pub auto_check_updates: bool,
@@ -161,6 +163,13 @@ pub struct AppSettingsDto {
     pub payday_split: PaydaySplitConfig,
     pub still_using_prompts: bool,
     pub privacy_frost: bool,
+    pub e2e_key_verified: bool,
+    pub sync_device_id: String,
+    pub vault_folder_path: Option<String>,
+    pub webdav_url: Option<String>,
+    pub webdav_username: Option<String>,
+    pub last_sync_at_ms: Option<i64>,
+    pub support_url: Option<String>,
 }
 
 impl AppSettingsDto {
@@ -169,6 +178,8 @@ impl AppSettingsDto {
             home_currency: s.synced.home_currency.as_str().to_string(),
             glass_preset: s.glass_preset.as_str().to_string(),
             glass_accent: s.glass_accent.as_str().to_string(),
+            theme_mode: s.theme_mode.as_str().to_string(),
+            surface_style: s.surface_style.as_str().to_string(),
             text_scale: s.text_scale.as_str().to_string(),
             strict_offline: s.strict_offline,
             auto_check_updates: s.auto_check_updates,
@@ -179,6 +190,13 @@ impl AppSettingsDto {
             payday_split: s.payday_split,
             still_using_prompts: s.still_using_prompts,
             privacy_frost: s.privacy_frost,
+            e2e_key_verified: s.e2e_key_verified,
+            sync_device_id: s.sync_device_id.clone(),
+            vault_folder_path: s.vault_folder_path.clone(),
+            webdav_url: s.webdav_url.clone(),
+            webdav_username: s.webdav_username.clone(),
+            last_sync_at_ms: s.last_sync_at_ms,
+            support_url: s.support_url.clone(),
         }
     }
 }

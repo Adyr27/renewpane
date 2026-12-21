@@ -14,7 +14,7 @@ use renewpane_core::domain::ids::{
 };
 use renewpane_core::domain::samples::{is_sample_bill, sample_bill_uuid_ids, sample_bills};
 use renewpane_core::domain::settings::{
-    AppCloseBehavior, GlassAccentId, GlassPresetId, OnboardingStep, TextScale, ThemeMode,
+    AppCloseBehavior, GlassAccentId, GlassPresetId, LegacyThemeWire, OnboardingStep, TextScale,
     UserSettings,
 };
 use renewpane_core::domain::subscription::{Subscription, SubscriptionStatus};
@@ -155,7 +155,7 @@ impl AppState {
             settings.onboarding_step = OnboardingStep::Completed;
             settings.glass_preset = GlassPresetId::LiquidGlass;
             settings.glass_uniforms = (&GlassPresetId::LiquidGlass.spec()).into();
-            settings.glass_accent = GlassAccentId::LiquidGlass;
+            settings.glass_accent = GlassAccentId::ClearGlass;
             settings.radar_backdrop = false;
             settings.text_scale = TextScale::Normal;
             let seeded = seed_preview_subscriptions(now_utc);
@@ -995,9 +995,9 @@ impl AppState {
                 self.settings.glass_preset = id;
                 self.settings.glass_uniforms = (&id.spec()).into();
                 self.settings.synced.theme = if id.spec().is_light {
-                    ThemeMode::Paper
+                    LegacyThemeWire::Paper
                 } else {
-                    ThemeMode::Cockpit
+                    LegacyThemeWire::Cockpit
                 };
                 self.persist_settings();
                 self.pacer.wake(now_inst);
@@ -1079,9 +1079,9 @@ impl AppState {
                 self.settings.glass_preset = id;
                 self.settings.glass_uniforms = (&id.spec()).into();
                 self.settings.synced.theme = if id.spec().is_light {
-                    ThemeMode::Paper
+                    LegacyThemeWire::Paper
                 } else {
-                    ThemeMode::Cockpit
+                    LegacyThemeWire::Cockpit
                 };
                 self.persist_settings();
                 self.pacer.wake(now_inst);
@@ -1591,7 +1591,7 @@ impl AppState {
                             let wp = GlassPresetId::WarmPaper;
                             self.settings.glass_preset = wp;
                             self.settings.glass_uniforms = (&wp.spec()).into();
-                            self.settings.glass_accent = GlassAccentId::LiquidGlass;
+                            self.settings.glass_accent = GlassAccentId::ClearGlass;
                             self.settings.radar_backdrop = false;
                         }
                         3 => {
@@ -1606,7 +1606,7 @@ impl AppState {
                             let lg = GlassPresetId::LiquidGlass;
                             self.settings.glass_preset = lg;
                             self.settings.glass_uniforms = (&lg.spec()).into();
-                            self.settings.glass_accent = GlassAccentId::LiquidGlass;
+                            self.settings.glass_accent = GlassAccentId::ClearGlass;
                             self.settings.radar_backdrop = false;
                             self.settings.quiet_hours_start = Some("22:00".to_string());
                             self.settings.quiet_hours_end = Some("08:00".to_string());
@@ -1623,7 +1623,7 @@ impl AppState {
                             self.add_bill_modal = None;
                         }
                         6 => {
-                            self.settings.glass_accent = GlassAccentId::LiquidGlass;
+                            self.settings.glass_accent = GlassAccentId::ClearGlass;
                             self.settings_open = true;
                             self.settings_tab = SettingsTab::BackupAndData;
                             self.add_bill_modal = None;
@@ -1700,7 +1700,7 @@ impl AppState {
                             self.currency_search.clear();
                             self.settings.glass_preset = lg;
                             self.settings.glass_uniforms = (&lg.spec()).into();
-                            self.settings.glass_accent = GlassAccentId::LiquidGlass;
+                            self.settings.glass_accent = GlassAccentId::ClearGlass;
                             self.settings.radar_backdrop = false;
                             self.settings.onboarding_step = OnboardingStep::PickCurrency;
                             self.viewport_size = [1280.0, 800.0];
@@ -2062,7 +2062,7 @@ mod tests {
     use super::*;
     use crate::message::SyncOutcome;
     use renewpane_core::domain::ids::{HexColor, MinorUnitAmount};
-    use renewpane_core::domain::settings::{AlertSchedule, HoursOfWorkConfig, ThemeMode};
+    use renewpane_core::domain::settings::{AlertSchedule, HoursOfWorkConfig, LegacyThemeWire};
     use renewpane_core::domain::subscription::{BillingCycle, ServiceCategory};
 
     #[test]
@@ -2094,7 +2094,7 @@ mod tests {
 
         let merged_settings = renewpane_core::domain::settings::SyncedUserSettings {
             home_currency: IsoCurrencyCode::parse("PHP").unwrap(),
-            theme: ThemeMode::Paper,
+            theme: LegacyThemeWire::Paper,
             hours_of_work: HoursOfWorkConfig {
                 enabled: true,
                 hourly_rate_minor: Some(PositiveHourlyRateMinor::new(25000).unwrap()),
@@ -2250,7 +2250,7 @@ mod tests {
         assert_eq!(state.settings.onboarding_step, OnboardingStep::PickTheme);
         let _ = state.update(Message::OnboardingPickPreset(GlassPresetId::WarmPaper));
         assert_eq!(state.settings.glass_preset, GlassPresetId::WarmPaper);
-        assert_eq!(state.settings.synced.theme, ThemeMode::Paper);
+        assert_eq!(state.settings.synced.theme, LegacyThemeWire::Paper);
         let _ = state.update(Message::OnboardingPickAccent(GlassAccentId::Coral));
         assert_eq!(state.settings.glass_accent, GlassAccentId::Coral);
 

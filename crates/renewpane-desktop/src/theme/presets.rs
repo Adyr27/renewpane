@@ -34,7 +34,7 @@ impl ResolvedTheme {
         let uniforms = GlassUniforms::from_config(
             id,
             &cfg,
-            GlassAccentId::LiquidGlass,
+            GlassAccentId::ClearGlass,
             [1180.0, 740.0],
             [590.0, 370.0],
             cfg.corner_radius,
@@ -48,7 +48,7 @@ impl ResolvedTheme {
         );
         Self::from_preset_with_glass(
             id,
-            GlassAccentId::LiquidGlass,
+            GlassAccentId::ClearGlass,
             TextScale::Normal,
             false,
             uniforms,
@@ -310,7 +310,7 @@ impl ResolvedTheme {
         GlassCardUniforms::for_capsule(
             &self.base_uniforms,
             corner_radius,
-            GlassAccentId::LiquidGlass,
+            GlassAccentId::ClearGlass,
             0.0,
             0.0,
             1.0,

@@ -61,7 +61,7 @@ fn run_smoke_test() -> Result<(), String> {
     let _u = GlassUniforms::from_config(
         GlassPresetId::LiquidGlass,
         &GlassUniformConfig::default(),
-        GlassAccentId::LiquidGlass,
+        GlassAccentId::ClearGlass,
         [1180.0, 740.0],
         [590.0, 370.0],
         12.0,

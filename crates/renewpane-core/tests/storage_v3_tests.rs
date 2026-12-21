@@ -180,7 +180,7 @@ fn migration_v2_to_v3_preserves_all_existing_rows_and_alert_logs() {
     }
 
     let repo = SqliteRepo::open(&path).unwrap();
-    assert_eq!(LATEST_SCHEMA_VERSION, 4);
+    assert_eq!(LATEST_SCHEMA_VERSION, 5);
     assert_eq!(repo.schema_version().unwrap(), LATEST_SCHEMA_VERSION);
 
     // Existing v2 subscription survived & Trial deserializes with auto_renews: true

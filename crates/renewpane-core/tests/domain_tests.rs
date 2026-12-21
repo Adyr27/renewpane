@@ -12,7 +12,7 @@ use renewpane_core::domain::ids::{
 use renewpane_core::domain::merge::{merge_subscriptions, merge_user_settings};
 use renewpane_core::domain::settings::{
     palette, AlertSchedule, GlassAccentId, GlassPresetId, GlassUniformConfig, HoursOfWorkConfig,
-    SyncedUserSettings, TextScale, ThemeMode, UserSettings,
+    LegacyThemeWire, SyncedUserSettings, TextScale, UserSettings,
 };
 use renewpane_core::domain::subscription::{
     BillingCycle, RecurringCycleKind, ServiceCategory, Subscription, SubscriptionStatus,
@@ -429,7 +429,7 @@ fn backup_json_roundtrip_and_strict_validation() {
     let now = ts("2026-12-13T12:00:00Z");
     let settings = SyncedUserSettings {
         home_currency: curr("PHP"),
-        theme: ThemeMode::Cockpit,
+        theme: LegacyThemeWire::Cockpit,
         hours_of_work: HoursOfWorkConfig {
             enabled: false,
             hourly_rate_minor: None,
@@ -559,7 +559,7 @@ fn lww_merge_handles_tombstones_and_settings() {
     // Settings LWW
     let s_local = SyncedUserSettings {
         home_currency: curr("PHP"),
-        theme: ThemeMode::Cockpit,
+        theme: LegacyThemeWire::Cockpit,
         hours_of_work: HoursOfWorkConfig {
             enabled: false,
             hourly_rate_minor: None,
@@ -620,14 +620,14 @@ fn palette_and_4_glass_presets_are_valid_and_zero_neon() {
     assert_eq!(
         accents,
         [
-            GlassAccentId::LiquidGlass,
+            GlassAccentId::ClearGlass,
             GlassAccentId::Coral,
             GlassAccentId::Sage,
             GlassAccentId::Sky,
             GlassAccentId::Amber,
         ]
     );
-    assert_eq!(GlassAccentId::LiquidGlass.hex(), None);
+    assert_eq!(GlassAccentId::ClearGlass.hex(), None);
     assert_eq!(GlassAccentId::Coral.hex(), Some(palette::CORAL_500));
     assert_eq!(GlassAccentId::Sage.hex(), Some(palette::SAGE_500));
     assert_eq!(GlassAccentId::Sky.hex(), Some(palette::SKY_500));
@@ -651,7 +651,7 @@ fn palette_and_4_glass_presets_are_valid_and_zero_neon() {
     // UserSettings defaults
     let defaults = UserSettings::default_new(ts("2026-12-13T12:00:00Z"));
     assert_eq!(defaults.glass_preset, GlassPresetId::LiquidGlass);
-    assert_eq!(defaults.glass_accent, GlassAccentId::LiquidGlass);
+    assert_eq!(defaults.glass_accent, GlassAccentId::ClearGlass);
     assert!(!defaults.radar_backdrop);
     assert_eq!(defaults.text_scale, TextScale::Normal);
     assert!((defaults.glass_uniforms.corner_radius - 14.0).abs() < 1e-6);

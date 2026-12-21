@@ -6,8 +6,9 @@ fn main() {
         res.set("ProductName", "Renewpane");
         res.set(
             "FileDescription",
-            "Renewpane — Subscriptions & Free Trials, Offline",
+            "Renewpane — Private Bills & Free Trials (AGPLv3)",
         );
+        res.set("LegalCopyright", "Copyright (c) 2026 Adyr27 — AGPLv3");
         if let Err(err) = res.compile() {
             panic!("failed to compile Windows icon resource: {err}");
         }

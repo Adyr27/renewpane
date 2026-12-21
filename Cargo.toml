@@ -3,9 +3,9 @@ resolver = "2"
 members = ["crates/renewpane-core", "crates/renewpane-desktop", "crates/renewpane-ffi"]
 
 [workspace.package]
-version = "1.3.0"
+version = "2.0.0"
 edition = "2021"
-license = "MIT"
+license = "AGPL-3.0-or-later"
 
 [profile.release]
 opt-level = "z"

@@ -319,7 +319,7 @@ mod tests {
         let u = GlassUniforms::from_config(
             GlassPresetId::SmokedObsidian,
             &cfg,
-            GlassAccentId::LiquidGlass,
+            GlassAccentId::ClearGlass,
             [1180.0, 740.0],
             [590.0, 370.0],
             12.0,
@@ -362,7 +362,7 @@ mod tests {
         let base = GlassUniforms::from_config(
             GlassPresetId::SmokedObsidian,
             &cfg,
-            GlassAccentId::LiquidGlass,
+            GlassAccentId::ClearGlass,
             [1180.0, 740.0],
             [590.0, 370.0],
             12.0,
@@ -419,7 +419,7 @@ mod tests {
 
     #[test]
     fn active_accent_uses_iec_linear_rgb_and_flags_encode_radar_backdrop() {
-        assert!(GlassCardUniforms::active_accent(GlassAccentId::LiquidGlass).is_none());
+        assert!(GlassCardUniforms::active_accent(GlassAccentId::ClearGlass).is_none());
 
         let (coral_rgb, strength) =
             GlassCardUniforms::active_accent(GlassAccentId::Coral).expect("coral accent");
@@ -471,7 +471,7 @@ mod tests {
             GlassUniforms::from_config(
                 GlassPresetId::LiquidGlass,
                 &cfg,
-                GlassAccentId::LiquidGlass,
+                GlassAccentId::ClearGlass,
                 [1180.0, 740.0],
                 [590.0, 370.0],
                 r,

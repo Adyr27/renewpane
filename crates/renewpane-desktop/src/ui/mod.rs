@@ -109,16 +109,8 @@ fn brand_icon_cache() -> &'static HashMap<(&'static str, bool), svg::Handle> {
     BRAND_ICON_CACHE.get_or_init(|| {
         let mut map = HashMap::with_capacity(BRAND_ICONS.len() * 2);
         for entry in BRAND_ICONS {
-            let c = hex_to_color(entry.official_hex);
-            let lum = 0.2126 * c.r.powf(2.2) + 0.7152 * c.g.powf(2.2) + 0.0722 * c.b.powf(2.2);
             for is_light in [false, true] {
-                let color = if !is_light && lum < 0.08 {
-                    "#F3F1EC"
-                } else if is_light && lum > 0.85 {
-                    "#1F1E1C"
-                } else {
-                    entry.official_hex
-                };
+                let color = entry.fill_hex_for_mode(is_light);
                 let raw = format!(
                     r#"<svg viewBox="{}" xmlns="http://www.w3.org/2000/svg"><path d="{}" fill="{}"/></svg>"#,
                     entry.view_box, entry.path, color

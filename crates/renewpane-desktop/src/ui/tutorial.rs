@@ -416,7 +416,7 @@ fn view_step_theme<'a>(
         });
 
         let label = accent.label();
-        let portion = if accent == GlassAccentId::LiquidGlass {
+        let portion = if accent == GlassAccentId::ClearGlass {
             3
         } else {
             2

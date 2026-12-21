@@ -39,14 +39,19 @@ pub mod palette {
     ];
 }
 
+/// Optional voluntary support link placeholder (filled before release if configured).
+/// Overridable via `user_settings.support_url` (validated with `SafeHttpUrl::parse`).
+pub const DEFAULT_SUPPORT_URL: Option<&str> = None;
+
+/// Legacy v1/v2 JSON backup theme wire format (`"paper"` | `"cockpit"`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
-pub enum ThemeMode {
+pub enum LegacyThemeWire {
     Paper,
     Cockpit,
 }
 
-impl ThemeMode {
+impl LegacyThemeWire {
     pub fn as_str(self) -> &'static str {
         match self {
             Self::Paper => "paper",
@@ -60,6 +65,105 @@ impl ThemeMode {
             "cockpit" => Some(Self::Cockpit),
             _ => None,
         }
+    }
+
+    pub fn to_theme_mode(self) -> ThemeMode {
+        match self {
+            Self::Paper => ThemeMode::Light,
+            Self::Cockpit => ThemeMode::Dark,
+        }
+    }
+}
+
+/// Decoupled v2.0 appearance mode.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
+#[serde(rename_all = "snake_case")]
+pub enum ThemeMode {
+    Light,
+    #[default]
+    Dark,
+    System,
+}
+
+impl ThemeMode {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Light => "light",
+            Self::Dark => "dark",
+            Self::System => "system",
+        }
+    }
+
+    pub fn label(self) -> &'static str {
+        match self {
+            Self::Light => "Light",
+            Self::Dark => "Dark",
+            Self::System => "System",
+        }
+    }
+
+    pub fn parse(raw: &str) -> Option<Self> {
+        match raw {
+            "light" => Some(Self::Light),
+            "dark" => Some(Self::Dark),
+            "system" => Some(Self::System),
+            _ => None,
+        }
+    }
+
+    pub fn all() -> [Self; 3] {
+        [Self::Light, Self::Dark, Self::System]
+    }
+
+    pub fn to_legacy_wire(self, system_is_light: bool) -> LegacyThemeWire {
+        match self {
+            Self::Light => LegacyThemeWire::Paper,
+            Self::Dark => LegacyThemeWire::Cockpit,
+            Self::System => {
+                if system_is_light {
+                    LegacyThemeWire::Paper
+                } else {
+                    LegacyThemeWire::Cockpit
+                }
+            }
+        }
+    }
+}
+
+/// Decoupled v2.0 surface finish.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
+#[serde(rename_all = "snake_case")]
+pub enum SurfaceStyle {
+    #[default]
+    LiquidGlass,
+    CleanMatte,
+}
+
+impl SurfaceStyle {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::LiquidGlass => "liquid_glass",
+            Self::CleanMatte => "clean_matte",
+        }
+    }
+
+    pub fn label(self) -> &'static str {
+        match self {
+            Self::LiquidGlass => "Liquid Glass",
+            Self::CleanMatte => "Clean Matte",
+        }
+    }
+
+    pub fn parse(raw: &str) -> Option<Self> {
+        match raw {
+            "liquid_glass" => Some(Self::LiquidGlass),
+            "clean_matte" => Some(Self::CleanMatte),
+            _ => None,
+        }
+    }
+
+    pub fn all() -> [Self; 2] {
+        [Self::LiquidGlass, Self::CleanMatte]
     }
 }
 
@@ -157,7 +261,8 @@ impl GlassPresetId {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum GlassAccentId {
-    LiquidGlass,
+    #[serde(alias = "liquid_glass")]
+    ClearGlass,
     Coral,
     Sage,
     Sky,
@@ -167,7 +272,7 @@ pub enum GlassAccentId {
 impl GlassAccentId {
     pub fn as_str(self) -> &'static str {
         match self {
-            Self::LiquidGlass => "liquid_glass",
+            Self::ClearGlass => "clear_glass",
             Self::Coral => "coral",
             Self::Sage => "sage",
             Self::Sky => "sky",
@@ -177,7 +282,7 @@ impl GlassAccentId {
 
     pub fn parse(raw: &str) -> Option<Self> {
         match raw {
-            "liquid_glass" => Some(Self::LiquidGlass),
+            "clear_glass" | "liquid_glass" => Some(Self::ClearGlass),
             "coral" => Some(Self::Coral),
             "sage" => Some(Self::Sage),
             "sky" => Some(Self::Sky),
@@ -188,7 +293,7 @@ impl GlassAccentId {
 
     pub fn all() -> [Self; 5] {
         [
-            Self::LiquidGlass,
+            Self::ClearGlass,
             Self::Coral,
             Self::Sage,
             Self::Sky,
@@ -198,7 +303,7 @@ impl GlassAccentId {
 
     pub fn label(self) -> &'static str {
         match self {
-            Self::LiquidGlass => "Liquid Glass",
+            Self::ClearGlass => "Clear Glass",
             Self::Coral => "Coral",
             Self::Sage => "Sage",
             Self::Sky => "Sky",
@@ -208,7 +313,7 @@ impl GlassAccentId {
 
     pub fn hex(self) -> Option<&'static str> {
         match self {
-            Self::LiquidGlass => None,
+            Self::ClearGlass => None,
             Self::Coral => Some(palette::CORAL_500),
             Self::Sage => Some(palette::SAGE_500),
             Self::Sky => Some(palette::SKY_500),
@@ -281,7 +386,101 @@ pub struct GlassPresetSpec {
     pub light_angle_rad: f32,
 }
 
+impl GlassPresetSpec {
+    /// Resolves verified v2.0.0 surface tokens from decoupled `(resolved_is_light, surface)`.
+    pub fn resolve(resolved_is_light: bool, surface: SurfaceStyle) -> Self {
+        let hex = |s: &str| HexColor::parse(s).expect("valid palette hex");
+        match (resolved_is_light, surface) {
+            (false, SurfaceStyle::LiquidGlass) => Self {
+                id: GlassPresetId::LiquidGlass,
+                label: "Dark Liquid Glass",
+                is_light: false,
+                base_canvas: hex(palette::GRAPHITE_950),
+                recessed_well: hex("#1C1B19"),
+                glass_tint: hex("#2E2C29"),
+                primary_ink: hex(palette::PAPER_50),
+                muted_ink: hex(palette::STONE_300),
+                rim_color: hex(palette::PAPER_50),
+                ior: 1.42,
+                dispersion: 0.05,
+                blur_px: 20.0,
+                smoke_alpha: 0.56,
+                rim_intensity: 0.24,
+                grain_amount: 0.025,
+                corner_radius: 14.0,
+                light_angle_rad: 5.4978,
+            },
+            (false, SurfaceStyle::CleanMatte) => Self {
+                id: GlassPresetId::SmokedObsidian,
+                label: "Dark Clean Matte",
+                is_light: false,
+                base_canvas: hex(palette::GRAPHITE_950),
+                recessed_well: hex("#1C1B19"),
+                glass_tint: hex("#1C1B19"),
+                primary_ink: hex(palette::PAPER_50),
+                muted_ink: hex(palette::STONE_300),
+                rim_color: hex(palette::PAPER_50),
+                ior: 1.0,
+                dispersion: 0.0,
+                blur_px: 0.0,
+                smoke_alpha: 0.96,
+                rim_intensity: 0.10,
+                grain_amount: 0.0,
+                corner_radius: 14.0,
+                light_angle_rad: 5.4978,
+            },
+            (true, SurfaceStyle::LiquidGlass) => Self {
+                id: GlassPresetId::WarmPaper,
+                label: "Light Liquid Glass",
+                is_light: true,
+                base_canvas: hex("#EAE5DC"),
+                recessed_well: hex(palette::PAPER_50),
+                glass_tint: hex("#FFFFFF"),
+                primary_ink: hex(palette::GRAPHITE_950),
+                muted_ink: hex(palette::GRAPHITE_800),
+                rim_color: hex("#FFFFFF"),
+                ior: 1.32,
+                dispersion: 0.02,
+                blur_px: 18.0,
+                smoke_alpha: 0.72,
+                rim_intensity: 0.30,
+                grain_amount: 0.020,
+                corner_radius: 14.0,
+                light_angle_rad: 5.4978,
+            },
+            (true, SurfaceStyle::CleanMatte) => Self {
+                id: GlassPresetId::StoneStudio,
+                label: "Light Clean Matte",
+                is_light: true,
+                base_canvas: hex(palette::PAPER_100),
+                recessed_well: hex(palette::PAPER_50),
+                glass_tint: hex(palette::PAPER_50),
+                primary_ink: hex(palette::GRAPHITE_950),
+                muted_ink: hex(palette::GRAPHITE_800),
+                rim_color: hex(palette::GRAPHITE_900),
+                ior: 1.0,
+                dispersion: 0.0,
+                blur_px: 0.0,
+                smoke_alpha: 0.96,
+                rim_intensity: 0.14,
+                grain_amount: 0.0,
+                corner_radius: 14.0,
+                light_angle_rad: 5.4978,
+            },
+        }
+    }
+}
+
 impl GlassPresetId {
+    pub fn to_appearance(self) -> (ThemeMode, SurfaceStyle) {
+        match self {
+            Self::LiquidGlass => (ThemeMode::Dark, SurfaceStyle::LiquidGlass),
+            Self::SmokedObsidian => (ThemeMode::Dark, SurfaceStyle::CleanMatte),
+            Self::WarmPaper => (ThemeMode::Light, SurfaceStyle::LiquidGlass),
+            Self::StoneStudio => (ThemeMode::Light, SurfaceStyle::CleanMatte),
+        }
+    }
+
     pub fn spec(self) -> GlassPresetSpec {
         let hex = |s: &str| HexColor::parse(s).expect("valid palette hex");
         match self {
@@ -594,7 +793,7 @@ impl Default for PaydaySplitConfig {
 #[serde(rename_all = "camelCase")]
 pub struct SyncedUserSettings {
     pub home_currency: IsoCurrencyCode,
-    pub theme: ThemeMode,
+    pub theme: LegacyThemeWire,
     pub hours_of_work: HoursOfWorkConfig,
     pub alerts: AlertSchedule,
     pub updated_at: IsoTimestamp,
@@ -604,7 +803,7 @@ fn default_true() -> bool {
     true
 }
 
-/// Full Windows v1/v1.1 settings (Web v1 synced fields + Windows-local preferences).
+/// Full Renewpane v2.0 settings (Web v1 synced fields + v2.0 appearance, local prefs, and sync metadata).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct UserSettings {
@@ -612,6 +811,10 @@ pub struct UserSettings {
     pub glass_preset: GlassPresetId,
     pub glass_uniforms: GlassUniformConfig,
     pub glass_accent: GlassAccentId,
+    #[serde(default)]
+    pub theme_mode: ThemeMode,
+    #[serde(default)]
+    pub surface_style: SurfaceStyle,
     pub radar_backdrop: bool,
     pub text_scale: TextScale,
     pub quality_tier_override: QualityTierOverride,
@@ -634,14 +837,31 @@ pub struct UserSettings {
     pub still_using_prompts: bool,
     #[serde(default)]
     pub privacy_frost: bool,
+    #[serde(default)]
+    pub e2e_key_verified: bool,
+    #[serde(default)]
+    pub sync_device_id: String,
+    #[serde(default)]
+    pub vault_folder_path: Option<String>,
+    #[serde(default)]
+    pub webdav_url: Option<String>,
+    #[serde(default)]
+    pub webdav_username: Option<String>,
+    #[serde(default)]
+    pub last_sync_at_ms: Option<i64>,
+    #[serde(default)]
+    pub support_url: Option<String>,
+    #[serde(default)]
+    pub settings_updated_at_ms: i64,
 }
 
 impl UserSettings {
     pub fn default_new(now: IsoTimestamp) -> Self {
+        let now_ms = now.as_utc().timestamp_millis();
         Self {
             synced: SyncedUserSettings {
                 home_currency: IsoCurrencyCode::parse("USD").expect("USD valid"),
-                theme: ThemeMode::Cockpit,
+                theme: LegacyThemeWire::Cockpit,
                 hours_of_work: HoursOfWorkConfig {
                     enabled: false,
                     hourly_rate_minor: None,
@@ -651,7 +871,9 @@ impl UserSettings {
             },
             glass_preset: GlassPresetId::LiquidGlass,
             glass_uniforms: GlassUniformConfig::default(),
-            glass_accent: GlassAccentId::LiquidGlass,
+            glass_accent: GlassAccentId::ClearGlass,
+            theme_mode: ThemeMode::Dark,
+            surface_style: SurfaceStyle::LiquidGlass,
             radar_backdrop: false,
             text_scale: TextScale::Normal,
             quality_tier_override: QualityTierOverride::Auto,
@@ -668,6 +890,14 @@ impl UserSettings {
             payday_split: PaydaySplitConfig::default(),
             still_using_prompts: true,
             privacy_frost: false,
+            e2e_key_verified: false,
+            sync_device_id: uuid::Uuid::new_v4().to_string(),
+            vault_folder_path: None,
+            webdav_url: None,
+            webdav_username: None,
+            last_sync_at_ms: None,
+            support_url: None,
+            settings_updated_at_ms: now_ms,
         }
     }
 }

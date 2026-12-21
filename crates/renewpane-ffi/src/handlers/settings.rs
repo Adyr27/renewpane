@@ -1,8 +1,8 @@
 use chrono::NaiveTime;
-use renewpane_core::domain::ids::{IsoCurrencyCode, IsoTimestamp};
+use renewpane_core::domain::ids::{IsoCurrencyCode, IsoTimestamp, SafeHttpUrl};
 use renewpane_core::domain::settings::{
-    AlertSchedule, GlassAccentId, GlassPresetId, OnboardingStep, PaydaySplitConfig, TextScale,
-    ThemeMode,
+    AlertSchedule, GlassAccentId, GlassPresetId, LegacyThemeWire, OnboardingStep,
+    PaydaySplitConfig, SurfaceStyle, TextScale, ThemeMode,
 };
 use serde::{Deserialize, Deserializer};
 use serde_json::Value;
@@ -25,6 +25,8 @@ struct SettingsPatch {
     home_currency: Option<String>,
     glass_preset: Option<String>,
     glass_accent: Option<String>,
+    theme_mode: Option<String>,
+    surface_style: Option<String>,
     text_scale: Option<String>,
     strict_offline: Option<bool>,
     auto_check_updates: Option<bool>,
@@ -37,6 +39,14 @@ struct SettingsPatch {
     payday_split: Option<PaydaySplitConfig>,
     still_using_prompts: Option<bool>,
     privacy_frost: Option<bool>,
+    #[serde(default, deserialize_with = "deserialize_double_option")]
+    vault_folder_path: Option<Option<String>>,
+    #[serde(default, deserialize_with = "deserialize_double_option")]
+    webdav_url: Option<Option<String>>,
+    #[serde(default, deserialize_with = "deserialize_double_option")]
+    webdav_username: Option<Option<String>>,
+    #[serde(default, deserialize_with = "deserialize_double_option")]
+    support_url: Option<Option<String>>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -81,16 +91,31 @@ pub fn update(req_json: &str) -> Result<Value, FfiError> {
             let spec = preset.spec();
             next.glass_preset = preset;
             next.glass_uniforms = (&spec).into();
+            let (tm, ss) = preset.to_appearance();
+            next.theme_mode = tm;
+            next.surface_style = ss;
             next.synced.theme = if spec.is_light {
-                ThemeMode::Paper
+                LegacyThemeWire::Paper
             } else {
-                ThemeMode::Cockpit
+                LegacyThemeWire::Cockpit
             };
+            synced_changed = true;
+        }
+        if let Some(mode_s) = patch.theme_mode {
+            next.theme_mode = ThemeMode::parse(&mode_s)
+                .ok_or_else(|| FfiError::invalid("Unknown appearance mode."))?;
+            next.synced.theme = next.theme_mode.to_legacy_wire(false);
+            synced_changed = true;
+        }
+        if let Some(surface_s) = patch.surface_style {
+            next.surface_style = SurfaceStyle::parse(&surface_s)
+                .ok_or_else(|| FfiError::invalid("Unknown surface style."))?;
             synced_changed = true;
         }
         if let Some(accent_s) = patch.glass_accent {
             next.glass_accent = GlassAccentId::parse(&accent_s)
                 .ok_or_else(|| FfiError::invalid("Unknown accent color."))?;
+            synced_changed = true;
         }
         if let Some(scale_s) = patch.text_scale {
             next.text_scale = TextScale::parse(&scale_s)
@@ -149,9 +174,30 @@ pub fn update(req_json: &str) -> Result<Value, FfiError> {
         if let Some(v) = patch.privacy_frost {
             next.privacy_frost = v;
         }
+        if let Some(v) = patch.vault_folder_path {
+            next.vault_folder_path = v.filter(|s| !s.trim().is_empty());
+        }
+        if let Some(v) = patch.webdav_url {
+            next.webdav_url = match v {
+                None => None,
+                Some(s) if s.trim().is_empty() => None,
+                Some(s) => Some(s.trim().to_string()),
+            };
+        }
+        if let Some(v) = patch.webdav_username {
+            next.webdav_username = v.filter(|s| !s.trim().is_empty());
+        }
+        if let Some(v) = patch.support_url {
+            next.support_url = match v {
+                None => None,
+                Some(s) if s.trim().is_empty() => None,
+                Some(s) => Some(SafeHttpUrl::parse(&s)?.as_str().to_string()),
+            };
+        }
 
         if synced_changed {
             next.synced.updated_at = now;
+            next.settings_updated_at_ms = now.as_utc().timestamp_millis();
         }
 
         engine.repo.save_user_settings(&next)?;

@@ -82,7 +82,7 @@ fn ffi_abi_boundary_checks_and_roundtrips() {
             r#"{"mode":"screenshot","fixture":"rich","today":"2026-12-15"}"#,
         );
         assert_eq!(init["ok"], true);
-        assert_eq!(init["data"]["schemaVersion"], 4);
+        assert_eq!(init["data"]["schemaVersion"], 5);
 
         let subs = call_json("subs.list", r#"{"today":"2026-12-15"}"#);
         assert_eq!(subs["ok"], true);

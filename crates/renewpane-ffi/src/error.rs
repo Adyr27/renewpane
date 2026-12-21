@@ -1,9 +1,11 @@
 use renewpane_core::catalog::services::CatalogError;
+use renewpane_core::crypto::CryptoError;
 use renewpane_core::domain::ids::ValidationError;
 use renewpane_core::export::backup_json::BackupError;
 use renewpane_core::net::guard::NetworkError;
 use renewpane_core::net::updater::UpdateError;
 use renewpane_core::storage::sqlite_repo::StorageError;
+use renewpane_core::sync::SyncError;
 
 #[derive(Debug, Clone)]
 pub struct FfiError {
@@ -154,5 +156,45 @@ impl From<UpdateError> for FfiError {
 impl From<serde_json::Error> for FfiError {
     fn from(_err: serde_json::Error) -> Self {
         Self::invalid("Renewpane could not read that request.")
+    }
+}
+
+impl From<CryptoError> for FfiError {
+    fn from(err: CryptoError) -> Self {
+        let code = match err {
+            CryptoError::InvalidSize => "too_large",
+            CryptoError::InvalidMnemonic | CryptoError::VerificationMismatch => "invalid_input",
+            _ => "crypto_error",
+        };
+        Self {
+            code,
+            message: err.to_string(),
+        }
+    }
+}
+
+impl From<SyncError> for FfiError {
+    fn from(err: SyncError) -> Self {
+        match err {
+            SyncError::OfflineBlocked => Self::offline_blocked(),
+            SyncError::Crypto(c) => Self::from(c),
+            SyncError::Storage(s) => Self::from(s),
+            SyncError::FrameTooLarge => Self {
+                code: "too_large",
+                message: err.to_string(),
+            },
+            SyncError::AuthenticationFailed => Self {
+                code: "auth_failed",
+                message: err.to_string(),
+            },
+            SyncError::InvalidLanAddress
+            | SyncError::InvalidSyncUri
+            | SyncError::InvalidWebDavUrl(_)
+            | SyncError::InvalidPayload(_) => Self::invalid(err.to_string()),
+            other => Self {
+                code: "sync_error",
+                message: other.to_string(),
+            },
+        }
     }
 }

@@ -307,7 +307,7 @@ fn sqlite_v1_to_v2_migration_maps_graphite_frost_and_adds_v2_columns() {
 
     let loaded = repo.load_user_settings().unwrap().unwrap();
     assert_eq!(loaded.glass_preset, GlassPresetId::LiquidGlass);
-    assert_eq!(loaded.glass_accent, GlassAccentId::LiquidGlass);
+    assert_eq!(loaded.glass_accent, GlassAccentId::ClearGlass);
     assert!(!loaded.radar_backdrop);
     assert_eq!(loaded.text_scale, TextScale::Normal);
     assert_eq!(loaded.synced.home_currency.as_str(), "PHP");

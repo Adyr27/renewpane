@@ -6,10 +6,18 @@ license.workspace = true
 
 [dependencies]
 rusqlite = { version = "0.44", features = ["bundled", "chrono", "serde_json"] }
-reqwest = { version = "0.12", default-features = false, features = ["rustls-tls", "json", "gzip"] }
+reqwest = { version = "0.12", default-features = false, features = ["rustls-tls", "json", "gzip", "blocking"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 chrono = { version = "0.4", features = ["serde"] }
 uuid = { version = "1", features = ["v4", "serde"] }
 thiserror = "2"
 url = "2"
+argon2 = { version = "0.5", default-features = false, features = ["alloc", "std"] }
+chacha20poly1305 = { version = "0.10", default-features = false, features = ["alloc", "rand_core"] }
+bip39 = { version = "2", default-features = false, features = ["rand"] }
+rand = { version = "0.8", default-features = false, features = ["std", "std_rng", "getrandom"] }
+zeroize = { version = "1", features = ["derive"] }
+base64 = "0.22"
+qrcode = { version = "0.14", default-features = false, features = ["svg"] }
+subtle = "2"

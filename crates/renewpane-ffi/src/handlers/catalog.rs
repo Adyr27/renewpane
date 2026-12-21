@@ -149,6 +149,8 @@ pub fn icons(_req_json: &str) -> Result<Value, FfiError> {
                 "viewBox": entry.view_box,
                 "path": entry.path,
                 "officialHex": entry.official_hex,
+                "darkHex": entry.dark_hex,
+                "lightHex": entry.light_hex,
             })
         })
         .collect();

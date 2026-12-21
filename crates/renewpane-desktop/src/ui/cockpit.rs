@@ -330,7 +330,7 @@ pub fn view_cockpit<'a>(
                 };
 
                 let day_badge: Element<'a, Message> = if is_today {
-                    let is_neutral = theme.accent == GlassAccentId::LiquidGlass;
+                    let is_neutral = theme.accent == GlassAccentId::ClearGlass;
                     let (badge_bg, badge_border, badge_fg) = if is_neutral {
                         (
                             theme.primary_cta_bg(),

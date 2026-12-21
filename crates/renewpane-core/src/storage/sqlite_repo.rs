@@ -12,8 +12,8 @@ use crate::domain::ids::{
 };
 use crate::domain::settings::{
     AlertSchedule, AppCloseBehavior, GlassAccentId, GlassPresetId, GlassUniformConfig,
-    GuidedTutorialStep, HoursOfWorkConfig, OnboardingStep, PaydaySplitConfig, QualityTierOverride,
-    SyncedUserSettings, TextScale, ThemeMode, UserSettings,
+    GuidedTutorialStep, HoursOfWorkConfig, LegacyThemeWire, OnboardingStep, PaydaySplitConfig,
+    QualityTierOverride, SurfaceStyle, SyncedUserSettings, TextScale, ThemeMode, UserSettings,
 };
 use crate::domain::subscription::{
     BillingCycle, ServiceCategory, Subscription, SubscriptionStatus,
@@ -85,6 +85,8 @@ pub fn resolve_default_db_path() -> PathBuf {
     base.join("Renewpane").join("renewpane.db")
 }
 
+pub type SyncRecordRow = (Subscription, i64, Option<i64>, String);
+
 pub struct SqliteRepo {
     conn: Connection,
 }
@@ -128,6 +130,30 @@ impl SqliteRepo {
     }
 
     pub fn upsert_subscription(&self, sub: &Subscription) -> Result<(), StorageError> {
+        let device_id: String = self
+            .conn
+            .query_row(
+                "SELECT sync_device_id FROM user_settings WHERE id = 1",
+                [],
+                |r| r.get(0),
+            )
+            .optional()?
+            .unwrap_or_default();
+        self.upsert_subscription_with_meta(
+            sub,
+            sub.updated_at.as_utc().timestamp_millis(),
+            sub.deleted_at.map(|d| d.as_utc().timestamp_millis()),
+            &device_id,
+        )
+    }
+
+    pub fn upsert_subscription_with_meta(
+        &self,
+        sub: &Subscription,
+        updated_at_ms: i64,
+        deleted_at_ms: Option<i64>,
+        sync_device_id: &str,
+    ) -> Result<(), StorageError> {
         sub.cycle
             .validate()
             .map_err(|e| StorageError::InvalidDomain(e.to_string()))?;
@@ -137,8 +163,9 @@ impl SqliteRepo {
             "INSERT INTO subscriptions (
                 id, name, service_slug, category, amount_minor, currency_code,
                 cycle_json, status_json, cancel_url, cancel_steps_hint, notes,
-                brand_color, created_at, updated_at, deleted_at
-             ) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15)
+                brand_color, created_at, updated_at, deleted_at,
+                updated_at_ms, deleted_at_ms, sync_device_id
+             ) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18)
              ON CONFLICT(id) DO UPDATE SET
                 name = excluded.name,
                 service_slug = excluded.service_slug,
@@ -152,7 +179,10 @@ impl SqliteRepo {
                 notes = excluded.notes,
                 brand_color = excluded.brand_color,
                 updated_at = excluded.updated_at,
-                deleted_at = excluded.deleted_at",
+                deleted_at = excluded.deleted_at,
+                updated_at_ms = excluded.updated_at_ms,
+                deleted_at_ms = excluded.deleted_at_ms,
+                sync_device_id = excluded.sync_device_id",
             params![
                 sub.id.to_string(),
                 sub.name.trim(),
@@ -169,6 +199,9 @@ impl SqliteRepo {
                 sub.created_at.to_rfc3339_utc(),
                 sub.updated_at.to_rfc3339_utc(),
                 sub.deleted_at.map(|d| d.to_rfc3339_utc()),
+                updated_at_ms,
+                deleted_at_ms,
+                sync_device_id,
             ],
         )?;
         Ok(())
@@ -229,17 +262,78 @@ impl SqliteRepo {
         Ok(out.pop())
     }
 
+    pub fn list_all_sync_records(&self) -> Result<Vec<SyncRecordRow>, StorageError> {
+        let mut stmt = self.conn.prepare(
+            "SELECT id, name, service_slug, category, amount_minor, currency_code,
+                    cycle_json, status_json, cancel_url, cancel_steps_hint, notes,
+                    brand_color, created_at, updated_at, deleted_at,
+                    updated_at_ms, deleted_at_ms, sync_device_id
+             FROM subscriptions
+             ORDER BY created_at ASC",
+        )?;
+        let rows = stmt.query_map([], |row| {
+            Ok((
+                (
+                    row.get::<_, String>(0)?,
+                    row.get::<_, String>(1)?,
+                    row.get::<_, Option<String>>(2)?,
+                    row.get::<_, String>(3)?,
+                    row.get::<_, i64>(4)?,
+                    row.get::<_, String>(5)?,
+                    row.get::<_, String>(6)?,
+                    row.get::<_, String>(7)?,
+                    row.get::<_, Option<String>>(8)?,
+                    row.get::<_, Option<String>>(9)?,
+                    row.get::<_, String>(10)?,
+                    row.get::<_, String>(11)?,
+                    row.get::<_, String>(12)?,
+                    row.get::<_, String>(13)?,
+                    row.get::<_, Option<String>>(14)?,
+                ),
+                row.get::<_, i64>(15)?,
+                row.get::<_, Option<i64>>(16)?,
+                row.get::<_, String>(17)?,
+            ))
+        })?;
+        let mut out = Vec::new();
+        for item in rows {
+            let (base, updated_ms, deleted_ms, device_id) = item?;
+            let mut decoded = Self::decode_subscription_rows(std::iter::once(Ok(base)))?;
+            if let Some(sub) = decoded.pop() {
+                let effective_upd = if updated_ms > 0 {
+                    updated_ms
+                } else {
+                    sub.updated_at.as_utc().timestamp_millis()
+                };
+                let effective_del =
+                    deleted_ms.or_else(|| sub.deleted_at.map(|d| d.as_utc().timestamp_millis()));
+                out.push((sub, effective_upd, effective_del, device_id));
+            }
+        }
+        Ok(out)
+    }
+
     pub fn soft_delete_subscription(
         &self,
         id: SubscriptionId,
         deleted_at: IsoTimestamp,
     ) -> Result<bool, StorageError> {
         let ts = deleted_at.to_rfc3339_utc();
+        let ts_ms = deleted_at.as_utc().timestamp_millis();
+        let device_id: String = self
+            .conn
+            .query_row(
+                "SELECT sync_device_id FROM user_settings WHERE id = 1",
+                [],
+                |r| r.get(0),
+            )
+            .optional()?
+            .unwrap_or_default();
         let rows = self.conn.execute(
             "UPDATE subscriptions
-             SET deleted_at = ?2, updated_at = ?2
+             SET deleted_at = ?2, updated_at = ?2, deleted_at_ms = ?3, updated_at_ms = ?3, sync_device_id = ?4
              WHERE id = ?1 AND deleted_at IS NULL",
-            params![id.to_string(), ts],
+            params![id.to_string(), ts, ts_ms, device_id],
         )?;
         Ok(rows > 0)
     }
@@ -250,16 +344,26 @@ impl SqliteRepo {
         at: IsoTimestamp,
     ) -> Result<usize, StorageError> {
         let ts = at.to_rfc3339_utc();
+        let ts_ms = at.as_utc().timestamp_millis();
+        let device_id: String = self
+            .conn
+            .query_row(
+                "SELECT sync_device_id FROM user_settings WHERE id = 1",
+                [],
+                |r| r.get(0),
+            )
+            .optional()?
+            .unwrap_or_default();
         let tx = self.conn.transaction()?;
         let mut total = 0usize;
         {
             let mut stmt = tx.prepare(
                 "UPDATE subscriptions
-                 SET deleted_at = ?2, updated_at = ?2
+                 SET deleted_at = ?2, updated_at = ?2, deleted_at_ms = ?3, updated_at_ms = ?3, sync_device_id = ?4
                  WHERE id = ?1 AND deleted_at IS NULL",
             )?;
             for id in ids {
-                total += stmt.execute(params![id.to_string(), ts])?;
+                total += stmt.execute(params![id.to_string(), ts, ts_ms, device_id])?;
             }
         }
         tx.commit()?;
@@ -394,21 +498,27 @@ impl SqliteRepo {
         let alerts_enabled: i64 = i64::from(settings.synced.alerts.is_enabled());
         let alert_email = settings.synced.alerts.email().map(ToString::to_string);
         let timezone = settings.synced.alerts.timezone().to_string();
+        let effective_updated_ms = if settings.settings_updated_at_ms > 0 {
+            settings.settings_updated_at_ms
+        } else {
+            settings.synced.updated_at.as_utc().timestamp_millis()
+        };
 
         self.conn.execute(
             "INSERT INTO user_settings (
                 id, home_currency, theme, hourly_rate_minor, hours_enabled,
                 alerts_enabled, alert_email, timezone, updated_at,
-                glass_preset, glass_uniforms_json, glass_accent, radar_backdrop, text_scale,
-                quality_tier_override, ascii_mode, strict_offline, close_behavior,
-                start_with_windows, global_hotkey, quiet_hours_start, quiet_hours_end,
-                tutorial_step, auto_check_updates,
-                onboarding_step, payday_split_enabled, payday_day_a, payday_day_b,
-                still_using_prompts, privacy_frost
+                glass_preset, glass_uniforms_json, glass_accent, theme_mode, surface_style,
+                radar_backdrop, text_scale, quality_tier_override, ascii_mode, strict_offline,
+                close_behavior, start_with_windows, global_hotkey, quiet_hours_start, quiet_hours_end,
+                tutorial_step, auto_check_updates, onboarding_step,
+                payday_split_enabled, payday_day_a, payday_day_b, still_using_prompts, privacy_frost,
+                e2e_key_verified, sync_device_id, vault_folder_path, webdav_url, webdav_username,
+                last_sync_at_ms, support_url, settings_updated_at_ms
              ) VALUES (
                 1, ?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8,
-                ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18, ?19, ?20, ?21, ?22, ?23,
-                ?24, ?25, ?26, ?27, ?28, ?29
+                ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18, ?19, ?20, ?21, ?22, ?23, ?24, ?25,
+                ?26, ?27, ?28, ?29, ?30, ?31, ?32, ?33, ?34, ?35, ?36, ?37, ?38, ?39
              )
              ON CONFLICT(id) DO UPDATE SET
                 home_currency = excluded.home_currency,
@@ -422,6 +532,8 @@ impl SqliteRepo {
                 glass_preset = excluded.glass_preset,
                 glass_uniforms_json = excluded.glass_uniforms_json,
                 glass_accent = excluded.glass_accent,
+                theme_mode = excluded.theme_mode,
+                surface_style = excluded.surface_style,
                 radar_backdrop = excluded.radar_backdrop,
                 text_scale = excluded.text_scale,
                 quality_tier_override = excluded.quality_tier_override,
@@ -439,7 +551,15 @@ impl SqliteRepo {
                 payday_day_a = excluded.payday_day_a,
                 payday_day_b = excluded.payday_day_b,
                 still_using_prompts = excluded.still_using_prompts,
-                privacy_frost = excluded.privacy_frost",
+                privacy_frost = excluded.privacy_frost,
+                e2e_key_verified = excluded.e2e_key_verified,
+                sync_device_id = excluded.sync_device_id,
+                vault_folder_path = excluded.vault_folder_path,
+                webdav_url = excluded.webdav_url,
+                webdav_username = excluded.webdav_username,
+                last_sync_at_ms = excluded.last_sync_at_ms,
+                support_url = excluded.support_url,
+                settings_updated_at_ms = excluded.settings_updated_at_ms",
             params![
                 settings.synced.home_currency.as_str(),
                 settings.synced.theme.as_str(),
@@ -452,6 +572,8 @@ impl SqliteRepo {
                 settings.glass_preset.as_str(),
                 uniforms_json,
                 settings.glass_accent.as_str(),
+                settings.theme_mode.as_str(),
+                settings.surface_style.as_str(),
                 i64::from(settings.radar_backdrop),
                 settings.text_scale.as_str(),
                 settings.quality_tier_override.as_str(),
@@ -470,91 +592,133 @@ impl SqliteRepo {
                 i64::from(settings.payday_split.day_b),
                 i64::from(settings.still_using_prompts),
                 i64::from(settings.privacy_frost),
+                i64::from(settings.e2e_key_verified),
+                settings.sync_device_id,
+                settings.vault_folder_path,
+                settings.webdav_url,
+                settings.webdav_username,
+                settings.last_sync_at_ms,
+                settings.support_url,
+                effective_updated_ms,
             ],
         )?;
         Ok(())
     }
 
     pub fn load_user_settings(&self) -> Result<Option<UserSettings>, StorageError> {
+        #[allow(clippy::type_complexity)]
         let row = self
             .conn
             .query_row(
                 "SELECT home_currency, theme, hourly_rate_minor, hours_enabled,
                         alerts_enabled, alert_email, timezone, updated_at,
-                        glass_preset, glass_uniforms_json, glass_accent, radar_backdrop, text_scale,
-                        quality_tier_override, ascii_mode, strict_offline, close_behavior,
-                        start_with_windows, global_hotkey, quiet_hours_start, quiet_hours_end,
-                        tutorial_step, auto_check_updates,
-                        onboarding_step, payday_split_enabled, payday_day_a, payday_day_b,
-                        still_using_prompts, privacy_frost
+                        glass_preset, glass_uniforms_json, glass_accent, theme_mode, surface_style,
+                        radar_backdrop, text_scale, quality_tier_override, ascii_mode, strict_offline,
+                        close_behavior, start_with_windows, global_hotkey, quiet_hours_start, quiet_hours_end,
+                        tutorial_step, auto_check_updates, onboarding_step,
+                        payday_split_enabled, payday_day_a, payday_day_b, still_using_prompts, privacy_frost,
+                        e2e_key_verified, sync_device_id, vault_folder_path, webdav_url, webdav_username,
+                        last_sync_at_ms, support_url, settings_updated_at_ms
                  FROM user_settings WHERE id = 1",
                 [],
                 |r| {
                     Ok((
-                        r.get::<_, String>(0)?,
-                        r.get::<_, String>(1)?,
-                        r.get::<_, Option<i64>>(2)?,
-                        r.get::<_, i64>(3)?,
-                        r.get::<_, i64>(4)?,
-                        r.get::<_, Option<String>>(5)?,
-                        r.get::<_, String>(6)?,
-                        r.get::<_, String>(7)?,
-                        r.get::<_, String>(8)?,
-                        r.get::<_, String>(9)?,
-                        r.get::<_, String>(10)?,
-                        r.get::<_, i64>(11)?,
-                        r.get::<_, String>(12)?,
-                        r.get::<_, String>(13)?,
-                        r.get::<_, i64>(14)?,
-                        r.get::<_, i64>(15)?,
-                        r.get::<_, String>(16)?,
-                        r.get::<_, i64>(17)?,
-                        r.get::<_, String>(18)?,
-                        r.get::<_, Option<String>>(19)?,
-                        r.get::<_, Option<String>>(20)?,
-                        r.get::<_, String>(21)?,
-                        r.get::<_, i64>(22)?,
-                        r.get::<_, String>(23)?,
-                        r.get::<_, i64>(24)?,
-                        r.get::<_, i64>(25)?,
-                        r.get::<_, i64>(26)?,
-                        r.get::<_, i64>(27)?,
-                        r.get::<_, i64>(28)?,
+                        (
+                            r.get::<_, String>(0)?,
+                            r.get::<_, String>(1)?,
+                            r.get::<_, Option<i64>>(2)?,
+                            r.get::<_, i64>(3)?,
+                            r.get::<_, i64>(4)?,
+                            r.get::<_, Option<String>>(5)?,
+                            r.get::<_, String>(6)?,
+                            r.get::<_, String>(7)?,
+                            r.get::<_, String>(8)?,
+                            r.get::<_, String>(9)?,
+                            r.get::<_, String>(10)?,
+                            r.get::<_, String>(11)?,
+                            r.get::<_, String>(12)?,
+                        ),
+                        (
+                            r.get::<_, i64>(13)?,
+                            r.get::<_, String>(14)?,
+                            r.get::<_, String>(15)?,
+                            r.get::<_, i64>(16)?,
+                            r.get::<_, i64>(17)?,
+                            r.get::<_, String>(18)?,
+                            r.get::<_, i64>(19)?,
+                            r.get::<_, String>(20)?,
+                            r.get::<_, Option<String>>(21)?,
+                            r.get::<_, Option<String>>(22)?,
+                            r.get::<_, String>(23)?,
+                            r.get::<_, i64>(24)?,
+                            r.get::<_, String>(25)?,
+                        ),
+                        (
+                            r.get::<_, i64>(26)?,
+                            r.get::<_, i64>(27)?,
+                            r.get::<_, i64>(28)?,
+                            r.get::<_, i64>(29)?,
+                            r.get::<_, i64>(30)?,
+                            r.get::<_, i64>(31)?,
+                            r.get::<_, String>(32)?,
+                            r.get::<_, Option<String>>(33)?,
+                            r.get::<_, Option<String>>(34)?,
+                            r.get::<_, Option<String>>(35)?,
+                            r.get::<_, Option<i64>>(36)?,
+                            r.get::<_, Option<String>>(37)?,
+                            r.get::<_, i64>(38)?,
+                        ),
                     ))
                 },
             )
             .optional()?;
 
         let Some((
-            home_curr_s,
-            theme_s,
-            rate_opt,
-            hours_en,
-            alerts_en,
-            alert_email,
-            timezone,
-            updated_s,
-            preset_s,
-            uniforms_json,
-            accent_s,
-            radar_backdrop_i,
-            text_scale_s,
-            tier_s,
-            ascii_i,
-            offline_i,
-            close_s,
-            autostart_i,
-            hotkey,
-            qh_start,
-            qh_end,
-            tutorial_s,
-            auto_check_i,
-            onboarding_s,
-            payday_enabled_i,
-            payday_day_a_i,
-            payday_day_b_i,
-            still_using_i,
-            privacy_frost_i,
+            (
+                home_curr_s,
+                theme_s,
+                rate_opt,
+                hours_en,
+                alerts_en,
+                alert_email,
+                timezone,
+                updated_s,
+                preset_s,
+                uniforms_json,
+                accent_s,
+                theme_mode_s,
+                surface_style_s,
+            ),
+            (
+                radar_backdrop_i,
+                text_scale_s,
+                tier_s,
+                ascii_i,
+                offline_i,
+                close_s,
+                autostart_i,
+                hotkey,
+                qh_start,
+                qh_end,
+                tutorial_s,
+                auto_check_i,
+                onboarding_s,
+            ),
+            (
+                payday_enabled_i,
+                payday_day_a_i,
+                payday_day_b_i,
+                still_using_i,
+                privacy_frost_i,
+                e2e_verified_i,
+                sync_device_id,
+                vault_folder_path,
+                webdav_url,
+                webdav_username,
+                last_sync_at_ms,
+                support_url,
+                settings_updated_at_ms,
+            ),
         )) = row
         else {
             return Ok(None);
@@ -567,7 +731,7 @@ impl SqliteRepo {
 
         let home_currency =
             IsoCurrencyCode::parse(&home_curr_s).map_err(|e| map_err(e.to_string()))?;
-        let theme = ThemeMode::parse(&theme_s)
+        let theme = LegacyThemeWire::parse(&theme_s)
             .ok_or_else(|| map_err(format!("invalid theme: {theme_s}")))?;
         let hourly_rate_minor = rate_opt
             .map(PositiveHourlyRateMinor::new)
@@ -593,6 +757,10 @@ impl SqliteRepo {
         let glass_uniforms: GlassUniformConfig = serde_json::from_str(&uniforms_json)?;
         let glass_accent = GlassAccentId::parse(&accent_s)
             .ok_or_else(|| map_err(format!("invalid glass accent: {accent_s}")))?;
+        let theme_mode = ThemeMode::parse(&theme_mode_s)
+            .ok_or_else(|| map_err(format!("invalid theme_mode: {theme_mode_s}")))?;
+        let surface_style = SurfaceStyle::parse(&surface_style_s)
+            .ok_or_else(|| map_err(format!("invalid surface_style: {surface_style_s}")))?;
         let text_scale = TextScale::parse(&text_scale_s)
             .ok_or_else(|| map_err(format!("invalid text scale: {text_scale_s}")))?;
         let quality_tier_override = QualityTierOverride::parse(&tier_s)
@@ -616,6 +784,12 @@ impl SqliteRepo {
             .validate()
             .map_err(|e| map_err(e.to_string()))?;
 
+        let effective_updated_ms = if settings_updated_at_ms > 0 {
+            settings_updated_at_ms
+        } else {
+            updated_at.as_utc().timestamp_millis()
+        };
+
         Ok(Some(UserSettings {
             synced: SyncedUserSettings {
                 home_currency,
@@ -630,6 +804,8 @@ impl SqliteRepo {
             glass_preset,
             glass_uniforms,
             glass_accent,
+            theme_mode,
+            surface_style,
             radar_backdrop: radar_backdrop_i != 0,
             text_scale,
             quality_tier_override,
@@ -646,7 +822,201 @@ impl SqliteRepo {
             payday_split,
             still_using_prompts: still_using_i != 0,
             privacy_frost: privacy_frost_i != 0,
+            e2e_key_verified: e2e_verified_i != 0,
+            sync_device_id,
+            vault_folder_path,
+            webdav_url,
+            webdav_username,
+            last_sync_at_ms,
+            support_url,
+            settings_updated_at_ms: effective_updated_ms,
         }))
+    }
+
+    pub fn apply_vault_merge_tx(
+        &mut self,
+        records: &[SyncRecordRow],
+        settings: &UserSettings,
+    ) -> Result<(), StorageError> {
+        let tx = self.conn.transaction()?;
+        {
+            let mut stmt = tx.prepare(
+                "INSERT INTO subscriptions (
+                    id, name, service_slug, category, amount_minor, currency_code,
+                    cycle_json, status_json, cancel_url, cancel_steps_hint, notes,
+                    brand_color, created_at, updated_at, deleted_at,
+                    updated_at_ms, deleted_at_ms, sync_device_id
+                 ) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18)
+                 ON CONFLICT(id) DO UPDATE SET
+                    name = excluded.name,
+                    service_slug = excluded.service_slug,
+                    category = excluded.category,
+                    amount_minor = excluded.amount_minor,
+                    currency_code = excluded.currency_code,
+                    cycle_json = excluded.cycle_json,
+                    status_json = excluded.status_json,
+                    cancel_url = excluded.cancel_url,
+                    cancel_steps_hint = excluded.cancel_steps_hint,
+                    notes = excluded.notes,
+                    brand_color = excluded.brand_color,
+                    updated_at = excluded.updated_at,
+                    deleted_at = excluded.deleted_at,
+                    updated_at_ms = excluded.updated_at_ms,
+                    deleted_at_ms = excluded.deleted_at_ms,
+                    sync_device_id = excluded.sync_device_id",
+            )?;
+            for (sub, updated_ms, deleted_ms, device_id) in records {
+                sub.cycle
+                    .validate()
+                    .map_err(|e| StorageError::InvalidDomain(e.to_string()))?;
+                let cycle_json = serde_json::to_string(&sub.cycle)?;
+                let status_json = serde_json::to_string(&sub.status)?;
+                stmt.execute(params![
+                    sub.id.to_string(),
+                    sub.name.trim(),
+                    sub.service_slug.as_ref().map(|s| s.as_str()),
+                    sub.category.as_str(),
+                    sub.amount_minor.get(),
+                    sub.currency_code.as_str(),
+                    cycle_json,
+                    status_json,
+                    sub.cancel_url.as_ref().map(|u| u.as_str()),
+                    sub.cancel_steps_hint.as_deref(),
+                    sub.notes,
+                    sub.brand_color.to_hex(),
+                    sub.created_at.to_rfc3339_utc(),
+                    sub.updated_at.to_rfc3339_utc(),
+                    sub.deleted_at.map(|d| d.to_rfc3339_utc()),
+                    updated_ms,
+                    deleted_ms,
+                    device_id,
+                ])?;
+            }
+        }
+        Self::save_user_settings_on_conn(&tx, settings)?;
+        tx.commit()?;
+        Ok(())
+    }
+
+    fn save_user_settings_on_conn(
+        conn: &Connection,
+        settings: &UserSettings,
+    ) -> Result<(), StorageError> {
+        let uniforms_json = serde_json::to_string(&settings.glass_uniforms)?;
+        let hours_enabled: i64 = i64::from(settings.synced.hours_of_work.enabled);
+        let hourly_rate_minor = settings
+            .synced
+            .hours_of_work
+            .hourly_rate_minor
+            .map(|r| r.get());
+        let alerts_enabled: i64 = i64::from(settings.synced.alerts.is_enabled());
+        let alert_email = settings.synced.alerts.email().map(ToString::to_string);
+        let timezone = settings.synced.alerts.timezone().to_string();
+        let effective_updated_ms = if settings.settings_updated_at_ms > 0 {
+            settings.settings_updated_at_ms
+        } else {
+            settings.synced.updated_at.as_utc().timestamp_millis()
+        };
+
+        conn.execute(
+            "INSERT INTO user_settings (
+                id, home_currency, theme, hourly_rate_minor, hours_enabled,
+                alerts_enabled, alert_email, timezone, updated_at,
+                glass_preset, glass_uniforms_json, glass_accent, theme_mode, surface_style,
+                radar_backdrop, text_scale, quality_tier_override, ascii_mode, strict_offline,
+                close_behavior, start_with_windows, global_hotkey, quiet_hours_start, quiet_hours_end,
+                tutorial_step, auto_check_updates, onboarding_step,
+                payday_split_enabled, payday_day_a, payday_day_b, still_using_prompts, privacy_frost,
+                e2e_key_verified, sync_device_id, vault_folder_path, webdav_url, webdav_username,
+                last_sync_at_ms, support_url, settings_updated_at_ms
+             ) VALUES (
+                1, ?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8,
+                ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18, ?19, ?20, ?21, ?22, ?23, ?24, ?25,
+                ?26, ?27, ?28, ?29, ?30, ?31, ?32, ?33, ?34, ?35, ?36, ?37, ?38, ?39
+             )
+             ON CONFLICT(id) DO UPDATE SET
+                home_currency = excluded.home_currency,
+                theme = excluded.theme,
+                hourly_rate_minor = excluded.hourly_rate_minor,
+                hours_enabled = excluded.hours_enabled,
+                alerts_enabled = excluded.alerts_enabled,
+                alert_email = excluded.alert_email,
+                timezone = excluded.timezone,
+                updated_at = excluded.updated_at,
+                glass_preset = excluded.glass_preset,
+                glass_uniforms_json = excluded.glass_uniforms_json,
+                glass_accent = excluded.glass_accent,
+                theme_mode = excluded.theme_mode,
+                surface_style = excluded.surface_style,
+                radar_backdrop = excluded.radar_backdrop,
+                text_scale = excluded.text_scale,
+                quality_tier_override = excluded.quality_tier_override,
+                ascii_mode = excluded.ascii_mode,
+                strict_offline = excluded.strict_offline,
+                close_behavior = excluded.close_behavior,
+                start_with_windows = excluded.start_with_windows,
+                global_hotkey = excluded.global_hotkey,
+                quiet_hours_start = excluded.quiet_hours_start,
+                quiet_hours_end = excluded.quiet_hours_end,
+                tutorial_step = excluded.tutorial_step,
+                auto_check_updates = excluded.auto_check_updates,
+                onboarding_step = excluded.onboarding_step,
+                payday_split_enabled = excluded.payday_split_enabled,
+                payday_day_a = excluded.payday_day_a,
+                payday_day_b = excluded.payday_day_b,
+                still_using_prompts = excluded.still_using_prompts,
+                privacy_frost = excluded.privacy_frost,
+                e2e_key_verified = excluded.e2e_key_verified,
+                sync_device_id = excluded.sync_device_id,
+                vault_folder_path = excluded.vault_folder_path,
+                webdav_url = excluded.webdav_url,
+                webdav_username = excluded.webdav_username,
+                last_sync_at_ms = excluded.last_sync_at_ms,
+                support_url = excluded.support_url,
+                settings_updated_at_ms = excluded.settings_updated_at_ms",
+            params![
+                settings.synced.home_currency.as_str(),
+                settings.synced.theme.as_str(),
+                hourly_rate_minor,
+                hours_enabled,
+                alerts_enabled,
+                alert_email,
+                timezone,
+                settings.synced.updated_at.to_rfc3339_utc(),
+                settings.glass_preset.as_str(),
+                uniforms_json,
+                settings.glass_accent.as_str(),
+                settings.theme_mode.as_str(),
+                settings.surface_style.as_str(),
+                i64::from(settings.radar_backdrop),
+                settings.text_scale.as_str(),
+                settings.quality_tier_override.as_str(),
+                i64::from(settings.ascii_mode),
+                i64::from(settings.strict_offline),
+                settings.close_behavior.as_str(),
+                i64::from(settings.start_with_windows),
+                settings.global_hotkey,
+                settings.quiet_hours_start,
+                settings.quiet_hours_end,
+                settings.tutorial_step.as_str(),
+                i64::from(settings.auto_check_updates),
+                settings.onboarding_step.as_str(),
+                i64::from(settings.payday_split.enabled),
+                i64::from(settings.payday_split.day_a),
+                i64::from(settings.payday_split.day_b),
+                i64::from(settings.still_using_prompts),
+                i64::from(settings.privacy_frost),
+                i64::from(settings.e2e_key_verified),
+                settings.sync_device_id,
+                settings.vault_folder_path,
+                settings.webdav_url,
+                settings.webdav_username,
+                settings.last_sync_at_ms,
+                settings.support_url,
+                effective_updated_ms,
+            ],
+        )?;
+        Ok(())
     }
 
     pub fn load_alert_acks(&self, channel: &str) -> Result<AckLookup, StorageError> {
