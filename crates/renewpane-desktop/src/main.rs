@@ -32,8 +32,8 @@ fn run_smoke_test() -> Result<(), String> {
     let ver = repo
         .schema_version()
         .map_err(|e| format!("schema_version failed: {e}"))?;
-    if ver < 1 {
-        return Err(format!("unexpected schema version: {ver}"));
+    if ver < 5 {
+        return Err(format!("unexpected schema version (expected >= 5): {ver}"));
     }
     let catalog = CatalogRegistry::embedded();
     if catalog.services().len() < 80

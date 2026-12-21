@@ -30,7 +30,10 @@ pub fn view_mini_radar<'a>(
     let home = settings.synced.home_currency;
     let monthly = compute_committed_monthly_total_minor(subs, home, fx);
 
-    let total_str = if settings.synced.hours_of_work.enabled {
+    let frost = settings.privacy_frost;
+    let total_str = if frost {
+        "••••".to_string()
+    } else if settings.synced.hours_of_work.enabled {
         if let Some(rate) = settings.synced.hours_of_work.hourly_rate_minor {
             format_hours_of_work(to_hours_of_work(monthly, rate), HoursUnit::Month)
         } else {
@@ -112,10 +115,14 @@ pub fn view_mini_radar<'a>(
                     .font(font_medium())
                     .color(theme.muted_ink)
             } else {
-                text(format_minor_amount(converted, home))
-                    .size(theme.scale_font(13.0))
-                    .font(font_medium())
-                    .color(theme.primary_ink)
+                text(if frost {
+                    "••••".to_string()
+                } else {
+                    format_minor_amount(converted, home)
+                })
+                .size(theme.scale_font(13.0))
+                .font(font_medium())
+                .color(theme.primary_ink)
             };
             let mut meta_row = row![].spacing(8).align_y(Alignment::Center);
             if let BillingCycle::Trial { auto_renews, .. } = occ.subscription.cycle {

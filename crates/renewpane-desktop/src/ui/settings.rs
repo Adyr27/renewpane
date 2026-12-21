@@ -7,14 +7,17 @@ use iced::{Alignment, Border, Element, Length, Padding};
 use renewpane_core::catalog::services::{CatalogRegistry, CatalogSource};
 use renewpane_core::domain::ids::IsoDate;
 use renewpane_core::domain::settings::{
-    AppCloseBehavior, GlassAccentId, GlassPresetId, TextScale, UserSettings,
+    AppCloseBehavior, GlassAccentId, SurfaceStyle, TextScale, ThemeMode, UserSettings,
+    DEFAULT_SUPPORT_URL,
 };
 use renewpane_core::fx::currencies::CURRENCIES;
 use renewpane_core::fx::staleness::FxStalenessState;
 
 use crate::glass::uniforms::GlassElevation;
 use crate::message::{Message, SettingsTab};
-use crate::theme::palette::{hex_to_color, with_alpha, AMBER, GRAPHITE_950, PAPER, SLATE};
+use crate::theme::palette::{
+    hex_to_color, with_alpha, AMBER, CRIMSON, GRAPHITE, GRAPHITE_950, SAGE, SLATE,
+};
 use crate::theme::presets::ResolvedTheme;
 use crate::ui::gliding_capsule::{gliding_item_button_style, GlidingCapsuleGroup};
 use crate::ui::update_banner::UpdateUiState;
@@ -22,8 +25,53 @@ use crate::ui::{
     chevron_svg, eclipse_fold_svg, font_medium, font_semibold, glass_card,
     glass_pick_list_menu_style, glass_pick_list_style, glass_text_input_style, pill_button_style,
     segmented_well_style, slider_style, slim_scrollable_style, slim_vertical_direction,
-    toggler_style, ChevronDir,
+    toggler_style, ui_icon_svg, ChevronDir, UiIconKind,
 };
+
+#[derive(Debug, Clone)]
+pub struct SyncUiState {
+    pub has_saved_key: bool,
+    pub revealed_words: Option<Vec<String>>,
+    pub pending_words: Option<Vec<String>>,
+    pub verify_indices: [usize; 3],
+    pub verify_inputs: [String; 3],
+    pub restore_input: String,
+    pub wifi_host_qr_handle: Option<iced::widget::svg::Handle>,
+    pub wifi_host_uri: Option<String>,
+    pub wifi_host_status: String,
+    pub wifi_host_addr: Option<String>,
+    pub wifi_join_uri: String,
+    pub webdav_url: String,
+    pub webdav_username: String,
+    pub webdav_password: String,
+    pub webdav_syncing: bool,
+    pub status_msg: Option<String>,
+    pub error_msg: Option<String>,
+}
+
+impl Default for SyncUiState {
+    fn default() -> Self {
+        Self {
+            has_saved_key: false,
+            revealed_words: None,
+            pending_words: None,
+            verify_indices: [1, 8, 16],
+            verify_inputs: [String::new(), String::new(), String::new()],
+            restore_input: String::new(),
+            wifi_host_qr_handle: None,
+            wifi_host_uri: None,
+            wifi_host_status: String::new(),
+            wifi_host_addr: None,
+            wifi_join_uri: String::new(),
+            webdav_url: String::new(),
+            webdav_username: String::new(),
+            webdav_password: String::new(),
+            webdav_syncing: false,
+            status_msg: None,
+            error_msg: None,
+        }
+    }
+}
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct QuietTimeOption {
@@ -110,6 +158,7 @@ pub fn view_settings<'a>(
     catalog_refresh_state: &'a CatalogRefreshUiState,
     update_state: &'a UpdateUiState,
     has_active_samples: bool,
+    sync_ui: &'a SyncUiState,
 ) -> Element<'a, Message> {
     let tabs: [(SettingsTab, &'static str); 3] = [
         (SettingsTab::General, "General"),
@@ -262,6 +311,7 @@ pub fn view_settings<'a>(
             fx_staleness,
             catalog,
             catalog_refresh_state,
+            sync_ui,
         ),
     };
 
@@ -361,8 +411,8 @@ fn view_general_tab<'a>(
                     .align_x(iced::alignment::Horizontal::Center),
             )
             .width(Length::Fill)
-            .height(Length::Fixed(40.0))
-            .padding([8, 8]);
+            .height(Length::Fixed(34.0))
+            .padding([6, 8]);
             let btn = if active {
                 btn.style(theme.active_pill_style(ctrl_r))
             } else {
@@ -602,7 +652,7 @@ fn view_general_tab<'a>(
         ]
         .align_y(Alignment::Center),
     ]
-    .spacing(14);
+    .spacing(10);
 
     if has_active_samples {
         everyday_section = everyday_section.push(
@@ -834,8 +884,70 @@ fn view_general_tab<'a>(
         adv_col = adv_col.push(adv_body);
     }
 
-    column![currency_section, everyday_section, adv_col]
-        .spacing(20)
+    let support_url = settings.support_url.as_deref().or(DEFAULT_SUPPORT_URL);
+    let support_action: Element<'a, Message> = if let Some(_url) = support_url {
+        let btn = button(
+            text(if settings.strict_offline {
+                "Offline"
+            } else {
+                "Support"
+            })
+            .size(theme.scale_font(13.0))
+            .font(font_medium())
+            .color(if settings.strict_offline {
+                theme.muted_ink
+            } else {
+                theme.primary_ink
+            }),
+        )
+        .height(Length::Fixed(34.0))
+        .padding([6, 14])
+        .style(pill_button_style(
+            theme.recessed_well,
+            if settings.strict_offline {
+                theme.muted_ink
+            } else {
+                theme.primary_ink
+            },
+            ctrl_r,
+        ));
+        if settings.strict_offline {
+            btn.into()
+        } else {
+            btn.on_press(Message::OpenSupportUrl).into()
+        }
+    } else {
+        text("Tip link coming soon")
+            .size(theme.scale_font(13.0))
+            .color(theme.muted_ink)
+            .into()
+    };
+
+    let support_footer = container(
+        row![
+            ui_icon_svg(UiIconKind::Heart, theme.muted_ink, 18.0),
+            column![
+                text("Support Renewpane")
+                    .size(theme.scale_font(15.0))
+                    .font(font_medium())
+                    .color(theme.primary_ink),
+                text("Free forever, AGPLv3 open source. Voluntary tips help keep it going.")
+                    .size(theme.scale_font(13.0))
+                    .color(theme.muted_ink),
+            ]
+            .spacing(2)
+            .width(Length::Fill),
+            support_action,
+        ]
+        .spacing(10)
+        .align_y(Alignment::Center),
+    )
+    .padding(12)
+    .width(Length::Fill)
+    .style(segmented_well_style(theme, well_r));
+
+    column![currency_section, everyday_section, adv_col, support_footer]
+        .spacing(12)
         .into()
 }
 
@@ -851,11 +963,7 @@ fn view_appearance_tab<'a>(
     let modal_r = theme.modal_radius();
 
     // 1. Live Glass Preview (ZERO middots!)
-    let summary_chip_text = format!(
-        "{} ({})",
-        settings.glass_preset.spec().label,
-        settings.glass_accent.label()
-    );
+    let summary_chip_text = format!("{} ({})", theme.spec.label, settings.glass_accent.label());
     let summary_chip = container(
         text(summary_chip_text)
             .size(theme.scale_font(13.0))
@@ -1021,19 +1129,92 @@ fn view_appearance_tab<'a>(
     .width(Length::Fill)
     .height(Length::Fixed(preview_h));
 
-    // 2. 4 Surface Themes
-    let presets = GlassPresetId::all();
-    let preset_idx = presets
+    // 2. Mode (Light | Dark | System) + Surface (Liquid Glass | Clean Matte)
+    let modes = ThemeMode::all();
+    let mode_idx = modes
         .iter()
-        .position(|p| *p == settings.glass_preset)
-        .unwrap_or(0);
-    let mut preset_row = row![].spacing(4);
-    for preset in presets {
-        let active = settings.glass_preset == preset;
-        let label = preset.spec().label;
-        preset_row = preset_row.push(
+        .position(|m| *m == settings.theme_mode)
+        .unwrap_or(1);
+    let mut mode_row = row![].spacing(4);
+    for mode in modes {
+        let active = settings.theme_mode == mode;
+        let icon = match mode {
+            ThemeMode::Light => Some(UiIconKind::Sun),
+            ThemeMode::Dark => Some(UiIconKind::Moon),
+            ThemeMode::System => None,
+        };
+        let label_content: Element<'a, Message> = if let Some(kind) = icon {
+            row![
+                ui_icon_svg(
+                    kind,
+                    if active {
+                        theme.capsule_text()
+                    } else {
+                        theme.muted_ink
+                    },
+                    14.0,
+                ),
+                text(mode.label())
+                    .size(theme.scale_font(13.0))
+                    .font(if active {
+                        font_semibold()
+                    } else {
+                        font_medium()
+                    }),
+            ]
+            .spacing(6)
+            .align_y(Alignment::Center)
+            .into()
+        } else {
+            text(mode.label())
+                .size(theme.scale_font(13.0))
+                .font(if active {
+                    font_semibold()
+                } else {
+                    font_medium()
+                })
+                .into()
+        };
+        mode_row = mode_row.push(
             button(
-                text(label)
+                container(label_content)
+                    .width(Length::Fill)
+                    .center_x(Length::Fill),
+            )
+            .width(Length::Fill)
+            .padding([7, 8])
+            .style(gliding_item_button_style(
+                if active {
+                    theme.capsule_text()
+                } else {
+                    theme.muted_ink
+                },
+                theme.primary_ink,
+            ))
+            .on_press(Message::SelectThemeMode(mode)),
+        );
+    }
+    let mode_group = container(
+        GlidingCapsuleGroup::new(mode_row, theme.capsule_style(ctrl_r))
+            .active(Some(mode_idx))
+            .capsule_radius(Some(ctrl_r))
+            .reduced_motion(reduced_motion),
+    )
+    .width(Length::Fill)
+    .padding(4)
+    .style(segmented_well_style(theme, well_r));
+
+    let surfaces = SurfaceStyle::all();
+    let surface_idx = surfaces
+        .iter()
+        .position(|s| *s == settings.surface_style)
+        .unwrap_or(0);
+    let mut surface_row = row![].spacing(4);
+    for surface in surfaces {
+        let active = settings.surface_style == surface;
+        surface_row = surface_row.push(
+            button(
+                text(surface.label())
                     .size(theme.scale_font(13.0))
                     .font(if active {
                         font_semibold()
@@ -1044,7 +1225,7 @@ fn view_appearance_tab<'a>(
                     .align_x(iced::alignment::Horizontal::Center),
             )
             .width(Length::Fill)
-            .padding([6, 6])
+            .padding([7, 8])
             .style(gliding_item_button_style(
                 if active {
                     theme.capsule_text()
@@ -1053,12 +1234,12 @@ fn view_appearance_tab<'a>(
                 },
                 theme.primary_ink,
             ))
-            .on_press(Message::SelectPreset(preset)),
+            .on_press(Message::SelectSurfaceStyle(surface)),
         );
     }
-    let preset_group = container(
-        GlidingCapsuleGroup::new(preset_row, theme.capsule_style(ctrl_r))
-            .active(Some(preset_idx))
+    let surface_group = container(
+        GlidingCapsuleGroup::new(surface_row, theme.capsule_style(ctrl_r))
+            .active(Some(surface_idx))
             .capsule_radius(Some(ctrl_r))
             .reduced_motion(reduced_motion),
     )
@@ -1066,7 +1247,7 @@ fn view_appearance_tab<'a>(
     .padding(4)
     .style(segmented_well_style(theme, well_r));
 
-    // 3. 5 Glass Accents
+    // 3. 5 Translucent Glass Accents
     let accents = GlassAccentId::all();
     let accent_idx = accents
         .iter()
@@ -1075,16 +1256,31 @@ fn view_appearance_tab<'a>(
     let mut accent_row = row![].spacing(4);
     for accent in accents {
         let active = settings.glass_accent == accent;
-        let dot_col = match accent.hex() {
-            Some(hex) => hex_to_color(hex),
-            None => with_alpha(theme.primary_ink, 0.55),
+        let (dot_bg, dot_border) = match accent.hex() {
+            Some(hex) => {
+                let c = hex_to_color(hex);
+                (with_alpha(c, 0.52), with_alpha(c, 0.90))
+            }
+            None => {
+                if theme.spec.is_light {
+                    (
+                        with_alpha(iced::Color::WHITE, 0.80),
+                        with_alpha(GRAPHITE, 0.36),
+                    )
+                } else {
+                    (
+                        with_alpha(iced::Color::WHITE, 0.16),
+                        with_alpha(iced::Color::WHITE, 0.45),
+                    )
+                }
+            }
         };
-        let dot = container(Space::with_width(10).height(10)).style(move |_| container::Style {
-            background: Some(dot_col.into()),
+        let dot = container(Space::with_width(12).height(12)).style(move |_| container::Style {
+            background: Some(dot_bg.into()),
             border: Border {
-                color: with_alpha(PAPER, 0.35),
-                width: 1.0,
-                radius: 5.0.into(),
+                color: dot_border,
+                width: 1.5,
+                radius: 6.0.into(),
             },
             ..Default::default()
         });
@@ -1158,38 +1354,19 @@ fn view_appearance_tab<'a>(
     };
 
     let depth_pct = ((cfg.ior - 1.0) / 0.55 * 100.0).clamp(0.0, 100.0).round();
+    let is_clean_matte = settings.surface_style == SurfaceStyle::CleanMatte;
 
-    column![
-        preview_showcase,
-        column![section_heading(theme, "Surface Theme"), preset_group].spacing(4),
-        column![section_heading(theme, "Glass Accent"), accent_group].spacing(4),
-        column![
-            section_heading(theme, "Backdrop & Highlight"),
-            row![
-                text("Radar Backdrop")
-                    .size(theme.scale_font(16.0))
-                    .color(theme.primary_ink),
-                Space::with_width(Length::Fill),
-                toggler(settings.radar_backdrop)
-                    .spacing(0.0)
-                    .style(toggler_style(theme))
-                    .on_toggle(Message::ToggleRadarBackdrop),
-            ]
-            .align_y(Alignment::Center),
-            row![
-                text("Cursor Glow")
-                    .size(theme.scale_font(16.0))
-                    .color(theme.primary_ink),
-                Space::with_width(Length::Fill),
-                toggler(cfg.cursor_track)
-                    .spacing(0.0)
-                    .style(toggler_style(theme))
-                    .on_toggle(Message::ToggleCursorTrack),
-            ]
-            .align_y(Alignment::Center),
-        ]
-        .spacing(5),
-        Space::with_height(6),
+    let glass_material_section: Element<'a, Message> = if is_clean_matte {
+        container(
+            text("Clean Matte uses crisp solid surfaces with zero blur. Switch to Liquid Glass to tune glass material.")
+                .size(theme.scale_font(14.0))
+                .color(theme.muted_ink),
+        )
+        .padding([12, 14])
+        .width(Length::Fill)
+        .style(segmented_well_style(theme, well_r))
+        .into()
+    } else {
         column![
             section_heading(theme, "Glass Material"),
             slider_row(
@@ -1233,11 +1410,54 @@ fn view_appearance_tab<'a>(
                 Message::SetIor,
             ),
         ]
-        .spacing(3),
+        .spacing(3)
+        .into()
+    };
+
+    column![
+        preview_showcase,
+        row![
+            column![section_heading(theme, "Mode"), mode_group]
+                .spacing(4)
+                .width(Length::FillPortion(3)),
+            column![section_heading(theme, "Surface"), surface_group]
+                .spacing(4)
+                .width(Length::FillPortion(2)),
+        ]
+        .spacing(10),
+        column![section_heading(theme, "Glass Accent"), accent_group].spacing(4),
+        column![
+            section_heading(theme, "Backdrop & Highlight"),
+            row![
+                text("Radar Backdrop")
+                    .size(theme.scale_font(16.0))
+                    .color(theme.primary_ink),
+                Space::with_width(Length::Fill),
+                toggler(settings.radar_backdrop)
+                    .spacing(0.0)
+                    .style(toggler_style(theme))
+                    .on_toggle(Message::ToggleRadarBackdrop),
+            ]
+            .align_y(Alignment::Center),
+            row![
+                text("Cursor Glow")
+                    .size(theme.scale_font(16.0))
+                    .color(theme.primary_ink),
+                Space::with_width(Length::Fill),
+                toggler(cfg.cursor_track)
+                    .spacing(0.0)
+                    .style(toggler_style(theme))
+                    .on_toggle(Message::ToggleCursorTrack),
+            ]
+            .align_y(Alignment::Center),
+        ]
+        .spacing(5),
+        Space::with_height(4),
+        glass_material_section,
         row![
             Space::with_width(Length::Fill),
             button(
-                text("Reset Preset")
+                text("Reset Defaults")
                     .size(theme.scale_font(14.0))
                     .font(font_medium())
                     .color(theme.primary_ink)
@@ -1252,7 +1472,7 @@ fn view_appearance_tab<'a>(
             .on_press(Message::ResetActivePreset),
         ],
     ]
-    .spacing(6)
+    .spacing(8)
     .into()
 }
 
@@ -1262,8 +1482,12 @@ fn view_backup_tab<'a>(
     fx_staleness: &FxStalenessState,
     catalog: &'a CatalogRegistry,
     catalog_refresh_state: &'a CatalogRefreshUiState,
+    sync_ui: &'a SyncUiState,
 ) -> Element<'a, Message> {
     let ctrl_r = theme.control_radius();
+    let well_r = theme.well_radius();
+    let small_r = (ctrl_r * 0.75).round();
+
     let fx_label = match fx_staleness {
         FxStalenessState::Fresh { age_hours } => {
             format!("Exchange rates: updated {age_hours}h ago")
@@ -1335,8 +1559,8 @@ fn view_backup_tab<'a>(
             theme.primary_ink
         }),
     )
-    .height(Length::Fixed(42.0))
-    .padding([9, 16])
+    .height(Length::Fixed(40.0))
+    .padding([8, 16])
     .style(pill_button_style(
         if refresh_disabled {
             with_alpha(theme.recessed_well, 0.45)
@@ -1357,21 +1581,632 @@ fn view_backup_tab<'a>(
         refresh_btn.on_press(Message::RefreshCatalogAndRates)
     };
 
+    // === Sync & Encryption Card (Free E2E, zero accounts, Windows Credential Manager) ===
+    let mut sync_card_body = column![
+        row![
+            ui_icon_svg(UiIconKind::Lock, theme.primary_ink, 17.0),
+            text("Sync & Encryption")
+                .size(theme.scale_font(16.0))
+                .font(font_semibold())
+                .color(theme.primary_ink),
+            Space::with_width(Length::Fill),
+            container(
+                text(if sync_ui.has_saved_key {
+                    "Key saved"
+                } else {
+                    "No key yet"
+                })
+                .size(theme.scale_font(12.0))
+                .font(font_semibold())
+                .color(if sync_ui.has_saved_key {
+                    GRAPHITE_950
+                } else {
+                    theme.muted_ink
+                }),
+            )
+            .padding([2, 8])
+            .style({
+                let bg = if sync_ui.has_saved_key {
+                    SAGE
+                } else {
+                    with_alpha(SLATE, 0.25)
+                };
+                move |_| container::Style {
+                    background: Some(bg.into()),
+                    border: Border {
+                        radius: 6.0.into(),
+                        ..Default::default()
+                    },
+                    ..Default::default()
+                }
+            }),
+        ]
+        .spacing(8)
+        .align_y(Alignment::Center),
+        text("Free forever with zero accounts. Your 24-word recovery key stays only in Windows Credential Manager.")
+            .size(theme.scale_font(13.0))
+            .color(theme.muted_ink),
+    ]
+    .spacing(10);
+
+    if let Some(msg) = &sync_ui.status_msg {
+        sync_card_body = sync_card_body.push(
+            container(
+                text(msg)
+                    .size(theme.scale_font(13.0))
+                    .color(theme.primary_ink),
+            )
+            .padding([6, 10])
+            .width(Length::Fill)
+            .style(move |_| container::Style {
+                background: Some(with_alpha(SAGE, 0.20).into()),
+                border: Border {
+                    color: SAGE,
+                    width: 1.0,
+                    radius: small_r.into(),
+                },
+                ..Default::default()
+            }),
+        );
+    }
+
+    if let Some(err) = &sync_ui.error_msg {
+        sync_card_body = sync_card_body.push(
+            container(
+                text(err)
+                    .size(theme.scale_font(13.0))
+                    .color(theme.primary_ink),
+            )
+            .padding([6, 10])
+            .width(Length::Fill)
+            .style(move |_| container::Style {
+                background: Some(with_alpha(CRIMSON, 0.18).into()),
+                border: Border {
+                    color: CRIMSON,
+                    width: 1.0,
+                    radius: small_r.into(),
+                },
+                ..Default::default()
+            }),
+        );
+    }
+
+    // 1. Recovery Key setup / verification / reveal
+    let key_section: Element<'a, Message> = if let Some(words) = &sync_ui.pending_words {
+        let mut word_grid = column![].spacing(4);
+        for (chunk_i, chunk) in words.chunks(4).enumerate() {
+            let mut r = row![].spacing(6);
+            for (j, w) in chunk.iter().enumerate() {
+                let num = chunk_i * 4 + j + 1;
+                r = r.push(
+                    container(
+                        text(format!("{num}. {w}"))
+                            .size(theme.scale_font(12.0))
+                            .font(font_medium())
+                            .color(theme.primary_ink),
+                    )
+                    .padding([4, 8])
+                    .width(Length::Fill)
+                    .style(move |_| container::Style {
+                        background: Some(with_alpha(SLATE, 0.16).into()),
+                        border: Border {
+                            radius: small_r.into(),
+                            ..Default::default()
+                        },
+                        ..Default::default()
+                    }),
+                );
+            }
+            word_grid = word_grid.push(r);
+        }
+
+        let mut verify_row = row![].spacing(8);
+        for (slot, &word_idx) in sync_ui.verify_indices.iter().enumerate() {
+            let ph = format!("Word #{word_idx}");
+            verify_row = verify_row.push(
+                text_input(&ph, &sync_ui.verify_inputs[slot])
+                    .on_input(move |v| Message::SyncVerifyWordChanged(slot, v))
+                    .size(theme.scale_font(13.0))
+                    .padding([6, 10])
+                    .width(Length::Fill)
+                    .style(glass_text_input_style(theme)),
+            );
+        }
+
+        column![
+            text("Write down these 24 words. If you lose this key, nobody can recover your encrypted backup.")
+                .size(theme.scale_font(13.0))
+                .color(AMBER),
+            word_grid,
+            text(format!(
+                "Type words #{}, #{}, and #{} to confirm you saved them:",
+                sync_ui.verify_indices[0], sync_ui.verify_indices[1], sync_ui.verify_indices[2]
+            ))
+            .size(theme.scale_font(13.0))
+            .color(theme.primary_ink),
+            verify_row,
+            row![
+                button(
+                    text("Cancel")
+                        .size(theme.scale_font(13.0))
+                        .color(theme.primary_ink),
+                )
+                .padding([6, 12])
+                .style(pill_button_style(
+                    theme.recessed_well,
+                    theme.primary_ink,
+                    ctrl_r
+                ))
+                .on_press(Message::SyncCancelKeySetup),
+                Space::with_width(Length::Fill),
+                button(
+                    text("Verify & Save Key")
+                        .size(theme.scale_font(13.0))
+                        .font(font_semibold())
+                        .color(theme.primary_cta_text()),
+                )
+                .padding([6, 14])
+                .style(theme.primary_cta_style(ctrl_r))
+                .on_press(Message::SyncConfirmVerifyWords),
+            ],
+        ]
+        .spacing(8)
+        .into()
+    } else if sync_ui.has_saved_key {
+        let mut col = column![row![
+            ui_icon_svg(UiIconKind::Key, theme.muted_ink, 15.0),
+            text("24-word recovery key stored securely")
+                .size(theme.scale_font(14.0))
+                .color(theme.primary_ink)
+                .width(Length::Fill),
+            button(
+                text(if sync_ui.revealed_words.is_some() {
+                    "Hide words"
+                } else {
+                    "Show words"
+                })
+                .size(theme.scale_font(13.0))
+                .color(theme.primary_ink),
+            )
+            .padding([5, 10])
+            .style(pill_button_style(
+                theme.recessed_well,
+                theme.primary_ink,
+                small_r
+            ))
+            .on_press(Message::SyncRevealKeyToggle),
+            button(text("Remove").size(theme.scale_font(13.0)).color(CRIMSON),)
+                .padding([5, 10])
+                .style(pill_button_style(
+                    with_alpha(CRIMSON, 0.14),
+                    CRIMSON,
+                    small_r
+                ))
+                .on_press(Message::SyncDeleteLocalKey),
+        ]
+        .spacing(8)
+        .align_y(Alignment::Center)]
+        .spacing(6);
+
+        if let Some(words) = &sync_ui.revealed_words {
+            let mut word_grid = column![].spacing(4);
+            for (chunk_i, chunk) in words.chunks(4).enumerate() {
+                let mut r = row![].spacing(6);
+                for (j, w) in chunk.iter().enumerate() {
+                    let num = chunk_i * 4 + j + 1;
+                    r = r.push(
+                        container(
+                            text(format!("{num}. {w}"))
+                                .size(theme.scale_font(12.0))
+                                .color(theme.primary_ink),
+                        )
+                        .padding([4, 8])
+                        .width(Length::Fill)
+                        .style(move |_| container::Style {
+                            background: Some(with_alpha(SLATE, 0.16).into()),
+                            border: Border {
+                                radius: small_r.into(),
+                                ..Default::default()
+                            },
+                            ..Default::default()
+                        }),
+                    );
+                }
+                word_grid = word_grid.push(r);
+            }
+            col = col.push(word_grid);
+        }
+        col.into()
+    } else {
+        column![
+            row![button(
+                row![
+                    ui_icon_svg(UiIconKind::Key, theme.primary_cta_text(), 15.0),
+                    text("Create 24-Word Recovery Key")
+                        .size(theme.scale_font(13.0))
+                        .font(font_semibold())
+                        .color(theme.primary_cta_text()),
+                ]
+                .spacing(6)
+                .align_y(Alignment::Center),
+            )
+            .height(Length::Fixed(38.0))
+            .padding([7, 14])
+            .style(theme.primary_cta_style(ctrl_r))
+            .on_press(Message::SyncGenerateKey),]
+            .spacing(8),
+            row![
+                text_input(
+                    "Or paste an existing 24-word key to restore...",
+                    &sync_ui.restore_input
+                )
+                .on_input(Message::SyncRestoreKeyInputChanged)
+                .size(theme.scale_font(13.0))
+                .padding([6, 10])
+                .width(Length::Fill)
+                .style(glass_text_input_style(theme)),
+                button(
+                    text("Restore")
+                        .size(theme.scale_font(13.0))
+                        .font(font_medium())
+                        .color(theme.primary_ink),
+                )
+                .height(Length::Fixed(36.0))
+                .padding([6, 12])
+                .style(pill_button_style(
+                    theme.recessed_well,
+                    theme.primary_ink,
+                    ctrl_r
+                ))
+                .on_press(Message::SyncRestoreKeySubmit),
+            ]
+            .spacing(8)
+            .align_y(Alignment::Center),
+        ]
+        .spacing(8)
+        .into()
+    };
+    sync_card_body = sync_card_body.push(key_section);
+
+    // 2. Encrypted Vault File
+    let vault_row = row![
+        button(
+            text("Export Vault (.renewpane)")
+                .size(theme.scale_font(13.0))
+                .font(font_medium())
+                .color(if sync_ui.has_saved_key {
+                    theme.primary_ink
+                } else {
+                    theme.muted_ink
+                }),
+        )
+        .height(Length::Fixed(38.0))
+        .padding([7, 12])
+        .style(pill_button_style(
+            theme.recessed_well,
+            if sync_ui.has_saved_key {
+                theme.primary_ink
+            } else {
+                theme.muted_ink
+            },
+            ctrl_r
+        ))
+        .on_press(Message::SyncExportEncryptedVault),
+        button(
+            text("Import (.renewpane / .json)")
+                .size(theme.scale_font(13.0))
+                .font(font_medium())
+                .color(theme.primary_ink),
+        )
+        .height(Length::Fixed(38.0))
+        .padding([7, 12])
+        .style(pill_button_style(
+            theme.recessed_well,
+            theme.primary_ink,
+            ctrl_r
+        ))
+        .on_press(Message::SyncImportAutoVault),
+    ]
+    .spacing(8);
+    sync_card_body = sync_card_body.push(vault_row);
+
+    // 3. Home Wi-Fi QR Sync (on-demand only; blocked in Offline Mode)
+    let mut wifi_col = column![row![
+        ui_icon_svg(UiIconKind::Wifi, theme.primary_ink, 15.0),
+        text("Home Wi-Fi Sync (QR)")
+            .size(theme.scale_font(14.0))
+            .font(font_semibold())
+            .color(theme.primary_ink)
+            .width(Length::Fill),
+        if sync_ui.wifi_host_qr_handle.is_some() {
+            Element::from(
+                button(
+                    text("Stop Sharing")
+                        .size(theme.scale_font(13.0))
+                        .color(CRIMSON),
+                )
+                .padding([5, 10])
+                .style(pill_button_style(
+                    with_alpha(CRIMSON, 0.14),
+                    CRIMSON,
+                    small_r,
+                ))
+                .on_press(Message::SyncWifiStopHost),
+            )
+        } else {
+            let btn = button(
+                text(if settings.strict_offline {
+                    "Blocked (Offline)"
+                } else {
+                    "Show QR Code"
+                })
+                .size(theme.scale_font(13.0))
+                .font(font_medium())
+                .color(if settings.strict_offline {
+                    theme.muted_ink
+                } else {
+                    theme.primary_ink
+                }),
+            )
+            .padding([5, 12])
+            .style(pill_button_style(
+                theme.recessed_well,
+                if settings.strict_offline {
+                    theme.muted_ink
+                } else {
+                    theme.primary_ink
+                },
+                small_r,
+            ));
+            if settings.strict_offline {
+                btn.into()
+            } else {
+                btn.on_press(Message::SyncWifiStartHost).into()
+            }
+        }
+    ]
+    .spacing(8)
+    .align_y(Alignment::Center)]
+    .spacing(6);
+
+    if let Some(qr_handle) = &sync_ui.wifi_host_qr_handle {
+        let addr_line = sync_ui.wifi_host_addr.as_deref().unwrap_or("Local Wi-Fi");
+        let uri_preview = sync_ui.wifi_host_uri.as_deref().unwrap_or("");
+        wifi_col = wifi_col.push(
+            row![
+                container(
+                    iced::widget::svg::Svg::new(qr_handle.clone())
+                        .width(Length::Fixed(136.0))
+                        .height(Length::Fixed(136.0)),
+                )
+                .padding(8)
+                .style(|_| container::Style {
+                    background: Some(iced::Color::WHITE.into()),
+                    border: Border {
+                        radius: 10.0.into(),
+                        ..Default::default()
+                    },
+                    ..Default::default()
+                }),
+                column![
+                    text(format!("Scan from Renewpane on Android ({addr_line})"))
+                        .size(theme.scale_font(13.0))
+                        .font(font_medium())
+                        .color(theme.primary_ink),
+                    text(&sync_ui.wifi_host_status)
+                        .size(theme.scale_font(13.0))
+                        .color(theme.muted_ink),
+                    text("Closes automatically right after one sync.")
+                        .size(theme.scale_font(12.0))
+                        .color(theme.muted_ink),
+                    text_input("Sync code", uri_preview)
+                        .size(theme.scale_font(11.0))
+                        .padding([4, 8])
+                        .style(glass_text_input_style(theme)),
+                ]
+                .spacing(6)
+                .width(Length::Fill),
+            ]
+            .spacing(12)
+            .align_y(Alignment::Center),
+        );
+    }
+
+    wifi_col = wifi_col.push(
+        row![
+            text_input(
+                "Paste renewpane-sync://v1?... code from phone",
+                &sync_ui.wifi_join_uri
+            )
+            .on_input(Message::SyncWifiJoinUriChanged)
+            .size(theme.scale_font(13.0))
+            .padding([6, 10])
+            .width(Length::Fill)
+            .style(glass_text_input_style(theme)),
+            button(
+                text("Join")
+                    .size(theme.scale_font(13.0))
+                    .font(font_medium())
+                    .color(if settings.strict_offline {
+                        theme.muted_ink
+                    } else {
+                        theme.primary_ink
+                    }),
+            )
+            .height(Length::Fixed(36.0))
+            .padding([6, 12])
+            .style(pill_button_style(
+                theme.recessed_well,
+                theme.primary_ink,
+                small_r
+            ))
+            .on_press(Message::SyncWifiJoinSubmit),
+        ]
+        .spacing(8)
+        .align_y(Alignment::Center),
+    );
+    sync_card_body = sync_card_body.push(wifi_col);
+
+    // 4. BYO Cloud / Shared Folder Sync
+    let folder_desc = settings
+        .vault_folder_path
+        .as_deref()
+        .unwrap_or("No folder picked yet (OneDrive, Google Drive, Dropbox, Syncthing).");
+    let mut folder_btns = row![button(
+        text("Pick Folder")
+            .size(theme.scale_font(13.0))
+            .color(theme.primary_ink),
+    )
+    .padding([5, 10])
+    .style(pill_button_style(
+        theme.recessed_well,
+        theme.primary_ink,
+        small_r
+    ))
+    .on_press(Message::SyncPickVaultFolder)]
+    .spacing(6);
+    if settings.vault_folder_path.is_some() {
+        folder_btns = folder_btns
+            .push(
+                button(
+                    text("Sync Folder")
+                        .size(theme.scale_font(13.0))
+                        .font(font_medium())
+                        .color(theme.primary_ink),
+                )
+                .padding([5, 10])
+                .style(pill_button_style(
+                    theme.recessed_well,
+                    theme.primary_ink,
+                    small_r,
+                ))
+                .on_press(Message::SyncFolderNow),
+            )
+            .push(
+                button(
+                    text("Clear")
+                        .size(theme.scale_font(13.0))
+                        .color(theme.muted_ink),
+                )
+                .padding([5, 8])
+                .style(pill_button_style(
+                    theme.recessed_well,
+                    theme.muted_ink,
+                    small_r,
+                ))
+                .on_press(Message::SyncFolderClear),
+            );
+    }
+    sync_card_body = sync_card_body.push(
+        column![
+            row![
+                ui_icon_svg(UiIconKind::Folder, theme.primary_ink, 15.0),
+                text("Cloud Folder Vault")
+                    .size(theme.scale_font(14.0))
+                    .font(font_semibold())
+                    .color(theme.primary_ink)
+                    .width(Length::Fill),
+                folder_btns,
+            ]
+            .spacing(8)
+            .align_y(Alignment::Center),
+            text(folder_desc)
+                .size(theme.scale_font(12.0))
+                .color(theme.muted_ink),
+        ]
+        .spacing(4),
+    );
+
+    // 5. WebDAV Sync (password stored strictly in Windows Credential Manager)
+    sync_card_body = sync_card_body.push(
+        column![
+            row![
+                ui_icon_svg(UiIconKind::Cloud, theme.primary_ink, 15.0),
+                text("WebDAV Sync (Nextcloud / OwnCloud)")
+                    .size(theme.scale_font(14.0))
+                    .font(font_semibold())
+                    .color(theme.primary_ink)
+                    .width(Length::Fill),
+                button(
+                    text(if sync_ui.webdav_syncing {
+                        "Syncing..."
+                    } else if settings.strict_offline {
+                        "Offline"
+                    } else {
+                        "Sync WebDAV"
+                    })
+                    .size(theme.scale_font(13.0))
+                    .font(font_medium())
+                    .color(
+                        if settings.strict_offline || sync_ui.webdav_syncing {
+                            theme.muted_ink
+                        } else {
+                            theme.primary_ink
+                        }
+                    ),
+                )
+                .padding([5, 10])
+                .style(pill_button_style(
+                    theme.recessed_well,
+                    theme.primary_ink,
+                    small_r
+                ))
+                .on_press(Message::SyncWebDavSyncNow),
+            ]
+            .spacing(8)
+            .align_y(Alignment::Center),
+            text_input(
+                "https://cloud.example.com/remote.php/dav/files/you/Renewpane",
+                &sync_ui.webdav_url
+            )
+            .on_input(Message::SyncWebDavUrlChanged)
+            .size(theme.scale_font(13.0))
+            .padding([6, 10])
+            .style(glass_text_input_style(theme)),
+            row![
+                text_input("Username", &sync_ui.webdav_username)
+                    .on_input(Message::SyncWebDavUserChanged)
+                    .size(theme.scale_font(13.0))
+                    .padding([6, 10])
+                    .width(Length::Fill)
+                    .style(glass_text_input_style(theme)),
+                text_input(
+                    "App password (stored in Credential Manager)",
+                    &sync_ui.webdav_password
+                )
+                .secure(true)
+                .on_input(Message::SyncWebDavPasswordChanged)
+                .size(theme.scale_font(13.0))
+                .padding([6, 10])
+                .width(Length::Fill)
+                .style(glass_text_input_style(theme)),
+            ]
+            .spacing(8),
+        ]
+        .spacing(6),
+    );
+
+    let sync_card = container(sync_card_body)
+        .padding(14)
+        .width(Length::Fill)
+        .style(segmented_well_style(theme, well_r));
+
     column![
+        sync_card,
         column![
             section_heading(theme, "Backups & Calendar"),
             text("Your bills stay privately on this computer. Save a backup file anytime to move or restore your list.")
-                .size(theme.scale_font(15.0))
+                .size(theme.scale_font(14.0))
                 .color(theme.muted_ink),
             row![
                 button(
                     text("Save Backup (.json)")
-                        .size(theme.scale_font(14.0))
+                        .size(theme.scale_font(13.0))
                         .font(font_medium())
                         .color(theme.primary_ink)
                 )
-                .height(Length::Fixed(42.0))
-                .padding([9, 14])
+                .height(Length::Fixed(38.0))
+                .padding([7, 12])
                 .style(pill_button_style(
                     theme.recessed_well,
                     theme.primary_ink,
@@ -1380,12 +2215,12 @@ fn view_backup_tab<'a>(
                 .on_press(Message::ExportBackupJson),
                 button(
                     text("Restore Backup (.json)")
-                        .size(theme.scale_font(14.0))
+                        .size(theme.scale_font(13.0))
                         .font(font_medium())
                         .color(theme.primary_ink)
                 )
-                .height(Length::Fixed(42.0))
-                .padding([9, 14])
+                .height(Length::Fixed(38.0))
+                .padding([7, 12])
                 .style(pill_button_style(
                     theme.recessed_well,
                     theme.primary_ink,
@@ -1394,12 +2229,12 @@ fn view_backup_tab<'a>(
                 .on_press(Message::ImportWebJson),
                 button(
                     text("Export Calendar (.ics)")
-                        .size(theme.scale_font(14.0))
+                        .size(theme.scale_font(13.0))
                         .font(font_medium())
                         .color(theme.primary_ink)
                 )
-                .height(Length::Fixed(42.0))
-                .padding([9, 14])
+                .height(Length::Fixed(38.0))
+                .padding([7, 12])
                 .style(pill_button_style(
                     theme.recessed_well,
                     theme.primary_ink,
@@ -1409,7 +2244,7 @@ fn view_backup_tab<'a>(
             ]
             .spacing(8),
         ]
-        .spacing(12),
+        .spacing(8),
         column![
             section_heading(theme, "Privacy & Catalog"),
             row![
@@ -1418,8 +2253,8 @@ fn view_backup_tab<'a>(
                         .size(theme.scale_font(16.0))
                         .font(font_medium())
                         .color(theme.primary_ink),
-                    text("Block all internet connections for updates, plan prices, and exchange rates.")
-                        .size(theme.scale_font(14.0))
+                    text("Block all internet connections for updates, Wi-Fi/WebDAV sync, plan prices, and exchange rates.")
+                        .size(theme.scale_font(13.0))
                         .color(theme.muted_ink),
                 ]
                 .spacing(2)
@@ -1432,19 +2267,19 @@ fn view_backup_tab<'a>(
             .align_y(Alignment::Center),
             column![
                 text(catalog_status_label)
-                    .size(theme.scale_font(14.0))
+                    .size(theme.scale_font(13.0))
                     .color(theme.muted_ink),
                 text(fx_label)
-                    .size(theme.scale_font(14.0))
+                    .size(theme.scale_font(13.0))
                     .color(theme.muted_ink),
                 Space::with_height(4),
                 refresh_btn,
             ]
             .spacing(4),
         ]
-        .spacing(12),
+        .spacing(10),
     ]
-    .spacing(22)
+    .spacing(18)
     .into()
 }
 
@@ -1477,7 +2312,10 @@ mod tests {
                     .to_string(),
             release_notes: String::new(),
         };
-        let theme = ResolvedTheme::from_preset(GlassPresetId::LiquidGlass, 0.48);
+        let theme = ResolvedTheme::from_preset(
+            renewpane_core::domain::settings::GlassPresetId::LiquidGlass,
+            0.48,
+        );
 
         let avail_visible = UpdateUiState::Available {
             manifest: manifest.clone(),

@@ -2,7 +2,7 @@ use iced::widget::{button, column, container, row, scrollable, text, text_input,
 use iced::{Alignment, Border, Element, Length, Padding};
 use renewpane_core::catalog::services::CatalogRegistry;
 use renewpane_core::domain::settings::{
-    GlassAccentId, GlassPresetId, OnboardingStep, UserSettings,
+    GlassAccentId, OnboardingStep, SurfaceStyle, ThemeMode, UserSettings,
 };
 use renewpane_core::fx::currencies::{CurrencyInfo, CURRENCIES};
 
@@ -302,88 +302,74 @@ fn view_step_theme<'a>(
     settings: &'a UserSettings,
     ctrl_r: f32,
 ) -> Element<'a, Message> {
-    let presets = GlassPresetId::all();
-    let mut preset_grid = column![].spacing(8);
-    for chunk in presets.chunks(2) {
-        let mut r = row![].spacing(8);
-        for &preset in chunk {
-            let spec = preset.spec();
-            let active = settings.glass_preset == preset;
-            let base_col = hex_to_color(&spec.base_canvas.to_hex());
-            let tint_col = hex_to_color(&spec.glass_tint.to_hex());
-            let ink_col = hex_to_color(&spec.primary_ink.to_hex());
-            let swatch_border = with_alpha(ink_col, 0.35);
+    let mut mode_row = row![].spacing(8);
+    for mode in ThemeMode::all() {
+        let active = settings.theme_mode == mode;
+        let fg = if active {
+            theme.accent_text()
+        } else {
+            theme.primary_ink
+        };
+        let btn = button(
+            text(mode.label())
+                .size(theme.scale_font(14.0))
+                .font(if active {
+                    font_semibold()
+                } else {
+                    font_medium()
+                })
+                .color(fg)
+                .width(Length::Fill)
+                .align_x(iced::alignment::Horizontal::Center),
+        )
+        .width(Length::Fill)
+        .height(Length::Fixed(42.0))
+        .padding([8, 12]);
+        let btn = if active {
+            btn.style(theme.active_pill_style(ctrl_r))
+        } else {
+            btn.style(pill_button_style(
+                theme.recessed_well,
+                theme.primary_ink,
+                ctrl_r,
+            ))
+        };
+        mode_row = mode_row.push(btn.on_press(Message::OnboardingPickThemeMode(mode)));
+    }
 
-            let swatch = container(
-                row![
-                    container(Space::with_width(10).height(16)).style(move |_| container::Style {
-                        background: Some(tint_col.into()),
-                        border: Border {
-                            radius: 3.0.into(),
-                            ..Default::default()
-                        },
-                        ..Default::default()
-                    }),
-                    Space::with_width(4),
-                    container(Space::with_width(8).height(8)).style(move |_| container::Style {
-                        background: Some(ink_col.into()),
-                        border: Border {
-                            radius: 4.0.into(),
-                            ..Default::default()
-                        },
-                        ..Default::default()
-                    }),
-                ]
-                .align_y(Alignment::Center),
-            )
-            .padding([4, 6])
-            .style(move |_| container::Style {
-                background: Some(base_col.into()),
-                border: Border {
-                    color: swatch_border,
-                    width: 1.0,
-                    radius: 6.0.into(),
-                },
-                ..Default::default()
-            });
-
-            let fg = if active {
-                theme.accent_text()
-            } else {
-                theme.primary_ink
-            };
-
-            let btn = button(
-                row![
-                    swatch,
-                    text(spec.label)
-                        .size(theme.scale_font(14.0))
-                        .font(if active {
-                            font_semibold()
-                        } else {
-                            font_medium()
-                        })
-                        .color(fg),
-                ]
-                .spacing(10)
-                .align_y(Alignment::Center)
-                .width(Length::Fill),
-            )
-            .width(Length::Fill)
-            .height(Length::Fixed(48.0))
-            .padding([8, 12]);
-            let btn = if active {
-                btn.style(theme.active_pill_style(ctrl_r))
-            } else {
-                btn.style(pill_button_style(
-                    theme.recessed_well,
-                    theme.primary_ink,
-                    ctrl_r,
-                ))
-            };
-            r = r.push(btn.on_press(Message::OnboardingPickPreset(preset)));
-        }
-        preset_grid = preset_grid.push(r);
+    let mut surface_row = row![].spacing(8);
+    for surface in SurfaceStyle::all() {
+        let active = settings.surface_style == surface;
+        let fg = if active {
+            theme.accent_text()
+        } else {
+            theme.primary_ink
+        };
+        let btn = button(
+            text(surface.label())
+                .size(theme.scale_font(14.0))
+                .font(if active {
+                    font_semibold()
+                } else {
+                    font_medium()
+                })
+                .color(fg)
+                .width(Length::Fill)
+                .align_x(iced::alignment::Horizontal::Center),
+        )
+        .width(Length::Fill)
+        .height(Length::Fixed(42.0))
+        .padding([8, 12]);
+        let btn = if active {
+            btn.style(theme.active_pill_style(ctrl_r))
+        } else {
+            btn.style(pill_button_style(
+                theme.recessed_well,
+                theme.primary_ink,
+                ctrl_r,
+            ))
+        };
+        surface_row = surface_row.push(btn.on_press(Message::OnboardingPickSurface(surface)));
     }
 
     let mut accent_row = row![].spacing(6);
@@ -486,19 +472,27 @@ fn view_step_theme<'a>(
             .size(theme.scale_font(22.0))
             .font(font_semibold())
             .color(theme.primary_ink),
-        text("Choose a surface style and accent color. The live app updates right away.")
+        text("Choose light or dark mode, a surface finish, and a glass accent. Updates live.")
             .size(theme.scale_font(15.0))
             .color(theme.muted_ink),
         column![
-            text("Surface style")
+            text("Mode")
                 .size(theme.scale_font(13.0))
                 .font(font_semibold())
                 .color(theme.muted_ink),
-            preset_grid,
+            mode_row,
         ]
         .spacing(6),
         column![
-            text("Accent color")
+            text("Surface")
+                .size(theme.scale_font(13.0))
+                .font(font_semibold())
+                .color(theme.muted_ink),
+            surface_row,
+        ]
+        .spacing(6),
+        column![
+            text("Glass Accent")
                 .size(theme.scale_font(13.0))
                 .font(font_semibold())
                 .color(theme.muted_ink),

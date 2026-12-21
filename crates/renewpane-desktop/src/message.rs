@@ -4,7 +4,8 @@ use iced::keyboard;
 use iced::Point;
 use renewpane_core::domain::ids::{HexColor, SubscriptionId};
 use renewpane_core::domain::settings::{
-    AppCloseBehavior, GlassAccentId, GlassPresetId, SyncedUserSettings, TextScale,
+    AppCloseBehavior, GlassAccentId, GlassPresetId, SurfaceStyle, SyncedUserSettings, TextScale,
+    ThemeMode,
 };
 use renewpane_core::domain::subscription::{
     CustomIntervalUnit, RecurringCycleKind, ServiceCategory, Subscription,
@@ -48,6 +49,7 @@ pub enum Message {
 
     // Main Cockpit & Bills
     ToggleHoursMode,
+    TogglePrivacyFrost,
     PrevMonth,
     NextMonth,
     SelectCalendarDay(u32),
@@ -106,6 +108,9 @@ pub enum Message {
 
     // Glass & Appearance (Settings)
     SelectSettingsTab(SettingsTab),
+    SelectThemeMode(ThemeMode),
+    SelectSurfaceStyle(SurfaceStyle),
+    #[allow(dead_code)]
     SelectPreset(GlassPresetId),
     SelectAccent(GlassAccentId),
     ToggleRadarBackdrop(bool),
@@ -124,6 +129,9 @@ pub enum Message {
     OnboardingSkip,
     OnboardingPickCurrency(String),
     OnboardingCurrencySearch(String),
+    OnboardingPickThemeMode(ThemeMode),
+    OnboardingPickSurface(SurfaceStyle),
+    #[allow(dead_code)]
     OnboardingPickPreset(GlassPresetId),
     OnboardingPickAccent(GlassAccentId),
     OnboardingAddFirstBill,
@@ -156,6 +164,32 @@ pub enum Message {
     FxRefreshed(Result<FxRateSnapshot, String>),
     CatalogRefreshed(Result<String, String>),
     RefreshCatalogAndRates,
+
+    // Free E2E Sync (Backup & Privacy tab)
+    SyncGenerateKey,
+    SyncVerifyWordChanged(usize, String),
+    SyncConfirmVerifyWords,
+    SyncCancelKeySetup,
+    SyncRestoreKeyInputChanged(String),
+    SyncRestoreKeySubmit,
+    SyncRevealKeyToggle,
+    SyncDeleteLocalKey,
+    SyncExportEncryptedVault,
+    SyncImportAutoVault,
+    SyncWifiStartHost,
+    SyncWifiStopHost,
+    SyncWifiPollTick,
+    SyncWifiJoinUriChanged(String),
+    SyncWifiJoinSubmit,
+    SyncPickVaultFolder,
+    SyncFolderNow,
+    SyncFolderClear,
+    SyncWebDavUrlChanged(String),
+    SyncWebDavUserChanged(String),
+    SyncWebDavPasswordChanged(String),
+    SyncWebDavSyncNow,
+    SyncWebDavFinished(Result<String, String>),
+    OpenSupportUrl,
 
     // In-App Auto-Updater
     CheckForUpdatesBackground,

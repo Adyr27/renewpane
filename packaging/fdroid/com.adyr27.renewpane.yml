@@ -1,0 +1,44 @@
+Categories:
+  - Money
+License: AGPL-3.0-or-later
+AuthorName: Adyr27
+WebSite: https://renewpane.pages.dev
+SourceCode: https://github.com/Adyr27/renewpane
+IssueTracker: https://github.com/Adyr27/renewpane/issues
+Changelog: https://github.com/Adyr27/renewpane/releases
+
+AutoName: Renewpane
+Summary: Private bill, subscription, and free trial tracker with E2E sync
+
+Description: |-
+    Track recurring bills, subscriptions, and free trials privately with zero accounts,
+    zero bank logins, and zero ads. Features local-first end-to-end encrypted sync
+    (Argon2id + XChaCha20-Poly1305 + 24-word recovery key) over Home Wi-Fi QR,
+    BYO cloud folder, or WebDAV.
+
+RepoType: git
+Repo: https://github.com/Adyr27/renewpane.git
+
+Builds:
+  - versionName: 2.0.0
+    versionCode: 20000
+    commit: v2.0.0
+    subdir: mobile
+    sudo:
+      - apt-get update
+      - apt-get install -y curl build-essential
+    srclibs:
+      - flutter@3.47.0
+    prebuild:
+      - rustup target add aarch64-linux-android armv7-linux-androideabi x86_64-linux-android
+      - cargo install cargo-ndk --locked
+      - cargo ndk -t arm64-v8a -t armeabi-v7a -t x86_64 -o android/app/src/main/jniLibs build --profile android -p renewpane-ffi
+    build:
+      - $$flutter$$/bin/flutter pub get
+      - $$flutter$$/bin/flutter build apk --release --flavor fdroid --dart-define=DISTRIBUTION=fdroid
+    output: build/app/outputs/flutter-apk/app-fdroid-release.apk
+
+AutoUpdateMode: Version
+UpdateCheckMode: Tags
+CurrentVersion: 2.0.0
+CurrentVersionCode: 20000

@@ -18,7 +18,7 @@ struct GlassCardUniforms {
     accent_rgb: vec3<f32>,
     accent_strength: f32,
     is_light_preset: u32,
-    // Bit 0 = ascii_mode, bit 1 = radar_backdrop
+    // Bit 0 = ascii_mode, bit 1 = radar_backdrop, bit 2 = clean_matte
     ascii_mode: u32,
     quality_tier: u32,
     elevation: u32,
@@ -74,9 +74,10 @@ fn sd_squircle(p: vec2<f32>, half_size: vec2<f32>, radius: f32) -> f32 {
 // Continuous world-space backdrop (matches liquid_glass.wgsl so card bevels refract real geometry)
 fn sample_world_backdrop(global_px: vec2<f32>, win_res: vec2<f32>) -> vec3<f32> {
     let is_light = u.is_light_preset != 0u;
+    let is_clean_matte = (u.ascii_mode & 4u) != 0u;
     let base_col = select(
         vec3<f32>(0.00700, 0.00651, 0.00605),
-        vec3<f32>(0.82200, 0.79000, 0.72300),
+        select(vec3<f32>(0.82200, 0.78500, 0.71500), vec3<f32>(0.86300, 0.83100, 0.76100), is_clean_matte),
         is_light
     );
     let ink_col = select(
@@ -85,11 +86,17 @@ fn sample_world_backdrop(global_px: vec2<f32>, win_res: vec2<f32>) -> vec3<f32> 
         is_light
     );
 
-    // Subtle studio ambient light gradient in world space
-    let norm_pos = global_px / win_res;
-    let studio_dist = length(norm_pos - vec2<f32>(0.25, 0.18));
-    let studio_lift = (1.0 - smoothstep(0.0, 0.95, studio_dist)) * select(0.026, 0.045, is_light);
-    var col = base_col + select(vec3<f32>(studio_lift), vec3<f32>(studio_lift * 0.85), is_light);
+    var col = base_col;
+    if (!is_clean_matte) {
+        // Two soft warm-neutral ambient studio orbs in world space (zero neon)
+        let norm_pos = global_px / win_res;
+        let orb1 = 1.0 - smoothstep(0.0, 0.85, length(norm_pos - vec2<f32>(0.22, 0.16)));
+        let orb2 = 1.0 - smoothstep(0.0, 0.90, length(norm_pos - vec2<f32>(0.78, 0.82)));
+        let orb1_col = select(vec3<f32>(0.020, 0.018, 0.015), vec3<f32>(0.915, 0.890, 0.830), is_light);
+        let orb2_col = select(vec3<f32>(0.013, 0.012, 0.011), vec3<f32>(0.716, 0.672, 0.590), is_light);
+        col = mix(base_col, orb1_col, orb1 * select(0.55, 0.55, is_light));
+        col = mix(col, orb2_col, orb2 * select(0.45, 0.45, is_light));
+    }
 
     if ((u.ascii_mode & 2u) == 0u) {
         return col;
@@ -218,12 +225,13 @@ fn liquid_capsule(
     let v_bot = clamp(uv.y, 0.0, 1.0);
     let h_center = 1.0 - smoothstep(0.0, 0.55, abs(uv.x - 0.5));
 
-    // Base frosted crystal body
+    // Base frosted crystal body (smoked translucent crystal on Dark Clear Glass — never flat white!)
+    let is_clean_matte = (u.ascii_mode & 4u) != 0u;
     let is_tinted = u.accent_mode != 0u && u.accent_strength > 0.01;
     let hover_lift = u.hover * select(0.022, 0.030, is_light);
     let press_drop = u.press * select(0.012, 0.020, is_light);
     var body = select(
-        u.tint_rgb + vec3<f32>(select(0.085, 0.020, is_tinted) + hover_lift - press_drop),
+        u.tint_rgb + vec3<f32>(select(0.042, 0.020, is_tinted) + hover_lift - press_drop),
         select(
             vec3<f32>(0.995, 0.992, 0.986) - vec3<f32>(press_drop * 0.6),
             min(u.tint_rgb + vec3<f32>(0.015 + hover_lift - press_drop), vec3<f32>(0.97)),
@@ -279,10 +287,14 @@ fn liquid_capsule(
     let prism = prism_col * disp_band;
 
     let capsule_alpha = clamp(
-        select(select(0.64, 0.48, is_tinted), select(0.95, 0.76, is_tinted), is_light)
+        select(
+            select(select(0.44, 0.50, is_tinted), select(0.78, 0.72, is_tinted), is_light),
+            select(0.92, 0.94, is_light),
+            is_clean_matte
+        )
             + u.hover * 0.08
             + u.press * 0.06
-            + select(0.0, 0.10, is_tinted),
+            + select(0.0, 0.08, is_tinted),
         0.35,
         0.96
     );
@@ -341,6 +353,7 @@ fn fs_main(in: VertexOut) -> @location(0) vec4<f32> {
     }
 
     let is_light = u.is_light_preset != 0u;
+    let is_clean_matte = (u.ascii_mode & 4u) != 0u;
     let shape_half = max(half_size - vec2<f32>(shadow_pad), vec2<f32>(1.0));
     let dist_px = sd_squircle(p, shape_half, u.corner_radius);
 
@@ -380,8 +393,8 @@ fn fs_main(in: VertexOut) -> @location(0) vec4<f32> {
     }
 
     var refracted = vec3<f32>(0.0);
-    if (u.quality_tier == 2u || u.elevation == 0u) {
-        // Fast single-tap world backdrop for Tier 2 or small Surface cells
+    if (is_clean_matte || u.quality_tier == 2u || u.elevation == 0u) {
+        // Fast single-tap world backdrop for Clean Matte, Tier 2, or small Surface cells
         refracted = sample_world_backdrop(global_px, win_res);
     } else if (edge_weight < 0.001) {
         // Interior fast-path: 1 blur call when radar_backdrop is active, else 1-tap studio gradient
@@ -413,14 +426,20 @@ fn fs_main(in: VertexOut) -> @location(0) vec4<f32> {
         is_light
     );
 
-    let y_bound = select(0.052, 0.580, is_light);
-    var glass = clamp_glass_contrast(refracted, elevated_tint, u.smoke_alpha, u.is_light_preset, y_bound);
+    let y_bound = select(0.052, 0.620, is_light);
+    var glass = select(
+        clamp_glass_contrast(refracted, elevated_tint, u.smoke_alpha, u.is_light_preset, y_bound),
+        u.tint_rgb,
+        is_clean_matte
+    );
 
     // Frosted inner depth gradient (top catches soft overhead light, bottom settles deeper)
-    let v_grad = 1.0 - uv.y;
-    let depth_lift = (v_grad - 0.35) * select(0.018, 0.025, is_light);
     let rim_col = select(u.rim_rgb, vec3<f32>(1.0, 1.0, 1.0), is_light);
-    glass = max(glass + rim_col * max(depth_lift, 0.0), vec3<f32>(0.0));
+    if (!is_clean_matte) {
+        let v_grad = 1.0 - uv.y;
+        let depth_lift = (v_grad - 0.35) * select(0.018, 0.025, is_light);
+        glass = max(glass + rim_col * max(depth_lift, 0.0), vec3<f32>(0.0));
+    }
 
     // Dual Specular Rim Lighting (Schlick Fresnel + 1.1px inside-only catch-light + faint counter-rim)
     let r0 = pow((1.0 - u.ior) / (1.0 + u.ior), 2.0);
@@ -437,8 +456,16 @@ fn fs_main(in: VertexOut) -> @location(0) vec4<f32> {
 
     let hairline_band = 1.0 - smoothstep(0.0, 0.90, abs(dist_px + 0.55));
     let inner_glow = (1.0 - smoothstep(0.0, 1.6, abs(dist_px + 0.7))) * 0.06;
-    let top_sheen = pow(clamp(1.0 - uv.y, 0.0, 1.0), 2.4) * select(0.018, 0.028, is_light);
-    var rim_strength = (fresnel * 0.34 + hairline_band * 0.24 + inner_glow) * u.rim_intensity * rim_mult * dir_boost * cursor_sheen;
+    let top_sheen = select(
+        pow(clamp(1.0 - uv.y, 0.0, 1.0), 2.4) * select(0.018, 0.028, is_light),
+        0.0,
+        is_clean_matte
+    );
+    var rim_strength = select(
+        (fresnel * 0.34 + hairline_band * 0.24 + inner_glow) * u.rim_intensity * rim_mult * dir_boost * cursor_sheen,
+        hairline_band * u.rim_intensity * 0.90,
+        is_clean_matte
+    );
 
     // For TitleBar, emphasize the bottom hairline edge cleanly
     if (u.elevation == 4u) {
@@ -460,16 +487,22 @@ fn fs_main(in: VertexOut) -> @location(0) vec4<f32> {
         rim_light = mix(rim_light, u.accent_rgb * 0.22, clamp(accent_band, 0.0, 0.70));
     }
 
-    // Perceptual monochromatic blue-noise micro-grain to eliminate 8-bit banding without TV static
-    let grain_scale = u.grain_amount * select(0.045, 0.20, is_light);
-    let grain = (hash12(global_px + vec2<f32>(0.0, 17.0)) - 0.5) * grain_scale;
-    glass = max(glass + vec3<f32>(grain), vec3<f32>(0.0));
+    // Perceptual monochromatic blue-noise micro-grain (disabled in Clean Matte)
+    if (!is_clean_matte) {
+        let grain_scale = u.grain_amount * select(0.045, 0.16, is_light);
+        let grain = (hash12(global_px + vec2<f32>(0.0, 17.0)) - 0.5) * grain_scale;
+        glass = max(glass + vec3<f32>(grain), vec3<f32>(0.0));
+    }
 
     // Composite card alpha cleanly (FloatingModal interior is 1.0 so underlying text never bleeds through)
     var card_alpha = select(
-        clamp(u.smoke_alpha + 0.14, 0.56, 0.90),
-        clamp(u.smoke_alpha + 0.06, 0.88, 0.97),
-        is_light
+        select(
+            clamp(u.smoke_alpha + 0.04, 0.50, 0.84),
+            clamp(u.smoke_alpha - 0.04, 0.64, 0.88),
+            is_light
+        ),
+        1.0,
+        is_clean_matte
     );
     if (u.elevation == 2u) {
         card_alpha = 1.0;

@@ -8,14 +8,18 @@ use renewpane_core::catalog::brand_icons::default_icon_slug_for_category;
 use renewpane_core::catalog::services::{
     resolve_default_catalog_cache_path, CatalogRegistry, REMOTE_CATALOG_URL,
 };
+use renewpane_core::crypto::{
+    generate_qr_svg, generate_recovery_mnemonic, parse_recovery_mnemonic,
+    verification_challenge_indices, verify_recovery_words,
+};
 use renewpane_core::domain::ids::{
     HexColor, IsoCurrencyCode, IsoDate, IsoTimestamp, PositiveHourlyRateMinor, ServiceSlug,
     SubscriptionId,
 };
 use renewpane_core::domain::samples::{is_sample_bill, sample_bill_uuid_ids, sample_bills};
 use renewpane_core::domain::settings::{
-    AppCloseBehavior, GlassAccentId, GlassPresetId, LegacyThemeWire, OnboardingStep, TextScale,
-    UserSettings,
+    AppCloseBehavior, GlassAccentId, GlassPresetSpec, LegacyThemeWire, OnboardingStep,
+    SurfaceStyle, TextScale, ThemeMode, UserSettings, DEFAULT_SUPPORT_URL,
 };
 use renewpane_core::domain::subscription::{Subscription, SubscriptionStatus};
 use renewpane_core::domain::trial_fuse::{mark_subscription_cancelled, queue_subscription_cancel};
@@ -40,6 +44,15 @@ use renewpane_core::storage::legacy_migration::{
     migrate_legacy_db_if_needed, resolve_legacy_db_path,
 };
 use renewpane_core::storage::sqlite_repo::{resolve_default_db_path, SqliteRepo};
+use renewpane_core::sync::folder::{sync_vault_file, VAULT_FILE_NAME};
+use renewpane_core::sync::merge::merge_vault_snapshots;
+use renewpane_core::sync::payload::{
+    build_vault_payload_from_repo, parse_auto_import, seal_vault_payload,
+};
+use renewpane_core::sync::webdav::{sync_webdav, validate_webdav_url};
+use renewpane_core::sync::wifi::{join_wifi_sync, start_wifi_host, WifiHostHandle, WifiHostState};
+
+use crate::keyring_store::KeyringCredentialStore;
 
 use crate::glass::pacer::FramePacer;
 use crate::glass::pipeline::LiquidGlassProgram;
@@ -55,7 +68,9 @@ use crate::platform::updater::{
     apply_verified_update_and_restart, check_exe_dir_writable, friendly_update_error,
     staging_path_for_current_exe,
 };
-use crate::platform::window_win32::{open_safe_url, query_hardware_signals, query_reduced_motion};
+use crate::platform::window_win32::{
+    open_safe_url, query_hardware_signals, query_reduced_motion, query_system_is_light,
+};
 use crate::screenshot_suite::{
     composite_premul_over_studio_backdrop, seed_preview_subscriptions, write_rgba_png,
     ScreenshotRunner,
@@ -67,7 +82,7 @@ use crate::ui::add_bill::{
 };
 use crate::ui::cockpit::view_cockpit;
 use crate::ui::mini_radar::view_mini_radar;
-use crate::ui::settings::{view_settings, CatalogRefreshUiState};
+use crate::ui::settings::{view_settings, CatalogRefreshUiState, SyncUiState};
 use crate::ui::titlebar::{quick_input_id, view_titlebar};
 use crate::ui::tutorial::view_onboarding_overlay;
 use crate::ui::update_banner::{view_update_banner, UpdateUiState};
@@ -90,6 +105,7 @@ pub struct AppState {
     cursor_x: Spring1D,
     cursor_y: Spring1D,
     reduced_motion: bool,
+    system_is_light: bool,
     start_instant: Instant,
     viewport_size: [f32; 2],
 
@@ -113,6 +129,8 @@ pub struct AppState {
     update_state: UpdateUiState,
     last_defused_backup: Option<Subscription>,
     status_banner: Option<String>,
+    sync_ui: SyncUiState,
+    wifi_host_handle: Option<WifiHostHandle>,
     screenshot_runner: Option<ScreenshotRunner>,
 }
 
@@ -153,10 +171,14 @@ impl AppState {
 
         let subs = if is_screenshot_mode {
             settings.onboarding_step = OnboardingStep::Completed;
-            settings.glass_preset = GlassPresetId::LiquidGlass;
-            settings.glass_uniforms = (&GlassPresetId::LiquidGlass.spec()).into();
+            settings.theme_mode = ThemeMode::Dark;
+            settings.surface_style = SurfaceStyle::LiquidGlass;
+            let spec = GlassPresetSpec::resolve(false, SurfaceStyle::LiquidGlass);
+            settings.glass_preset = spec.id;
+            settings.glass_uniforms = (&spec).into();
             settings.glass_accent = GlassAccentId::ClearGlass;
             settings.radar_backdrop = false;
+            settings.privacy_frost = false;
             settings.text_scale = TextScale::Normal;
             let seeded = seed_preview_subscriptions(now_utc);
             for s in &seeded {
@@ -166,6 +188,23 @@ impl AppState {
         } else {
             repo.list_active_subscriptions().unwrap_or_default()
         };
+
+        let system_is_light = query_system_is_light();
+
+        let mut sync_ui = SyncUiState {
+            webdav_url: settings.webdav_url.clone().unwrap_or_default(),
+            webdav_username: settings.webdav_username.clone().unwrap_or_default(),
+            ..SyncUiState::default()
+        };
+        if !is_screenshot_mode {
+            sync_ui.has_saved_key = KeyringCredentialStore::load_recovery_mnemonic()
+                .ok()
+                .flatten()
+                .is_some();
+            if let Ok(Some(pw)) = KeyringCredentialStore::load_webdav_password() {
+                sync_ui.webdav_password = pw.to_string();
+            }
+        }
 
         let fx = repo
             .load_fx_cache()
@@ -236,6 +275,7 @@ impl AppState {
             cursor_x: Spring1D::cursor_smooth(640.0, reduced_motion),
             cursor_y: Spring1D::cursor_smooth(400.0, reduced_motion),
             reduced_motion,
+            system_is_light,
             start_instant: now_inst,
             viewport_size: [1280.0, 800.0],
             cal_year: today_local.year(),
@@ -256,6 +296,8 @@ impl AppState {
             update_state: UpdateUiState::Idle,
             last_defused_backup: None,
             status_banner: None,
+            sync_ui,
+            wifi_host_handle: None,
             screenshot_runner: screenshot_dir.map(ScreenshotRunner::new),
         };
 
@@ -275,8 +317,39 @@ impl AppState {
         (state, boot_task)
     }
 
+    fn resolved_is_light(&self) -> bool {
+        match self.settings.theme_mode {
+            ThemeMode::Light => true,
+            ThemeMode::Dark => false,
+            ThemeMode::System => self.system_is_light,
+        }
+    }
+
+    fn apply_appearance_defaults(&mut self) {
+        let is_light = self.resolved_is_light();
+        let spec = GlassPresetSpec::resolve(is_light, self.settings.surface_style);
+        self.settings.glass_preset = spec.id;
+        self.settings.glass_uniforms = (&spec).into();
+        self.settings.synced.theme = self
+            .settings
+            .theme_mode
+            .to_legacy_wire(self.system_is_light);
+    }
+
+    fn stop_wifi_host(&mut self) {
+        if let Some(mut handle) = self.wifi_host_handle.take() {
+            handle.stop();
+        }
+        self.sync_ui.wifi_host_qr_handle = None;
+        self.sync_ui.wifi_host_uri = None;
+        self.sync_ui.wifi_host_addr = None;
+        self.sync_ui.wifi_host_status.clear();
+    }
+
     fn persist_settings(&mut self) {
-        self.settings.synced.updated_at = IsoTimestamp::from_utc(Utc::now());
+        let now = IsoTimestamp::from_utc(Utc::now());
+        self.settings.synced.updated_at = now;
+        self.settings.settings_updated_at_ms = now.as_utc().timestamp_millis();
         let _ = self.repo.save_user_settings(&self.settings);
     }
 
@@ -287,6 +360,7 @@ impl AppState {
         if on {
             self.catalog_refresh_state = CatalogRefreshUiState::BlockedOffline;
             self.update_state = UpdateUiState::Idle;
+            self.stop_wifi_host();
         } else {
             self.catalog_refresh_state = CatalogRefreshUiState::Idle;
         }
@@ -581,6 +655,10 @@ impl AppState {
                         PositiveHourlyRateMinor::new(2500).ok();
                     self.hourly_rate_input = "25.00".to_string();
                 }
+                self.persist_settings();
+            }
+            Message::TogglePrivacyFrost => {
+                self.settings.privacy_frost = !self.settings.privacy_frost;
                 self.persist_settings();
             }
             Message::PrevMonth => {
@@ -991,7 +1069,22 @@ impl AppState {
             Message::SelectSettingsTab(tab) => {
                 self.settings_tab = tab;
             }
+            Message::SelectThemeMode(mode) => {
+                self.settings.theme_mode = mode;
+                self.apply_appearance_defaults();
+                self.persist_settings();
+                self.pacer.wake(now_inst);
+            }
+            Message::SelectSurfaceStyle(surface) => {
+                self.settings.surface_style = surface;
+                self.apply_appearance_defaults();
+                self.persist_settings();
+                self.pacer.wake(now_inst);
+            }
             Message::SelectPreset(id) => {
+                let (mode, surface) = id.to_appearance();
+                self.settings.theme_mode = mode;
+                self.settings.surface_style = surface;
                 self.settings.glass_preset = id;
                 self.settings.glass_uniforms = (&id.spec()).into();
                 self.settings.synced.theme = if id.spec().is_light {
@@ -1048,7 +1141,7 @@ impl AppState {
                 self.pacer.wake(now_inst);
             }
             Message::ResetActivePreset => {
-                self.settings.glass_uniforms = (&self.settings.glass_preset.spec()).into();
+                self.apply_appearance_defaults();
                 self.persist_settings();
                 self.pacer.wake(now_inst);
             }
@@ -1075,7 +1168,22 @@ impl AppState {
             Message::OnboardingCurrencySearch(q) => {
                 self.currency_search = q;
             }
+            Message::OnboardingPickThemeMode(mode) => {
+                self.settings.theme_mode = mode;
+                self.apply_appearance_defaults();
+                self.persist_settings();
+                self.pacer.wake(now_inst);
+            }
+            Message::OnboardingPickSurface(surface) => {
+                self.settings.surface_style = surface;
+                self.apply_appearance_defaults();
+                self.persist_settings();
+                self.pacer.wake(now_inst);
+            }
             Message::OnboardingPickPreset(id) => {
+                let (mode, surface) = id.to_appearance();
+                self.settings.theme_mode = mode;
+                self.settings.surface_style = surface;
                 self.settings.glass_preset = id;
                 self.settings.glass_uniforms = (&id.spec()).into();
                 self.settings.synced.theme = if id.spec().is_light {
@@ -1398,6 +1506,580 @@ impl AppState {
                 return Task::batch([t1, t2]);
             }
 
+            // Free E2E Sync (Backup & Privacy tab)
+            Message::SyncGenerateKey => {
+                self.sync_ui.error_msg = None;
+                self.sync_ui.status_msg = None;
+                match generate_recovery_mnemonic() {
+                    Ok(mnemonic) => {
+                        let indices = verification_challenge_indices(&mnemonic);
+                        let words: Vec<String> = mnemonic
+                            .expose_words()
+                            .into_iter()
+                            .map(ToString::to_string)
+                            .collect();
+                        self.sync_ui.pending_words = Some(words);
+                        self.sync_ui.verify_indices = indices;
+                        self.sync_ui.verify_inputs = [String::new(), String::new(), String::new()];
+                    }
+                    Err(e) => {
+                        self.sync_ui.error_msg = Some(e.to_string());
+                    }
+                }
+            }
+            Message::SyncVerifyWordChanged(slot, val) => {
+                if slot < 3 {
+                    self.sync_ui.verify_inputs[slot] = val;
+                }
+            }
+            Message::SyncConfirmVerifyWords => {
+                self.sync_ui.error_msg = None;
+                let Some(words) = &self.sync_ui.pending_words else {
+                    return Task::none();
+                };
+                let joined = zeroize::Zeroizing::new(words.join(" "));
+                let mnemonic = match parse_recovery_mnemonic(&joined) {
+                    Ok(m) => m,
+                    Err(e) => {
+                        self.sync_ui.error_msg = Some(e.to_string());
+                        return Task::none();
+                    }
+                };
+                let checks = [
+                    (
+                        self.sync_ui.verify_indices[0],
+                        self.sync_ui.verify_inputs[0].as_str(),
+                    ),
+                    (
+                        self.sync_ui.verify_indices[1],
+                        self.sync_ui.verify_inputs[1].as_str(),
+                    ),
+                    (
+                        self.sync_ui.verify_indices[2],
+                        self.sync_ui.verify_inputs[2].as_str(),
+                    ),
+                ];
+                if let Err(e) = verify_recovery_words(&mnemonic, &checks) {
+                    self.sync_ui.error_msg = Some(e.to_string());
+                    return Task::none();
+                }
+                match KeyringCredentialStore::save_recovery_mnemonic(&joined) {
+                    Ok(()) => {
+                        self.sync_ui.has_saved_key = true;
+                        self.sync_ui.pending_words = None;
+                        self.sync_ui.revealed_words = None;
+                        self.sync_ui.verify_inputs = [String::new(), String::new(), String::new()];
+                        self.settings.e2e_key_verified = true;
+                        self.persist_settings();
+                        self.sync_ui.status_msg = Some(
+                            "24-word recovery key verified and saved to Windows Credential Manager."
+                                .to_string(),
+                        );
+                    }
+                    Err(e) => {
+                        self.sync_ui.error_msg = Some(format!(
+                            "Could not save key to Windows Credential Manager: {e}"
+                        ));
+                    }
+                }
+            }
+            Message::SyncCancelKeySetup => {
+                self.sync_ui.pending_words = None;
+                self.sync_ui.verify_inputs = [String::new(), String::new(), String::new()];
+                self.sync_ui.error_msg = None;
+            }
+            Message::SyncRestoreKeyInputChanged(val) => {
+                self.sync_ui.restore_input = val;
+            }
+            Message::SyncRestoreKeySubmit => {
+                self.sync_ui.error_msg = None;
+                self.sync_ui.status_msg = None;
+                let parsed = match parse_recovery_mnemonic(&self.sync_ui.restore_input) {
+                    Ok(m) => m,
+                    Err(e) => {
+                        self.sync_ui.error_msg = Some(e.to_string());
+                        return Task::none();
+                    }
+                };
+                let normalized = zeroize::Zeroizing::new(parsed.expose_words().join(" "));
+                match KeyringCredentialStore::save_recovery_mnemonic(&normalized) {
+                    Ok(()) => {
+                        self.sync_ui.has_saved_key = true;
+                        self.sync_ui.restore_input.clear();
+                        self.sync_ui.revealed_words = None;
+                        self.settings.e2e_key_verified = true;
+                        self.persist_settings();
+                        self.sync_ui.status_msg = Some(
+                            "Recovery key saved securely in Windows Credential Manager."
+                                .to_string(),
+                        );
+                    }
+                    Err(e) => {
+                        self.sync_ui.error_msg = Some(format!(
+                            "Could not save key to Windows Credential Manager: {e}"
+                        ));
+                    }
+                }
+            }
+            Message::SyncRevealKeyToggle => {
+                self.sync_ui.error_msg = None;
+                if self.sync_ui.revealed_words.is_some() {
+                    self.sync_ui.revealed_words = None;
+                } else {
+                    match KeyringCredentialStore::load_recovery_mnemonic() {
+                        Ok(Some(raw)) => {
+                            if let Ok(m) = parse_recovery_mnemonic(&raw) {
+                                self.sync_ui.revealed_words = Some(
+                                    m.expose_words()
+                                        .into_iter()
+                                        .map(ToString::to_string)
+                                        .collect(),
+                                );
+                            }
+                        }
+                        Ok(None) => {
+                            self.sync_ui.has_saved_key = false;
+                        }
+                        Err(e) => {
+                            self.sync_ui.error_msg = Some(format!("Could not read key: {e}"));
+                        }
+                    }
+                }
+            }
+            Message::SyncDeleteLocalKey => {
+                self.sync_ui.error_msg = None;
+                let _ = KeyringCredentialStore::delete_recovery_mnemonic();
+                self.sync_ui.has_saved_key = false;
+                self.sync_ui.revealed_words = None;
+                self.settings.e2e_key_verified = false;
+                self.persist_settings();
+                self.sync_ui.status_msg =
+                    Some("Recovery key removed from this computer.".to_string());
+            }
+            Message::SyncExportEncryptedVault => {
+                self.sync_ui.error_msg = None;
+                self.sync_ui.status_msg = None;
+                let raw_key = match KeyringCredentialStore::load_recovery_mnemonic() {
+                    Ok(Some(k)) => k,
+                    Ok(None) => {
+                        self.sync_ui.error_msg =
+                            Some("Create or restore a 24-word recovery key first.".to_string());
+                        return Task::none();
+                    }
+                    Err(e) => {
+                        self.sync_ui.error_msg = Some(format!("Could not read key: {e}"));
+                        return Task::none();
+                    }
+                };
+                let mnemonic = match parse_recovery_mnemonic(&raw_key) {
+                    Ok(m) => m,
+                    Err(e) => {
+                        self.sync_ui.error_msg = Some(e.to_string());
+                        return Task::none();
+                    }
+                };
+                let default_name = format!(
+                    "renewpane-vault-{}.renewpane",
+                    Local::now().format("%Y-%m-%d")
+                );
+                if let Some(path) = rfd::FileDialog::new()
+                    .set_file_name(&default_name)
+                    .add_filter("Renewpane Encrypted Vault", &["renewpane"])
+                    .save_file()
+                {
+                    let now = IsoTimestamp::from_utc(Utc::now());
+                    match build_vault_payload_from_repo(&self.repo, &self.settings, now)
+                        .and_then(|payload| seal_vault_payload(&payload, &mnemonic))
+                    {
+                        Ok(bytes) => match std::fs::write(&path, bytes) {
+                            Ok(()) => {
+                                self.sync_ui.status_msg =
+                                    Some("Encrypted vault (.renewpane) saved.".to_string());
+                            }
+                            Err(e) => {
+                                self.sync_ui.error_msg =
+                                    Some(format!("Could not write vault file: {e}"));
+                            }
+                        },
+                        Err(e) => {
+                            self.sync_ui.error_msg = Some(e.to_string());
+                        }
+                    }
+                }
+            }
+            Message::SyncImportAutoVault => {
+                self.sync_ui.error_msg = None;
+                self.sync_ui.status_msg = None;
+                if let Some(path) = rfd::FileDialog::new()
+                    .add_filter("Renewpane Vault or Backup", &["renewpane", "json"])
+                    .pick_file()
+                {
+                    let bytes = match std::fs::read(&path) {
+                        Ok(b) => b,
+                        Err(e) => {
+                            self.sync_ui.error_msg = Some(format!("Could not read file: {e}"));
+                            return Task::none();
+                        }
+                    };
+                    let mnemonic = KeyringCredentialStore::load_recovery_mnemonic()
+                        .ok()
+                        .flatten()
+                        .and_then(|raw| parse_recovery_mnemonic(&raw).ok());
+                    match parse_auto_import(&bytes, mnemonic.as_ref(), &self.settings) {
+                        Ok((fmt, remote_payload)) => {
+                            let now = IsoTimestamp::from_utc(Utc::now());
+                            if let Ok(local_payload) =
+                                build_vault_payload_from_repo(&self.repo, &self.settings, now)
+                            {
+                                let outcome =
+                                    merge_vault_snapshots(&local_payload, &remote_payload);
+                                let next_settings =
+                                    outcome.merged_settings.apply_onto_local(&self.settings);
+                                let records: Vec<_> = outcome
+                                    .merged_subscriptions
+                                    .iter()
+                                    .map(|r| {
+                                        (
+                                            r.subscription.clone(),
+                                            r.updated_at_ms,
+                                            r.deleted_at_ms,
+                                            r.sync_device_id.clone(),
+                                        )
+                                    })
+                                    .collect();
+                                match self.repo.apply_vault_merge_tx(&records, &next_settings) {
+                                    Ok(()) => {
+                                        self.settings = next_settings;
+                                        self.reload_subs();
+                                        self.sync_ui.status_msg = Some(format!(
+                                            "Imported {} vault: +{} added, {} updated, {} deleted.",
+                                            fmt.as_str(),
+                                            outcome.added,
+                                            outcome.updated,
+                                            outcome.deleted
+                                        ));
+                                    }
+                                    Err(e) => {
+                                        self.sync_ui.error_msg = Some(format!("Merge failed: {e}"));
+                                    }
+                                }
+                            }
+                        }
+                        Err(e) => {
+                            self.sync_ui.error_msg = Some(e.to_string());
+                        }
+                    }
+                }
+            }
+            Message::SyncWifiStartHost => {
+                self.sync_ui.error_msg = None;
+                self.sync_ui.status_msg = None;
+                if self.settings.strict_offline {
+                    self.sync_ui.error_msg =
+                        Some("Turn off Offline Mode in Settings to use Wi-Fi Sync.".to_string());
+                    return Task::none();
+                }
+                self.stop_wifi_host();
+                let now = IsoTimestamp::from_utc(Utc::now());
+                let payload = match build_vault_payload_from_repo(&self.repo, &self.settings, now) {
+                    Ok(p) => p,
+                    Err(e) => {
+                        self.sync_ui.error_msg = Some(e.to_string());
+                        return Task::none();
+                    }
+                };
+                match start_wifi_host(self.settings.strict_offline, payload, 120) {
+                    Ok((info, handle)) => {
+                        self.sync_ui.wifi_host_qr_handle = Some(
+                            iced::widget::svg::Handle::from_memory(info.qr_svg.into_bytes()),
+                        );
+                        self.sync_ui.wifi_host_addr =
+                            Some(format!("{}:{}", info.host_ip, info.port));
+                        self.sync_ui.wifi_host_uri = Some(info.uri);
+                        self.sync_ui.wifi_host_status = "Waiting for your phone...".to_string();
+                        self.wifi_host_handle = Some(handle);
+                    }
+                    Err(e) => {
+                        self.sync_ui.error_msg = Some(e.to_string());
+                    }
+                }
+            }
+            Message::SyncWifiStopHost => {
+                self.stop_wifi_host();
+                self.sync_ui.status_msg = Some("Wi-Fi sync closed.".to_string());
+            }
+            Message::SyncWifiPollTick => {
+                let Some(handle) = &self.wifi_host_handle else {
+                    return Task::none();
+                };
+                let status = handle.poll();
+                match status.state {
+                    WifiHostState::Waiting => {
+                        self.sync_ui.wifi_host_status = "Waiting for your phone...".to_string();
+                    }
+                    WifiHostState::Syncing => {
+                        self.sync_ui.wifi_host_status = "Syncing securely...".to_string();
+                    }
+                    WifiHostState::Completed {
+                        added,
+                        updated,
+                        deleted,
+                    } => {
+                        if let Some(merged_payload) = handle.take_merged_payload() {
+                            let mut next_settings =
+                                merged_payload.settings.apply_onto_local(&self.settings);
+                            next_settings.last_sync_at_ms = Some(Utc::now().timestamp_millis());
+                            let records: Vec<_> = merged_payload
+                                .subscriptions
+                                .iter()
+                                .map(|r| {
+                                    (
+                                        r.subscription.clone(),
+                                        r.updated_at_ms,
+                                        r.deleted_at_ms,
+                                        r.sync_device_id.clone(),
+                                    )
+                                })
+                                .collect();
+                            if self
+                                .repo
+                                .apply_vault_merge_tx(&records, &next_settings)
+                                .is_ok()
+                            {
+                                self.settings = next_settings;
+                                self.reload_subs();
+                            }
+                        }
+                        self.stop_wifi_host();
+                        self.sync_ui.status_msg = Some(format!(
+                            "Wi-Fi sync done: +{added} added, {updated} updated, {deleted} deleted."
+                        ));
+                    }
+                    WifiHostState::Expired => {
+                        self.stop_wifi_host();
+                        self.sync_ui.error_msg =
+                            Some("Wi-Fi QR code expired. Tap Show QR Code again.".to_string());
+                    }
+                    WifiHostState::Failed(err) => {
+                        self.stop_wifi_host();
+                        self.sync_ui.error_msg = Some(format!("Wi-Fi sync failed: {err}"));
+                    }
+                }
+            }
+            Message::SyncWifiJoinUriChanged(val) => {
+                self.sync_ui.wifi_join_uri = val;
+            }
+            Message::SyncWifiJoinSubmit => {
+                self.sync_ui.error_msg = None;
+                self.sync_ui.status_msg = None;
+                let now = IsoTimestamp::from_utc(Utc::now());
+                let payload = match build_vault_payload_from_repo(&self.repo, &self.settings, now) {
+                    Ok(p) => p,
+                    Err(e) => {
+                        self.sync_ui.error_msg = Some(e.to_string());
+                        return Task::none();
+                    }
+                };
+                match join_wifi_sync(
+                    self.settings.strict_offline,
+                    &self.sync_ui.wifi_join_uri,
+                    &payload,
+                ) {
+                    Ok((merged_payload, outcome)) => {
+                        let mut next_settings =
+                            merged_payload.settings.apply_onto_local(&self.settings);
+                        next_settings.last_sync_at_ms = Some(now.as_utc().timestamp_millis());
+                        let records: Vec<_> = merged_payload
+                            .subscriptions
+                            .iter()
+                            .map(|r| {
+                                (
+                                    r.subscription.clone(),
+                                    r.updated_at_ms,
+                                    r.deleted_at_ms,
+                                    r.sync_device_id.clone(),
+                                )
+                            })
+                            .collect();
+                        match self.repo.apply_vault_merge_tx(&records, &next_settings) {
+                            Ok(()) => {
+                                self.settings = next_settings;
+                                self.reload_subs();
+                                self.sync_ui.wifi_join_uri.clear();
+                                self.sync_ui.status_msg = Some(format!(
+                                    "Wi-Fi sync done: +{} added, {} updated, {} deleted.",
+                                    outcome.added, outcome.updated, outcome.deleted
+                                ));
+                            }
+                            Err(e) => {
+                                self.sync_ui.error_msg = Some(format!("Merge save failed: {e}"));
+                            }
+                        }
+                    }
+                    Err(e) => {
+                        self.sync_ui.error_msg = Some(e.to_string());
+                    }
+                }
+            }
+            Message::SyncPickVaultFolder => {
+                if let Some(dir) = rfd::FileDialog::new().pick_folder() {
+                    self.settings.vault_folder_path = Some(dir.to_string_lossy().to_string());
+                    self.persist_settings();
+                    self.sync_ui.status_msg =
+                        Some(format!("Selected folder for {VAULT_FILE_NAME}."));
+                }
+            }
+            Message::SyncFolderNow => {
+                self.sync_ui.error_msg = None;
+                self.sync_ui.status_msg = None;
+                let Some(folder) = self.settings.vault_folder_path.clone() else {
+                    self.sync_ui.error_msg = Some("Pick a sync folder first.".to_string());
+                    return Task::none();
+                };
+                let raw_key = match KeyringCredentialStore::load_recovery_mnemonic() {
+                    Ok(Some(k)) => k,
+                    _ => {
+                        self.sync_ui.error_msg =
+                            Some("Create or restore a 24-word recovery key first.".to_string());
+                        return Task::none();
+                    }
+                };
+                let mnemonic = match parse_recovery_mnemonic(&raw_key) {
+                    Ok(m) => m,
+                    Err(e) => {
+                        self.sync_ui.error_msg = Some(e.to_string());
+                        return Task::none();
+                    }
+                };
+                let now = IsoTimestamp::from_utc(Utc::now());
+                match sync_vault_file(
+                    std::path::Path::new(&folder),
+                    &mnemonic,
+                    &mut self.repo,
+                    &mut self.settings,
+                    now,
+                ) {
+                    Ok(outcome) => {
+                        self.reload_subs();
+                        self.sync_ui.status_msg = Some(format!(
+                            "Folder vault synced: +{} added, {} updated, {} deleted.",
+                            outcome.added, outcome.updated, outcome.deleted
+                        ));
+                    }
+                    Err(e) => {
+                        self.sync_ui.error_msg = Some(e.to_string());
+                    }
+                }
+            }
+            Message::SyncFolderClear => {
+                self.settings.vault_folder_path = None;
+                self.persist_settings();
+            }
+            Message::SyncWebDavUrlChanged(val) => {
+                self.sync_ui.webdav_url = val;
+            }
+            Message::SyncWebDavUserChanged(val) => {
+                self.sync_ui.webdav_username = val;
+            }
+            Message::SyncWebDavPasswordChanged(val) => {
+                self.sync_ui.webdav_password = val;
+            }
+            Message::SyncWebDavSyncNow => {
+                self.sync_ui.error_msg = None;
+                self.sync_ui.status_msg = None;
+                let url = match validate_webdav_url(
+                    &self.sync_ui.webdav_url,
+                    self.settings.strict_offline,
+                ) {
+                    Ok(u) => u,
+                    Err(e) => {
+                        self.sync_ui.error_msg = Some(e.to_string());
+                        return Task::none();
+                    }
+                };
+                let raw_key = match KeyringCredentialStore::load_recovery_mnemonic() {
+                    Ok(Some(k)) => k,
+                    _ => {
+                        self.sync_ui.error_msg =
+                            Some("Create or restore a 24-word recovery key first.".to_string());
+                        return Task::none();
+                    }
+                };
+                let mnemonic = match parse_recovery_mnemonic(&raw_key) {
+                    Ok(m) => m,
+                    Err(e) => {
+                        self.sync_ui.error_msg = Some(e.to_string());
+                        return Task::none();
+                    }
+                };
+                self.settings.webdav_url = Some(url.clone());
+                self.settings.webdav_username = Some(self.sync_ui.webdav_username.clone());
+                self.persist_settings();
+                if !self.sync_ui.webdav_password.is_empty() {
+                    let _ =
+                        KeyringCredentialStore::save_webdav_password(&self.sync_ui.webdav_password);
+                }
+                let now = IsoTimestamp::from_utc(Utc::now());
+                let local_payload =
+                    match build_vault_payload_from_repo(&self.repo, &self.settings, now) {
+                        Ok(p) => p,
+                        Err(e) => {
+                            self.sync_ui.error_msg = Some(e.to_string());
+                            return Task::none();
+                        }
+                    };
+                self.sync_ui.webdav_syncing = true;
+                let username = self.sync_ui.webdav_username.clone();
+                let password = zeroize::Zeroizing::new(self.sync_ui.webdav_password.clone());
+                let strict = self.settings.strict_offline;
+                return Task::perform(
+                    async move {
+                        let (_merged, outcome) = sync_webdav(
+                            &url,
+                            &username,
+                            &password,
+                            &mnemonic,
+                            strict,
+                            &local_payload,
+                        )
+                        .await
+                        .map_err(|e| e.to_string())?;
+                        Ok(format!(
+                            "WebDAV synced: +{} added, {} updated, {} deleted.",
+                            outcome.added, outcome.updated, outcome.deleted
+                        ))
+                    },
+                    Message::SyncWebDavFinished,
+                );
+            }
+            Message::SyncWebDavFinished(res) => {
+                self.sync_ui.webdav_syncing = false;
+                match res {
+                    Ok(msg) => {
+                        self.settings.last_sync_at_ms = Some(Utc::now().timestamp_millis());
+                        self.persist_settings();
+                        self.sync_ui.status_msg = Some(msg);
+                    }
+                    Err(err) => {
+                        self.sync_ui.error_msg = Some(err);
+                    }
+                }
+            }
+            Message::OpenSupportUrl => {
+                if self.settings.strict_offline {
+                    self.status_banner = Some(
+                        "Offline Mode is on. Turn it off in Settings to open the support link."
+                            .to_string(),
+                    );
+                    return Task::none();
+                }
+                if let Some(url) = self.settings.support_url.as_deref().or(DEFAULT_SUPPORT_URL) {
+                    if let Err(err) = open_safe_url(url) {
+                        self.status_banner = Some(format!("Blocked unsafe link: {err}"));
+                    }
+                }
+            }
+
             // In-App Auto-Updater
             Message::CheckForUpdatesBackground => {
                 return self.spawn_update_check(false);
@@ -1552,10 +2234,10 @@ impl AppState {
                     .and_then(|id| window::screenshot(id).map(Message::ScreenshotCaptured));
             }
             Message::ScreenshotCaptured(shot) => {
+                let is_light = self.resolved_is_light();
                 if let Some(runner) = &mut self.screenshot_runner {
                     if let Some(filename) = runner.current_filename() {
                         let out_path = runner.output_dir.join(filename);
-                        let is_light = self.settings.glass_preset.spec().is_light;
                         let composited = composite_premul_over_studio_backdrop(
                             shot.size.width,
                             shot.size.height,
@@ -1572,8 +2254,7 @@ impl AppState {
                         }
                     }
                     runner.step += 1;
-                    let mut extra_resize: Option<Task<Message>> = None;
-                    let mut wait_ms = 240u64;
+                    let wait_ms = 240u64;
                     let default_due = default_due_date_for_selection(
                         self.cal_year,
                         self.cal_month,
@@ -1581,61 +2262,86 @@ impl AppState {
                     );
                     match runner.step {
                         1 => {
-                            let obs = GlassPresetId::SmokedObsidian;
-                            self.settings.glass_preset = obs;
-                            self.settings.glass_uniforms = (&obs.spec()).into();
-                            self.settings.glass_accent = GlassAccentId::Coral;
+                            self.settings.theme_mode = ThemeMode::Light;
+                            self.settings.surface_style = SurfaceStyle::LiquidGlass;
+                            self.settings.glass_accent = GlassAccentId::ClearGlass;
                             self.settings.radar_backdrop = false;
+                            self.settings.privacy_frost = false;
+                            self.apply_appearance_defaults();
                         }
                         2 => {
-                            let wp = GlassPresetId::WarmPaper;
-                            self.settings.glass_preset = wp;
-                            self.settings.glass_uniforms = (&wp.spec()).into();
+                            self.settings.theme_mode = ThemeMode::Dark;
+                            self.settings.surface_style = SurfaceStyle::CleanMatte;
                             self.settings.glass_accent = GlassAccentId::ClearGlass;
                             self.settings.radar_backdrop = false;
+                            self.apply_appearance_defaults();
                         }
                         3 => {
-                            let lg = GlassPresetId::LiquidGlass;
-                            self.settings.glass_preset = lg;
-                            self.settings.glass_uniforms = (&lg.spec()).into();
-                            self.settings.glass_accent = GlassAccentId::Sky;
-                            self.settings.radar_backdrop = true;
-                            self.radar_sweep_spring.snap_immediate(0.35);
-                        }
-                        4 => {
-                            let lg = GlassPresetId::LiquidGlass;
-                            self.settings.glass_preset = lg;
-                            self.settings.glass_uniforms = (&lg.spec()).into();
+                            self.settings.theme_mode = ThemeMode::Light;
+                            self.settings.surface_style = SurfaceStyle::CleanMatte;
                             self.settings.glass_accent = GlassAccentId::ClearGlass;
                             self.settings.radar_backdrop = false;
-                            self.settings.quiet_hours_start = Some("22:00".to_string());
-                            self.settings.quiet_hours_end = Some("08:00".to_string());
-                            self.radar_sweep_spring.snap_immediate(0.0);
-                            self.settings_open = true;
-                            self.settings_tab = SettingsTab::General;
-                            self.settings_advanced_open = false;
-                            self.add_bill_modal = None;
+                            self.apply_appearance_defaults();
                         }
-                        5 => {
+                        4 => {
+                            self.settings.theme_mode = ThemeMode::Dark;
+                            self.settings.surface_style = SurfaceStyle::LiquidGlass;
                             self.settings.glass_accent = GlassAccentId::Coral;
+                            self.settings.radar_backdrop = false;
+                            self.apply_appearance_defaults();
                             self.settings_open = true;
                             self.settings_tab = SettingsTab::AppearanceAndGlass;
                             self.add_bill_modal = None;
                         }
-                        6 => {
+                        5 => {
+                            self.settings.theme_mode = ThemeMode::Dark;
+                            self.settings.surface_style = SurfaceStyle::LiquidGlass;
                             self.settings.glass_accent = GlassAccentId::ClearGlass;
+                            self.apply_appearance_defaults();
+                            let sample_uri = "renewpane-sync://v1?h=192.0.2.42&p=54321&k=sample_key_preview_only&t=sample_tok";
+                            if let Ok(svg) = generate_qr_svg(sample_uri) {
+                                self.sync_ui.wifi_host_qr_handle =
+                                    Some(iced::widget::svg::Handle::from_memory(svg.into_bytes()));
+                                self.sync_ui.wifi_host_addr = Some("192.0.2.42:54321".to_string());
+                                self.sync_ui.wifi_host_uri = Some(sample_uri.to_string());
+                                self.sync_ui.wifi_host_status =
+                                    "Waiting for your phone...".to_string();
+                            }
                             self.settings_open = true;
                             self.settings_tab = SettingsTab::BackupAndData;
                             self.add_bill_modal = None;
                         }
+                        6 => {
+                            self.sync_ui.wifi_host_qr_handle = None;
+                            self.sync_ui.wifi_host_uri = None;
+                            self.sync_ui.wifi_host_addr = None;
+                            self.settings_open = false;
+                            self.add_bill_modal = None;
+                            self.settings.theme_mode = ThemeMode::Dark;
+                            self.settings.surface_style = SurfaceStyle::LiquidGlass;
+                            self.settings.glass_accent = GlassAccentId::Coral;
+                            self.apply_appearance_defaults();
+                        }
                         7 => {
+                            self.settings_open = false;
+                            self.add_bill_modal = None;
+                            self.settings.theme_mode = ThemeMode::Light;
+                            self.settings.surface_style = SurfaceStyle::LiquidGlass;
+                            self.settings.glass_accent = GlassAccentId::Sage;
+                            self.apply_appearance_defaults();
+                        }
+                        8 => {
+                            self.settings.theme_mode = ThemeMode::Dark;
+                            self.settings.surface_style = SurfaceStyle::LiquidGlass;
+                            self.settings.glass_accent = GlassAccentId::ClearGlass;
+                            self.apply_appearance_defaults();
                             self.settings_open = false;
                             self.add_bill_modal = Some(AddBillModalState::new(
                                 self.settings.synced.home_currency,
                                 default_due,
                             ));
                         }
-                        8 => {
+                        9 => {
                             let mut modal = AddBillModalState::new(
                                 self.settings.synced.home_currency,
                                 default_due,
@@ -1649,7 +2355,7 @@ impl AppState {
                             );
                             self.add_bill_modal = Some(modal);
                         }
-                        9 => {
+                        10 => {
                             let mut modal = AddBillModalState::new(
                                 self.settings.synced.home_currency,
                                 default_due,
@@ -1669,68 +2375,35 @@ impl AppState {
                             modal.step = AddBillStep::Form { from_slug: None };
                             self.add_bill_modal = Some(modal);
                         }
-                        10 => {
-                            let mut modal = AddBillModalState::new(
-                                self.settings.synced.home_currency,
-                                default_due,
-                            );
-                            modal.start_custom(self.settings.synced.home_currency, default_due);
-                            modal.draft.apply_real_life_template("rent");
-                            modal.draft.price_input = "1250.00".to_string();
-                            modal.draft.icon_picker_open = true;
-                            modal.step = AddBillStep::Form { from_slug: None };
-                            self.add_bill_modal = Some(modal);
-                        }
                         11 => {
-                            self.settings_open = false;
                             self.add_bill_modal = None;
-                            self.mini_radar_mode = true;
-                            self.viewport_size = [400.0, 480.0];
-                            extra_resize = Some(
-                                window::get_latest()
-                                    .and_then(|id| window::resize(id, Size::new(400.0, 480.0))),
-                            );
-                            wait_ms = 340;
+                            self.settings.quiet_hours_start = Some("22:00".to_string());
+                            self.settings.quiet_hours_end = Some("08:00".to_string());
+                            self.settings_open = true;
+                            self.settings_tab = SettingsTab::General;
+                            self.settings_advanced_open = false;
                         }
                         12 => {
-                            let lg = GlassPresetId::LiquidGlass;
-                            self.mini_radar_mode = false;
                             self.settings_open = false;
                             self.add_bill_modal = None;
-                            self.currency_search.clear();
-                            self.settings.glass_preset = lg;
-                            self.settings.glass_uniforms = (&lg.spec()).into();
+                            self.settings.theme_mode = ThemeMode::Dark;
+                            self.settings.surface_style = SurfaceStyle::LiquidGlass;
                             self.settings.glass_accent = GlassAccentId::ClearGlass;
-                            self.settings.radar_backdrop = false;
-                            self.settings.onboarding_step = OnboardingStep::PickCurrency;
-                            self.viewport_size = [1280.0, 800.0];
-                            extra_resize = Some(
-                                window::get_latest()
-                                    .and_then(|id| window::resize(id, Size::new(1280.0, 800.0))),
-                            );
-                            wait_ms = 340;
-                        }
-                        13 => {
-                            self.settings.onboarding_step = OnboardingStep::PickTheme;
-                        }
-                        14 => {
-                            self.settings.onboarding_step = OnboardingStep::FirstBill;
+                            self.settings.privacy_frost = true;
+                            self.apply_appearance_defaults();
                         }
                         _ => {
+                            self.settings.privacy_frost = false;
                             self.settings.onboarding_step = OnboardingStep::Completed;
                             return window::get_latest().and_then(window::close);
                         }
                     }
-                    let wait_task = Task::perform(
+                    return Task::perform(
                         async move {
                             tokio::time::sleep(Duration::from_millis(wait_ms)).await;
                         },
                         |_| Message::ScreenshotWaitDone,
                     );
-                    if let Some(resize_task) = extra_resize {
-                        return Task::batch([resize_task, wait_task]);
-                    }
-                    return wait_task;
                 }
             }
         }
@@ -1740,7 +2413,7 @@ impl AppState {
     pub fn appearance(&self, _theme: &iced::Theme) -> iced::application::Appearance {
         iced::application::Appearance {
             background_color: iced::Color::TRANSPARENT,
-            text_color: if self.settings.glass_preset.spec().is_light {
+            text_color: if self.resolved_is_light() {
                 crate::theme::palette::GRAPHITE
             } else {
                 crate::theme::palette::PAPER
@@ -1757,8 +2430,10 @@ impl AppState {
             0.0
         };
 
-        let uniforms = GlassUniforms::from_config(
-            self.settings.glass_preset,
+        let resolved_is_light = self.resolved_is_light();
+        let uniforms = GlassUniforms::from_appearance(
+            resolved_is_light,
+            self.settings.surface_style,
             &self.settings.glass_uniforms,
             self.settings.glass_accent,
             self.viewport_size,
@@ -1773,8 +2448,10 @@ impl AppState {
             false,
         );
 
-        let theme = ResolvedTheme::from_preset_with_glass(
-            self.settings.glass_preset,
+        let theme = ResolvedTheme::from_appearance(
+            self.settings.theme_mode,
+            resolved_is_light,
+            self.settings.surface_style,
             self.settings.glass_accent,
             self.settings.text_scale,
             self.settings.radar_backdrop,
@@ -1921,6 +2598,7 @@ impl AppState {
                 &self.catalog_refresh_state,
                 &self.update_state,
                 has_active_samples,
+                &self.sync_ui,
             ));
         }
 
@@ -1974,6 +2652,11 @@ impl AppState {
 
         if self.pacer.needs_frame_subscription() {
             subs.push(window::frames().map(Message::FrameTick));
+        }
+        if self.wifi_host_handle.is_some() {
+            subs.push(
+                iced::time::every(Duration::from_millis(500)).map(|_| Message::SyncWifiPollTick),
+            );
         }
 
         IcedSub::batch(subs)
@@ -2062,7 +2745,9 @@ mod tests {
     use super::*;
     use crate::message::SyncOutcome;
     use renewpane_core::domain::ids::{HexColor, MinorUnitAmount};
-    use renewpane_core::domain::settings::{AlertSchedule, HoursOfWorkConfig, LegacyThemeWire};
+    use renewpane_core::domain::settings::{
+        AlertSchedule, GlassPresetId, HoursOfWorkConfig, LegacyThemeWire,
+    };
     use renewpane_core::domain::subscription::{BillingCycle, ServiceCategory};
 
     #[test]

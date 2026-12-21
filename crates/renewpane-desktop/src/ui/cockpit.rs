@@ -19,7 +19,8 @@ use crate::theme::presets::ResolvedTheme;
 use crate::ui::gliding_capsule::{gliding_item_button_style, GlidingCapsuleGroup};
 use crate::ui::{
     brand_icon_widget, chevron_svg, font_medium, font_semibold, panel_container, pill_button_style,
-    segmented_well_style, slim_scrollable_style, slim_vertical_direction, ChevronDir,
+    segmented_well_style, slim_scrollable_style, slim_vertical_direction, ui_icon_svg, ChevronDir,
+    UiIconKind,
 };
 
 fn truncate_label(s: &str, max_chars: usize) -> String {
@@ -84,8 +85,12 @@ pub fn view_cockpit<'a>(
 
     let hours_mode = settings.synced.hours_of_work.enabled;
     let hourly_rate = settings.synced.hours_of_work.hourly_rate_minor;
+    let frost = settings.privacy_frost;
 
     let format_value = |minor: MinorUnitAmount, unit: HoursUnit| -> String {
+        if frost {
+            return "••••".to_string();
+        }
         if hours_mode {
             if let Some(rate) = hourly_rate {
                 return format_hours_of_work(to_hours_of_work(minor, rate), unit);
@@ -176,15 +181,81 @@ pub fn view_cockpit<'a>(
     .padding(3)
     .style(segmented_well_style(theme, well_r));
 
+    let frost_btn = {
+        let fg = if frost {
+            theme.primary_ink
+        } else {
+            theme.muted_ink
+        };
+        let bg = if frost {
+            theme.accent_color()
+        } else if theme.spec.is_light {
+            with_alpha(hex_to_color("#FFFFFF"), 0.55)
+        } else {
+            with_alpha(theme.recessed_well, 0.72)
+        };
+        let border_col = if frost {
+            theme.accent_border()
+        } else {
+            theme.hairline
+        };
+        button(
+            container(ui_icon_svg(
+                if frost {
+                    UiIconKind::EyeOff
+                } else {
+                    UiIconKind::Eye
+                },
+                fg,
+                16.0,
+            ))
+            .width(Length::Fixed(28.0))
+            .height(Length::Fixed(28.0))
+            .center_x(Length::Fixed(28.0))
+            .center_y(Length::Fixed(28.0)),
+        )
+        .padding(0)
+        .width(Length::Fixed(28.0))
+        .height(Length::Fixed(28.0))
+        .style(move |_, status| {
+            let hover_boost = match status {
+                iced::widget::button::Status::Hovered => 0.14,
+                iced::widget::button::Status::Pressed => 0.06,
+                _ => 0.0,
+            };
+            iced::widget::button::Style {
+                background: Some(
+                    Color {
+                        a: (bg.a + hover_boost).clamp(0.0, 0.96),
+                        ..bg
+                    }
+                    .into(),
+                ),
+                border: Border {
+                    color: border_col,
+                    width: 1.0,
+                    radius: 8.0.into(),
+                },
+                ..Default::default()
+            }
+        })
+        .on_press(Message::TogglePrivacyFrost)
+    };
+
     let summary_card = panel_container(
         theme,
         column![
             row![
                 column![
-                    text("Total This Month")
-                        .size(theme.scale_font(14.0))
-                        .font(font_semibold())
-                        .color(theme.muted_ink),
+                    row![
+                        text("This month")
+                            .size(theme.scale_font(14.0))
+                            .font(font_semibold())
+                            .color(theme.muted_ink),
+                        frost_btn,
+                    ]
+                    .spacing(8)
+                    .align_y(Alignment::Center),
                     text(format_value(monthly_minor, HoursUnit::Month))
                         .size(theme.scale_font(36.0))
                         .font(font_semibold())
@@ -193,7 +264,7 @@ pub fn view_cockpit<'a>(
                 .spacing(4),
                 Space::with_width(28),
                 column![
-                    text("Total This Year")
+                    text("This year")
                         .size(theme.scale_font(14.0))
                         .font(font_semibold())
                         .color(theme.muted_ink),
@@ -251,7 +322,7 @@ pub fn view_cockpit<'a>(
     let leading_blanks = first_of_month.weekday().num_days_from_monday() as usize;
     let total_days = days_in_month(cal_year, cal_month);
 
-    let mut weekday_header = row![].spacing(4);
+    let mut weekday_header = row![].spacing(5);
     for wd in ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"] {
         weekday_header = weekday_header.push(
             container(
@@ -265,18 +336,18 @@ pub fn view_cockpit<'a>(
         );
     }
 
-    let mut cal_rows = column![weekday_header].spacing(4);
+    let mut cal_rows = column![weekday_header].spacing(5);
     let mut cell_index = 0usize;
     let total_cells = (leading_blanks + total_days as usize).div_ceil(7) * 7;
 
     while cell_index < total_cells {
-        let mut week_row = row![].spacing(4);
+        let mut week_row = row![].spacing(5);
         for _ in 0..7 {
             if cell_index < leading_blanks || cell_index >= leading_blanks + total_days as usize {
                 week_row = week_row.push(
-                    container(Space::with_height(68))
+                    container(Space::with_height(70))
                         .width(Length::Fill)
-                        .height(Length::Fixed(72.0)),
+                        .height(Length::Fixed(74.0)),
                 );
             } else {
                 let day_num = (cell_index - leading_blanks + 1) as u32;
@@ -292,29 +363,93 @@ pub fn view_cockpit<'a>(
                         && !matches!(derive_trial_fuse(s, now_utc), TrialState::Defused(_))
                 });
 
-                let mut icons_row = row![].spacing(4).align_y(Alignment::Center);
-                for sub in day_subs.iter().take(3) {
-                    icons_row = icons_row.push(brand_icon_widget(
-                        sub.service_slug.as_ref().map(|s| s.as_str()),
-                        sub.category,
-                        sub.brand_color.to_hex().as_str(),
-                        20.0,
-                        theme.spec.is_light,
-                    ));
-                }
-                if day_subs.len() > 3 {
-                    icons_row = icons_row.push(
-                        text(format!("+{}", day_subs.len() - 3))
-                            .size(theme.scale_font(12.0))
-                            .font(font_semibold())
-                            .color(theme.muted_ink),
-                    );
-                }
+                let center_icons: Element<'a, Message> = match day_subs.len() {
+                    0 => Space::with_height(26).into(),
+                    1 => {
+                        let sub = day_subs[0];
+                        container(brand_icon_widget(
+                            sub.service_slug.as_ref().map(|s| s.as_str()),
+                            sub.category,
+                            sub.brand_color.to_hex().as_str(),
+                            28.0,
+                            theme.spec.is_light,
+                        ))
+                        .width(Length::Fill)
+                        .center_x(Length::Fill)
+                        .center_y(Length::Shrink)
+                        .into()
+                    }
+                    _ => {
+                        let mut pair = row![].spacing(4).align_y(Alignment::Center);
+                        for sub in day_subs.iter().take(2) {
+                            pair = pair.push(brand_icon_widget(
+                                sub.service_slug.as_ref().map(|s| s.as_str()),
+                                sub.category,
+                                sub.brand_color.to_hex().as_str(),
+                                22.0,
+                                theme.spec.is_light,
+                            ));
+                        }
+                        container(pair)
+                            .width(Length::Fill)
+                            .center_x(Length::Fill)
+                            .center_y(Length::Shrink)
+                            .into()
+                    }
+                };
 
                 let is_today = cell_date == today;
                 let is_selected = selected_day == Some(day_num);
 
-                let bomb_dot: Element<'a, Message> = if has_trial_bomb {
+                let extra_count = day_subs.len().saturating_sub(2);
+                let top_right: Element<'a, Message> = if extra_count > 0 {
+                    let pill_bg = if has_trial_bomb {
+                        with_alpha(CRIMSON, 0.24)
+                    } else if theme.spec.is_light {
+                        with_alpha(GRAPHITE, 0.10)
+                    } else {
+                        with_alpha(PAPER, 0.14)
+                    };
+                    let pill_fg = if has_trial_bomb {
+                        CRIMSON
+                    } else {
+                        theme.primary_ink
+                    };
+                    row![
+                        if has_trial_bomb {
+                            Element::from(container(Space::with_width(7).height(7)).style(|_| {
+                                container::Style {
+                                    background: Some(CRIMSON.into()),
+                                    border: Border {
+                                        radius: 4.0.into(),
+                                        ..Default::default()
+                                    },
+                                    ..Default::default()
+                                }
+                            }))
+                        } else {
+                            Space::with_width(0).into()
+                        },
+                        container(
+                            text(format!("+{extra_count}"))
+                                .size(theme.scale_font(10.0))
+                                .font(font_semibold())
+                                .color(pill_fg),
+                        )
+                        .padding([1, 5])
+                        .style(move |_| container::Style {
+                            background: Some(pill_bg.into()),
+                            border: Border {
+                                radius: 6.0.into(),
+                                ..Default::default()
+                            },
+                            ..Default::default()
+                        }),
+                    ]
+                    .spacing(3)
+                    .align_y(Alignment::Center)
+                    .into()
+                } else if has_trial_bomb {
                     container(Space::with_width(7).height(7))
                         .style(|_| container::Style {
                             background: Some(CRIMSON.into()),
@@ -346,56 +481,81 @@ pub fn view_cockpit<'a>(
                     };
                     container(
                         text(day_num.to_string())
-                            .size(theme.scale_font(13.0))
+                            .size(theme.scale_font(12.0))
                             .font(font_semibold())
                             .color(badge_fg),
                     )
-                    .width(Length::Fixed(24.0))
-                    .height(Length::Fixed(24.0))
-                    .center_x(Length::Fixed(24.0))
-                    .center_y(Length::Fixed(24.0))
+                    .width(Length::Fixed(22.0))
+                    .height(Length::Fixed(22.0))
+                    .center_x(Length::Fixed(22.0))
+                    .center_y(Length::Fixed(22.0))
                     .style(move |_| container::Style {
                         background: Some(badge_bg.into()),
                         border: Border {
                             color: badge_border,
                             width: 1.0,
-                            radius: 12.0.into(),
+                            radius: 11.0.into(),
                         },
                         ..Default::default()
                     })
                     .into()
                 } else {
                     text(day_num.to_string())
-                        .size(theme.scale_font(13.0))
-                        .font(font_medium())
-                        .color(theme.muted_ink)
+                        .size(theme.scale_font(12.0))
+                        .font(if day_subs.is_empty() {
+                            font_medium()
+                        } else {
+                            font_semibold()
+                        })
+                        .color(if day_subs.is_empty() {
+                            theme.muted_ink
+                        } else {
+                            theme.primary_ink
+                        })
                         .into()
                 };
 
                 let day_content = column![
-                    row![day_badge, Space::with_width(Length::Fill), bomb_dot,]
+                    row![day_badge, Space::with_width(Length::Fill), top_right,]
                         .align_y(Alignment::Center),
-                    Space::with_height(Length::Fill),
-                    icons_row,
+                    container(center_icons)
+                        .width(Length::Fill)
+                        .height(Length::Fill)
+                        .center_x(Length::Fill)
+                        .center_y(Length::Fill),
                 ]
                 .spacing(4);
 
+                let is_matte =
+                    theme.surface == renewpane_core::domain::settings::SurfaceStyle::CleanMatte;
                 let tile_bg = if theme.spec.is_light {
-                    with_alpha(hex_to_color("#EAE5DB"), 0.65)
+                    if is_matte {
+                        hex_to_color("#EAE5DC")
+                    } else if day_subs.is_empty() {
+                        with_alpha(hex_to_color("#FFFFFF"), 0.34)
+                    } else {
+                        with_alpha(hex_to_color("#FFFFFF"), 0.62)
+                    }
+                } else if is_matte {
+                    hex_to_color("#23221F")
+                } else if day_subs.is_empty() {
+                    with_alpha(theme.recessed_well, 0.38)
                 } else {
-                    with_alpha(theme.recessed_well, 0.55)
+                    with_alpha(hex_to_color("#2E2C29"), 0.64)
                 };
                 let tile_hover = if theme.spec.is_light {
-                    with_alpha(hex_to_color("#E2DDD2"), 0.90)
+                    with_alpha(hex_to_color("#FFFFFF"), 0.80)
                 } else {
-                    with_alpha(theme.recessed_well, 0.85)
+                    with_alpha(hex_to_color("#383632"), 0.82)
                 };
                 let (tile_border_col, tile_border_w) = if is_selected {
                     (theme.accent_border(), 1.5)
                 } else if is_today {
-                    (with_alpha(theme.accent_border(), 0.65), 1.0)
+                    (with_alpha(theme.accent_border(), 0.72), 1.0)
                 } else if has_trial_bomb {
-                    (with_alpha(CRIMSON, 0.55), 1.0)
+                    (with_alpha(CRIMSON, 0.60), 1.0)
+                } else if theme.spec.is_light && !is_matte {
+                    (with_alpha(Color::WHITE, 0.78), 1.0)
                 } else {
                     (theme.hairline, 1.0)
                 };
@@ -405,7 +565,7 @@ pub fn view_cockpit<'a>(
                         container(day_content)
                             .padding(6)
                             .width(Length::Fill)
-                            .height(Length::Fixed(72.0)),
+                            .height(Length::Fixed(74.0)),
                     )
                     .padding(0)
                     .width(Length::Fill)
@@ -420,7 +580,7 @@ pub fn view_cockpit<'a>(
                             border: Border {
                                 color: tile_border_col,
                                 width: tile_border_w,
-                                radius: ctrl_r.into(),
+                                radius: 13.0.into(),
                             },
                             ..Default::default()
                         }
@@ -478,15 +638,15 @@ pub fn view_cockpit<'a>(
             cal_rows,
             selected_summary,
         ]
-        .spacing(10),
-        16,
+        .spacing(8),
+        14,
         card_r,
         None,
     )
     .width(Length::Fill);
 
     let left_pane = column![summary_card, calendar_card]
-        .spacing(14)
+        .spacing(12)
         .width(Length::FillPortion(60));
 
     // RIGHT RAIL
@@ -630,10 +790,14 @@ pub fn view_cockpit<'a>(
                     auto_renews: true,
                     post_trial_amount_minor,
                     ..
-                } => format!(
-                    "{countdown_label}, renews at {}",
-                    format_minor_amount(*post_trial_amount_minor, sub.currency_code)
-                ),
+                } => {
+                    let price = if frost {
+                        "••••".to_string()
+                    } else {
+                        format_minor_amount(*post_trial_amount_minor, sub.currency_code)
+                    };
+                    format!("{countdown_label}, renews at {price}")
+                }
                 BillingCycle::Trial {
                     auto_renews: false, ..
                 } => format!("{countdown_label}, stops automatically"),
@@ -881,7 +1045,7 @@ pub fn view_cockpit<'a>(
             .center_x(Length::Fill),
         );
     } else {
-        for (idx, sub) in visible_subs.iter().take(20).enumerate() {
+        for (idx, sub) in visible_subs.iter().enumerate() {
             let is_queued = matches!(sub.status, SubscriptionStatus::CancelQueued { .. });
             let is_paused = matches!(sub.status, SubscriptionStatus::Paused { .. });
             let is_menu_open = expanded_sub_menu == Some(sub.id);
@@ -1067,19 +1231,31 @@ pub fn view_cockpit<'a>(
                 overflow_row = Some(secondary_actions.into());
             }
 
-            let price_str = match &sub.cycle {
-                BillingCycle::Trial {
-                    auto_renews: true,
-                    post_trial_amount_minor,
-                    ..
-                } => format!(
-                    "Free now, then {}",
-                    format_minor_amount(*post_trial_amount_minor, sub.currency_code)
-                ),
-                BillingCycle::Trial {
-                    auto_renews: false, ..
-                } => "Free trial".to_string(),
-                _ => format_minor_amount(sub.amount_minor, sub.currency_code),
+            let price_str = if frost {
+                match &sub.cycle {
+                    BillingCycle::Trial {
+                        auto_renews: true, ..
+                    } => "Free now, then ••••".to_string(),
+                    BillingCycle::Trial {
+                        auto_renews: false, ..
+                    } => "Free trial".to_string(),
+                    _ => "••••".to_string(),
+                }
+            } else {
+                match &sub.cycle {
+                    BillingCycle::Trial {
+                        auto_renews: true,
+                        post_trial_amount_minor,
+                        ..
+                    } => format!(
+                        "Free now, then {}",
+                        format_minor_amount(*post_trial_amount_minor, sub.currency_code)
+                    ),
+                    BillingCycle::Trial {
+                        auto_renews: false, ..
+                    } => "Free trial".to_string(),
+                    _ => format_minor_amount(sub.amount_minor, sub.currency_code),
+                }
             };
 
             let sched_str = schedule_summary(&sub.cycle);

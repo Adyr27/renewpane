@@ -91,9 +91,14 @@ fn fs_main(in: VertexOut) -> @location(0) vec4<f32> {
     let counter_dot = clamp(dot(normal_xy, -light_dir), 0.0, 1.0);
     let dir_boost = 0.08 + 0.92 * pow(primary_dot, 1.8) + 0.10 * counter_dot;
 
+    let is_clean_matte = (u.flags & 8u) != 0u;
     let body_a = select(
         1.0,
-        select(clamp(u.smoke_alpha, 0.20, 0.96), clamp(u.smoke_alpha, 0.78, 0.96), is_light),
+        select(
+            select(clamp(u.smoke_alpha, 0.28, 0.96), clamp(u.smoke_alpha, 0.62, 0.96), is_light),
+            0.98,
+            is_clean_matte
+        ),
         is_desktop
     );
     let a = clamp(body_a * mask, 0.0, 1.0);

@@ -12,29 +12,30 @@
 <p><strong>Never pay for a free trial you forgot. Private bill tracker for Windows and Android.</strong></p>
 
 <p>
-  <a href="https://github.com/Adyr27/renewpane/releases/latest"><img src="https://img.shields.io/badge/Download_v1.3.0-Windows_%26_Android-E2664B?style=flat-square" alt="Download v1.3.0 Windows and Android"></a>
-  <img src="https://img.shields.io/badge/Zero_Tracking-100%25_Offline-6E8A6A?style=flat-square" alt="Zero Tracking">
-  <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-4C93C9?style=flat-square" alt="MIT License"></a>
+  <a href="https://github.com/Adyr27/renewpane/releases/latest"><img src="https://img.shields.io/badge/Download_v2.0.0-Windows_%26_Android-E2664B?style=flat-square" alt="Download v2.0.0 Windows and Android"></a>
+  <img src="https://img.shields.io/badge/Zero_Tracking-Local--First-6E8A6A?style=flat-square" alt="Zero Tracking Local-First">
+  <a href="LICENSE"><img src="https://img.shields.io/badge/License-AGPLv3-6E8A6A?style=flat-square" alt="AGPLv3 License"></a>
 </p>
 
 </div>
 
 ---
 
-Most bill trackers want your bank login, charge a monthly fee, or fill your inbox with ads. **Renewpane** (v1.3.0) keeps every subscription, rent bill, utility, and free trial on your own Windows PC and Android phone, with no account and no tracking.
+Most bill trackers ask for your bank login, charge a monthly fee, or lock sync behind an account. **Renewpane v2.0.0** keeps every subscription, rent bill, utility, and free trial right on your own Windows PC and Android phone. It is free forever, open source under AGPLv3, and built with zero tracking or ads.
 
 ## What You Get
 
-- **Calendar & clear totals:** See your month on one grid, check what is due in the next 7 days, and view true monthly and yearly totals at a glance.
-- **Free trial alerts & gentle check-ins:** Get warned before a free trial charges you, open its cancel page in one click, and answer *"Still using this?"* reminders before bills repeat.
-- **Built-in plans, real bills & payday split:** Pick from 87 popular services or add rent, power, water, insurance, and gym dues, then group bills by each paycheck.
-- **1-tap Privacy Frost & 4 calm themes:** Blur every dollar amount with one tap when people are nearby, and switch between 4 calm themes including Liquid Glass and Warm Paper.
-- **100% private & offline with two-way backup:** No account or bank password needed. Move your bills between Windows and Android anytime with one `.json` backup file, or export a `.ics` calendar.
+- **Clear calendar and monthly totals:** See every bill on a rounded-square calendar grid with large official brand icons, check what is due in the next 7 days, and view your monthly and yearly totals at a glance.
+- **Free trial alerts and gentle check-ins:** Get warned before a free trial turns into a charge, jump straight to its cancel page in one click, and handle *"Still using this?"* check-ins before bills repeat.
+- **87 built-in services, custom bills, and payday split:** Pick from 87 popular services or track rent, electricity, water, insurance, and gym dues. Group upcoming bills by your paydays so nothing catches you short.
+- **Light and Dark Liquid Glass:** Choose Light, Dark, or System mode, switch between translucent Liquid Glass and crisp Clean Matte, and pick from 5 glass accents (Clear Glass, Coral, Sage, Sky, or Amber).
+- **1-tap Privacy Frost:** Tap the eye button right beside **"This month"** to hide every price on screen when someone sits next to you.
+- **Free encrypted sync with zero accounts:** Create a 24-word recovery key, lock your backup file before it ever leaves your device, and sync between Windows and Android over Home Wi-Fi QR, a shared cloud folder (OneDrive, Google Drive, Dropbox, Syncthing), or your own WebDAV server.
 
 ## Screenshots
 
 <div align="center">
-  <p><img src=".github/media/showcase-android.webp" alt="Renewpane on Android showing Calendar, Privacy Frost, and Payday Split" width="100%"></p>
+  <p><img src=".github/media/showcase-android.webp" alt="Renewpane v2.0.0 on Android showing Calendar, Privacy Frost, and Payday Split" width="100%"></p>
   <table>
     <tr>
       <td width="50%"><img src=".github/media/showcase-services.webp" alt="Pick from 87 services or add a custom bill in Renewpane" width="100%"></td>
@@ -42,53 +43,66 @@ Most bill trackers want your bank login, charge a monthly fee, or fill your inbo
     </tr>
     <tr>
       <td width="50%"><img src=".github/media/showcase-custom.webp" alt="Custom bill and flexible repeat schedule editor" width="100%"></td>
-      <td width="50%"><img src=".github/media/showcase-appearance.webp" alt="Themes and Liquid Glass controls in Renewpane" width="100%"></td>
+      <td width="50%"><img src=".github/media/showcase-appearance.webp" alt="Light and Dark Liquid Glass controls in Renewpane v2.0.0" width="100%"></td>
     </tr>
   </table>
 </div>
 
-## Download v1.3.0
+## Install Renewpane v2.0.0
 
 ### Windows (Windows 10 and 11, 64-bit)
 
-1. Download **`Renewpane.exe`** from the [Latest Release](https://github.com/Adyr27/renewpane/releases/latest) and place it in `Desktop`, `Downloads`, or `Documents`, then double-click to open.
-2. If Windows shows **"Windows protected your PC"**, click **More info**, then click **Run anyway** (this happens once per version for independent free apps).
+- **GitHub Releases (portable):** Download **`Renewpane.exe`** from the [Latest Release](https://github.com/Adyr27/renewpane/releases/latest), put it in `Downloads`, `Desktop`, or `Documents`, and double-click to open. If Windows shows **"Windows protected your PC"**, click **More info**, then click **Run anyway** (common for independent free apps).
+- **Winget** *(manifest in `packaging/winget/`, submitted per release)*:
+  ```powershell
+  winget install Adyr27.Renewpane
+  ```
+- **Scoop** *(manifest in `packaging/scoop/`, submitted per release)*:
+  ```powershell
+  scoop install renewpane
+  ```
 
 ### Android (Android 8.0 and newer)
 
-1. Download **`Renewpane-android.apk`** from the [Latest Release](https://github.com/Adyr27/renewpane/releases/latest) and open it on your phone.
-2. If Android asks, tap **Settings**, turn on **Allow from this source**, and tap **Install**. You can also add the **4x2 Renewpane home screen widget** to see your next bills without opening the app.
+- **GitHub Releases:** Download **`Renewpane-android.apk`** from the [Latest Release](https://github.com/Adyr27/renewpane/releases/latest) and open it on your phone. If prompted, allow installs from your browser or file manager. Add the **4x2 home screen widget** to see your next bills without opening the app.
+- **Obtainium:** Point Obtainium at `https://github.com/Adyr27/renewpane` to track and install signed releases straight from GitHub.
+- **IzzyOnDroid / F-Droid** *(recipe in `packaging/fdroid/com.adyr27.renewpane.yml`)*: Install the pure-FOSS **`Renewpane-android-fdroid.apk`** build. It contains zero proprietary Google libraries and disables GitHub update checks so your store handles updates.
 
-Turn on **Offline Mode** in **Settings -> Backup & Privacy** to block every internet check, including updates and currency rates.
+Turn on **Offline Mode** in **Settings > Backup & Privacy** to block every internet connection, including updates, Wi-Fi/WebDAV sync, plan prices, and exchange rates.
 
 <details>
-<summary>For tech folks: verify checksum, architecture &amp; build from source</summary>
+<summary>For tech folks: encryption, checksums, architecture &amp; build from source</summary>
 
-- **Windows desktop:** Pure Rust (`iced`, `wgpu` Liquid Glass shaders, bundled `rusqlite`). Stores data in `%APPDATA%\Renewpane\renewpane.db`. Updates verify streaming SHA-256 against `SHA256SUMS.txt` before swapping the executable.
-- **Android app:** Flutter UI backed by the shared Rust core via C-ABI (`renewpane-ffi`), with local exact alarms and a 4x2 Jetpack Glance widget.
+- **Windows desktop:** Pure Rust (`iced` 0.13, `wgpu` custom WGSL Liquid Glass & Clean Matte shaders, bundled `rusqlite` SQLite schema V5). Data lives in `%APPDATA%\Renewpane\renewpane.db`. Recovery keys and WebDAV passwords are stored only in Windows Credential Manager via `keyring` and never written to SQLite.
+- **Android app:** Flutter UI backed by the shared Rust core via C-ABI (`renewpane-ffi`), hardware-backed `AndroidKeyStore` AES-256-GCM secret storage, Apache-2.0 CameraX + ZXing QR scanner (zero GMS/ML Kit), exact local alarms, and a 4x2 widget.
+- **Encrypted vault format (`RPNV` v1):** Fixed 58-byte authenticated big-endian header (AAD) with Argon2id (`m=32768 KiB, t=3, p=1`), XChaCha20-Poly1305, and a 24-word BIP-39 recovery key. Supports automatic import of legacy v1.3 `.json` backups.
+- **Wi-Fi QR sync:** Ephemeral RFC1918 LAN listener with a 120-second deadline and per-frame XChaCha20-Poly1305 authentication. Closes its port immediately after one sync exchange.
+- **Packaging manifests:** Templates live in [`packaging/winget/`](packaging/winget/), [`packaging/scoop/`](packaging/scoop/), and [`packaging/fdroid/`](packaging/fdroid/).
 
 Verify downloaded files in PowerShell:
 ```powershell
 Get-FileHash .\Renewpane.exe -Algorithm SHA256
 Get-FileHash .\Renewpane-android.apk -Algorithm SHA256
+Get-FileHash .\Renewpane-android-fdroid.apk -Algorithm SHA256
 ```
 
 Build and test Windows from source (Rust 1.88+):
 ```powershell
 git clone https://github.com/Adyr27/renewpane.git
 cd renewpane
-cargo test
-cargo build --release
+cargo fmt --check
+cargo clippy --all-targets -- -D warnings
+cargo test --workspace
+cargo build --release -p renewpane-desktop
 .\target\release\Renewpane.exe --smoke-test
 ```
 
 Build and test Android from source (Rust + Android NDK + Flutter):
 ```powershell
-powershell -File mobile\tool\build_rust_android.ps1
+powershell -File mobile\tool\build_rust_android.ps1 -Mode release
 cd mobile
-flutter test
-flutter build apk --profile
-# For a signed release APK (requires mobile/android/key.properties and keystore env vars):
+flutter test --concurrency=1
+.\android\gradlew.bat -p android :app:verifyFdroidPurity
 powershell -File tool\build_release_apk.ps1
 ```
 
@@ -96,4 +110,4 @@ powershell -File tool\build_release_apk.ps1
 
 ---
 
-If Renewpane saves you from one forgotten renewal, consider leaving a star so others can find it. Licensed under [MIT](LICENSE).
+Renewpane is free forever and licensed under [AGPLv3](LICENSE) so every fork stays open source. If it saves you from a forgotten renewal, consider leaving a star on GitHub or visiting the quiet **Support Renewpane** option inside Settings.

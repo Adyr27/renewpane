@@ -29,21 +29,19 @@ impl ScreenshotRunner {
 
     pub fn current_filename(&self) -> Option<&'static str> {
         match self.step {
-            0 => Some("01-hero-dark.png"),
-            1 => Some("02-smoked-obsidian.png"),
-            2 => Some("03-hero-light.png"),
-            3 => Some("04-radar-backdrop.png"),
-            4 => Some("05-settings-general.png"),
-            5 => Some("06-showcase-appearance.png"),
-            6 => Some("07-settings-backup.png"),
-            7 => Some("08-showcase-services.png"),
-            8 => Some("09-showcase-plans.png"),
-            9 => Some("10-showcase-custom.png"),
-            10 => Some("12-showcase-icon-picker.png"),
-            11 => Some("11-showcase-miniradar.png"),
-            12 => Some("13-onboarding-currency.png"),
-            13 => Some("14-onboarding-theme.png"),
-            14 => Some("15-onboarding-first-bill.png"),
+            0 => Some("01-cockpit-dark-glass.png"),
+            1 => Some("02-cockpit-light-glass.png"),
+            2 => Some("03-cockpit-dark-matte.png"),
+            3 => Some("04-cockpit-light-matte.png"),
+            4 => Some("05-settings-appearance-dark.png"),
+            5 => Some("06-settings-sync-e2e-dark.png"),
+            6 => Some("07-accent-coral-dark.png"),
+            7 => Some("08-accent-sage-light.png"),
+            8 => Some("09-showcase-services.png"),
+            9 => Some("10-showcase-plans.png"),
+            10 => Some("11-showcase-custom.png"),
+            11 => Some("12-settings-general-support.png"),
+            12 => Some("13-privacy-frost-dark.png"),
             _ => None,
         }
     }
@@ -62,6 +60,12 @@ pub fn seed_preview_subscriptions(now_utc: DateTime<Utc>) -> Vec<Subscription> {
     );
     let anchor_spotify = IsoDate::from_naive(today_naive + Duration::days(4));
     let anchor_chatgpt = IsoDate::from_naive(today_naive + Duration::days(6));
+    let anchor_disney = IsoDate::from_naive(
+        NaiveDate::from_ymd_opt(today_naive.year(), today_naive.month(), 10).unwrap_or(today_naive),
+    );
+    let anchor_canva = IsoDate::from_naive(
+        NaiveDate::from_ymd_opt(today_naive.year(), today_naive.month(), 15).unwrap_or(today_naive),
+    );
 
     vec![
         Subscription {
@@ -184,6 +188,46 @@ pub fn seed_preview_subscriptions(now_utc: DateTime<Utc>) -> Vec<Subscription> {
             cancel_steps_hint: None,
             notes: String::new(),
             brand_color: HexColor::parse("#10A37F").unwrap(),
+            created_at: now_ts,
+            updated_at: now_ts,
+            deleted_at: None,
+        },
+        Subscription {
+            id: SubscriptionId::new_v4(),
+            name: "Disney+ Premium".to_string(),
+            service_slug: Some(ServiceSlug::parse("disney-plus").unwrap()),
+            category: ServiceCategory::Streaming,
+            amount_minor: MinorUnitAmount::new(1599).unwrap(),
+            currency_code: IsoCurrencyCode::parse("USD").unwrap(),
+            cycle: BillingCycle::Monthly {
+                day_of_month: anchor_disney.as_naive().day() as u8,
+                anchor_date: anchor_disney,
+            },
+            status: SubscriptionStatus::Active,
+            cancel_url: Some(SafeHttpUrl::parse("https://www.disneyplus.com/account").unwrap()),
+            cancel_steps_hint: None,
+            notes: String::new(),
+            brand_color: HexColor::parse("#113CCF").unwrap(),
+            created_at: now_ts,
+            updated_at: now_ts,
+            deleted_at: None,
+        },
+        Subscription {
+            id: SubscriptionId::new_v4(),
+            name: "Canva Pro".to_string(),
+            service_slug: Some(ServiceSlug::parse("canva").unwrap()),
+            category: ServiceCategory::Productivity,
+            amount_minor: MinorUnitAmount::new(1499).unwrap(),
+            currency_code: IsoCurrencyCode::parse("USD").unwrap(),
+            cycle: BillingCycle::Monthly {
+                day_of_month: anchor_canva.as_naive().day() as u8,
+                anchor_date: anchor_canva,
+            },
+            status: SubscriptionStatus::Active,
+            cancel_url: Some(SafeHttpUrl::parse("https://www.canva.com/settings/billing").unwrap()),
+            cancel_steps_hint: None,
+            notes: String::new(),
+            brand_color: HexColor::parse("#00C4CC").unwrap(),
             created_at: now_ts,
             updated_at: now_ts,
             deleted_at: None,

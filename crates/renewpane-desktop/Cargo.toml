@@ -23,6 +23,7 @@ keyring = { version = "3", features = ["windows-native"] }
 tokio = { version = "1", features = ["rt-multi-thread", "time", "sync"] }
 rfd = "0.15"
 uuid = { version = "1", features = ["v4"] }
+zeroize = "1"
 
 [target.'cfg(windows)'.dependencies]
 winreg = "0.52"

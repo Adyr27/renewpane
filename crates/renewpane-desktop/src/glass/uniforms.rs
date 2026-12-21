@@ -1,5 +1,7 @@
 use bytemuck::{Pod, Zeroable};
-use renewpane_core::domain::settings::{GlassAccentId, GlassPresetId, GlassUniformConfig};
+use renewpane_core::domain::settings::{
+    GlassAccentId, GlassPresetId, GlassPresetSpec, GlassUniformConfig, SurfaceStyle,
+};
 
 use crate::theme::palette::hex_to_linear_rgb;
 
@@ -9,10 +11,12 @@ pub mod glass_flags {
     pub const SHELL_OPAQUE: u32 = 0;
     pub const SHELL_DESKTOP: u32 = 1;
     pub const RADAR_BACKDROP: u32 = 1 << 2;
+    pub const SURFACE_CLEAN_MATTE: u32 = 1 << 3;
 
     /// Bitmask flags packed into `GlassCardUniforms.ascii_mode` (preserves 144B struct layout).
     pub const CARD_ASCII_MODE: u32 = 1 << 0;
     pub const CARD_RADAR_BACKDROP: u32 = 1 << 1;
+    pub const CARD_CLEAN_MATTE: u32 = 1 << 2;
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -98,6 +102,11 @@ impl GlassCardUniforms {
                 glass_flags::CARD_RADAR_BACKDROP
             } else {
                 0
+            }
+            | if (base.flags & glass_flags::SURFACE_CLEAN_MATTE) != 0 {
+                glass_flags::CARD_CLEAN_MATTE
+            } else {
+                0
             };
 
         Self {
@@ -154,6 +163,11 @@ impl GlassCardUniforms {
         let card_backdrop_bits = (base.ascii_mode & glass_flags::CARD_ASCII_MODE)
             | if (base.flags & glass_flags::RADAR_BACKDROP) != 0 {
                 glass_flags::CARD_RADAR_BACKDROP
+            } else {
+                0
+            }
+            | if (base.flags & glass_flags::SURFACE_CLEAN_MATTE) != 0 {
+                glass_flags::CARD_CLEAN_MATTE
             } else {
                 0
             };
@@ -221,6 +235,86 @@ pub struct GlassUniforms {
 }
 
 impl GlassUniforms {
+    /// Builds GPU uniforms from the decoupled v2.0.0 `(resolved_is_light, surface)` model.
+    #[allow(clippy::too_many_arguments)]
+    pub fn from_appearance(
+        resolved_is_light: bool,
+        surface: SurfaceStyle,
+        cfg: &GlassUniformConfig,
+        accent: GlassAccentId,
+        resolution: [f32; 2],
+        cursor_pos: [f32; 2],
+        corner_radius: f32,
+        radar_sweep_t: f32,
+        time_sec: f32,
+        ascii_mode: bool,
+        radar_backdrop: bool,
+        shell_desktop: bool,
+        quality_tier: u32,
+        reduced_transparency: bool,
+    ) -> Self {
+        let spec = GlassPresetSpec::resolve(resolved_is_light, surface);
+        let is_clean_matte = surface == SurfaceStyle::CleanMatte || reduced_transparency;
+        let tint_rgb = hex_to_linear_rgb(&spec.glass_tint.to_hex());
+        let rim_rgb = hex_to_linear_rgb(&spec.rim_color.to_hex());
+
+        let (ior, blur_px, smoke_alpha, dispersion, grain_amount, rim_intensity) = if is_clean_matte
+        {
+            (1.0, 0.0, 0.96, 0.0, 0.0, spec.rim_intensity)
+        } else {
+            (
+                cfg.ior.clamp(1.0, 1.55),
+                cfg.blur_px.clamp(0.0, 36.0),
+                cfg.smoke_alpha.clamp(0.20, 0.96),
+                spec.dispersion,
+                spec.grain_amount,
+                cfg.rim_intensity.clamp(0.0, 1.0),
+            )
+        };
+
+        let (accent_rgb, accent_strength) = match accent.hex() {
+            Some(hex) => (hex_to_linear_rgb(hex), 0.85),
+            None => ([0.0, 0.0, 0.0], 0.0),
+        };
+
+        let flags = (if shell_desktop {
+            glass_flags::SHELL_DESKTOP
+        } else {
+            glass_flags::SHELL_OPAQUE
+        }) | (if radar_backdrop {
+            glass_flags::RADAR_BACKDROP
+        } else {
+            0
+        }) | (if is_clean_matte {
+            glass_flags::SURFACE_CLEAN_MATTE
+        } else {
+            0
+        });
+
+        Self {
+            resolution,
+            cursor_pos,
+            tint_rgb,
+            smoke_alpha,
+            rim_rgb,
+            rim_intensity,
+            ior,
+            blur_px,
+            dispersion,
+            grain_amount,
+            corner_radius: corner_radius.clamp(0.0, 28.0),
+            light_angle_rad: spec.light_angle_rad,
+            radar_sweep_t: radar_sweep_t.clamp(0.0, 1.0),
+            time_sec,
+            accent_rgb,
+            accent_strength,
+            is_light_preset: u32::from(spec.is_light),
+            ascii_mode: u32::from(ascii_mode),
+            quality_tier,
+            flags,
+        }
+    }
+
     #[allow(clippy::too_many_arguments)]
     pub fn from_config(
         preset: GlassPresetId,

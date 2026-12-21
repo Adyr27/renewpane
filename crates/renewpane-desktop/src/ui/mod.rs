@@ -36,6 +36,79 @@ type CustomTintedCache = OnceLock<Mutex<HashMap<(&'static str, u8, u8, u8), svg:
 static CUSTOM_TINTED_CACHE: CustomTintedCache = OnceLock::new();
 type ChevronCache = OnceLock<Mutex<HashMap<(u8, u8, u8, u8), svg::Handle>>>;
 static CHEVRON_CACHE: ChevronCache = OnceLock::new();
+type UiIconCache = OnceLock<Mutex<HashMap<(u8, u8, u8, u8), svg::Handle>>>;
+static UI_ICON_CACHE: UiIconCache = OnceLock::new();
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[repr(u8)]
+pub enum UiIconKind {
+    Eye = 0,
+    EyeOff = 1,
+    Heart = 2,
+    Key = 3,
+    Wifi = 4,
+    Folder = 5,
+    Cloud = 6,
+    Lock = 7,
+    Sun = 8,
+    Moon = 9,
+}
+
+pub fn ui_icon_svg<'a>(kind: UiIconKind, color: Color, size: f32) -> svg::Svg<'a> {
+    let r = (color.r * 255.0).round().clamp(0.0, 255.0) as u8;
+    let g = (color.g * 255.0).round().clamp(0.0, 255.0) as u8;
+    let b = (color.b * 255.0).round().clamp(0.0, 255.0) as u8;
+    let key = (kind as u8, r, g, b);
+    let cache = UI_ICON_CACHE.get_or_init(|| Mutex::new(HashMap::new()));
+    let handle = {
+        let mut guard = cache.lock().expect("ui icon cache");
+        guard
+            .entry(key)
+            .or_insert_with(|| {
+                let hex = format!("#{r:02X}{g:02X}{b:02X}");
+                let body = match kind {
+                    UiIconKind::Eye => format!(
+                        r##"<path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7z" stroke="{hex}" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/><circle cx="12" cy="12" r="3" stroke="{hex}" stroke-width="1.8"/>"##
+                    ),
+                    UiIconKind::EyeOff => format!(
+                        r##"<path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-6.5 0-10-8-10-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c6.5 0 10 8 10 8a18.5 18.5 0 0 1-2.16 3.19M1 1l22 22" stroke="{hex}" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>"##
+                    ),
+                    UiIconKind::Heart => format!(
+                        r##"<path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78L12 21.23l8.84-8.84a5.5 5.5 0 0 0 0-7.78z" stroke="{hex}" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>"##
+                    ),
+                    UiIconKind::Key => format!(
+                        r##"<circle cx="8" cy="15" r="4" stroke="{hex}" stroke-width="1.8"/><path d="M10.85 12.15 19 4m-3 3 2.5 2.5M14 9l2 2" stroke="{hex}" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>"##
+                    ),
+                    UiIconKind::Wifi => format!(
+                        r##"<path d="M5 12.55a11 11 0 0 1 14.08 0M1.42 9a16 16 0 0 1 21.16 0M8.53 16.11a6 6 0 0 1 6.95 0" stroke="{hex}" stroke-width="1.8" stroke-linecap="round"/><circle cx="12" cy="19.5" r="1.2" fill="{hex}"/>"##
+                    ),
+                    UiIconKind::Folder => format!(
+                        r##"<path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z" stroke="{hex}" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>"##
+                    ),
+                    UiIconKind::Cloud => format!(
+                        r##"<path d="M18 10h-1.26A8 8 0 1 0 9 20h9a5 5 0 0 0 0-10z" stroke="{hex}" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>"##
+                    ),
+                    UiIconKind::Lock => format!(
+                        r##"<rect x="4" y="11" width="16" height="10" rx="2" stroke="{hex}" stroke-width="1.8"/><path d="M8 11V7a4 4 0 0 1 8 0v4" stroke="{hex}" stroke-width="1.8" stroke-linecap="round"/>"##
+                    ),
+                    UiIconKind::Sun => format!(
+                        r##"<circle cx="12" cy="12" r="4" stroke="{hex}" stroke-width="1.8"/><path d="M12 2v2m0 16v2M4.93 4.93l1.41 1.41m11.32 11.32l1.41 1.41M2 12h2m16 0h2M4.93 19.07l1.41-1.41m11.32-11.32l1.41-1.41" stroke="{hex}" stroke-width="1.8" stroke-linecap="round"/>"##
+                    ),
+                    UiIconKind::Moon => format!(
+                        r##"<path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z" stroke="{hex}" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>"##
+                    ),
+                };
+                let raw = format!(
+                    r##"<svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">{body}</svg>"##
+                );
+                svg::Handle::from_memory(raw.into_bytes())
+            })
+            .clone()
+    };
+    svg::Svg::new(handle)
+        .width(Length::Fixed(size))
+        .height(Length::Fixed(size))
+}
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[repr(u8)]
