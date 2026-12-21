@@ -6,7 +6,6 @@ use crate::domain::merge::{merge_subscriptions, merge_user_settings};
 use crate::domain::samples::is_sample_bill;
 use crate::domain::settings::SyncedUserSettings;
 use crate::domain::subscription::Subscription;
-use crate::storage::legacy_migration::LEGACY_BACKUP_APP_ID;
 
 pub const CURRENT_BACKUP_SCHEMA_VERSION: u32 = 2;
 pub const MAX_BACKUP_SUBSCRIPTIONS: usize = 1000;
@@ -84,7 +83,7 @@ pub fn parse_backup_json(raw_json: &str) -> Result<BackupEnvelope, BackupError> 
             envelope.schema_version,
         ));
     }
-    if envelope.app != "renewpane" && envelope.app != LEGACY_BACKUP_APP_ID {
+    if envelope.app != "renewpane" {
         return Err(BackupError::InvalidApp(envelope.app));
     }
     if envelope.settings.hours_of_work.enabled

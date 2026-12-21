@@ -40,9 +40,6 @@ use renewpane_core::parser::quick_parse::{
     parse_quick_input_with_registry, ParsedSubscriptionDraft,
 };
 use renewpane_core::ports::AutoStartManager;
-use renewpane_core::storage::legacy_migration::{
-    migrate_legacy_db_if_needed, resolve_legacy_db_path,
-};
 use renewpane_core::storage::sqlite_repo::{resolve_default_db_path, SqliteRepo};
 use renewpane_core::sync::folder::{sync_vault_file, VAULT_FILE_NAME};
 use renewpane_core::sync::merge::merge_vault_snapshots;
@@ -152,8 +149,6 @@ impl AppState {
             SqliteRepo::open_in_memory().expect("in-memory sqlite")
         } else {
             let db_path = resolve_default_db_path();
-            let legacy_db_path = resolve_legacy_db_path();
-            let _ = migrate_legacy_db_if_needed(&legacy_db_path, &db_path);
             SqliteRepo::open(&db_path)
                 .unwrap_or_else(|_| SqliteRepo::open_in_memory().expect("in-memory sqlite"))
         };
@@ -254,9 +249,6 @@ impl AppState {
             !is_screenshot_mode && settings.auto_check_updates && !settings.strict_offline;
 
         let autostart = WindowsAutoStart;
-        if !is_screenshot_mode {
-            autostart.migrate_legacy_if_present();
-        }
 
         let state = Self {
             repo,

@@ -6,12 +6,6 @@ const VALUE_NAME: &str = "Renewpane";
 #[derive(Debug, Default, Clone, Copy)]
 pub struct WindowsAutoStart;
 
-impl WindowsAutoStart {
-    pub fn migrate_legacy_if_present(&self) {
-        let _ = crate::platform::legacy_migration::migrate_legacy_autostart(VALUE_NAME);
-    }
-}
-
 impl AutoStartManager for WindowsAutoStart {
     fn is_enabled(&self) -> Result<bool, AutoStartError> {
         #[cfg(windows)]
