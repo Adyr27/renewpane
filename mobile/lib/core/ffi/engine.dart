@@ -72,6 +72,40 @@ abstract class EngineApi {
   Future<UpdateCheckResult> parseUpdateLocation(String location);
   Future<NetCheckResult> netCheck(String url);
   Future<String> validateCancelUrl(String url);
+
+  // v2.0.0 E2E Crypto & Encrypted Vault
+  Future<GeneratedKeyResult> generateRecoveryKey();
+  Future<KeyValidationResult> validateRecoveryKey(String mnemonic);
+  Future<bool> verifyRecoveryWords(
+    String mnemonic,
+    List<Map<String, dynamic>> checks,
+  );
+  Future<EncryptedExportResult> exportEncryptedVault({
+    required String mnemonic,
+    required String exportedAt,
+    required String today,
+  });
+  Future<VaultImportResult> importAutoVault({
+    required String bytesBase64,
+    String? mnemonic,
+  });
+
+  // v2.0.0 Local-First Sync
+  Future<WifiHostInfo> wifiStartHost({int timeoutSecs = 120});
+  Future<WifiHostStatus> wifiPollHost(String sessionId);
+  Future<bool> wifiStopHost(String sessionId);
+  Future<WifiJoinResult> wifiJoin(String uri);
+  Future<FolderMergeResult> folderMergeBytes({
+    String? remoteBytesBase64,
+    required String mnemonic,
+  });
+  Future<WebDavValidateResult> webdavValidateUrl(String url);
+  Future<WebDavSyncResult> webdavSyncNow({
+    required String url,
+    required String username,
+    required String password,
+    required String mnemonic,
+  });
 }
 
 Map<String, dynamic> _callSync(
@@ -372,5 +406,127 @@ class FfiEngine implements EngineApi {
   Future<String> validateCancelUrl(String url) async {
     final res = _call('url.validateCancel', {'url': url});
     return res['url'] as String;
+  }
+
+  // ---- v2.0.0 E2E Crypto & Sync (Argon2id + Network offloaded to Isolate.run) ----
+
+  @override
+  Future<GeneratedKeyResult> generateRecoveryKey() async =>
+      GeneratedKeyResult.fromJson(_call('crypto.generateKey', const {}));
+
+  @override
+  Future<KeyValidationResult> validateRecoveryKey(String mnemonic) async =>
+      KeyValidationResult.fromJson(
+          _call('crypto.validateKey', {'mnemonic': mnemonic}));
+
+  @override
+  Future<bool> verifyRecoveryWords(
+    String mnemonic,
+    List<Map<String, dynamic>> checks,
+  ) async {
+    final res = await Isolate.run(() {
+      final b = RenewpaneBindings.open();
+      return _callSync(b, 'crypto.verifyWords', {
+        'mnemonic': mnemonic,
+        'checks': checks,
+      });
+    });
+    return res['verified'] as bool? ?? false;
+  }
+
+  @override
+  Future<EncryptedExportResult> exportEncryptedVault({
+    required String mnemonic,
+    required String exportedAt,
+    required String today,
+  }) async {
+    final res = await Isolate.run(() {
+      final b = RenewpaneBindings.open();
+      return _callSync(b, 'vault.exportEncrypted', {
+        'mnemonic': mnemonic,
+        'exportedAt': exportedAt,
+        'today': today,
+      });
+    });
+    return EncryptedExportResult.fromJson(res);
+  }
+
+  @override
+  Future<VaultImportResult> importAutoVault({
+    required String bytesBase64,
+    String? mnemonic,
+  }) async {
+    final res = await Isolate.run(() {
+      final b = RenewpaneBindings.open();
+      return _callSync(b, 'vault.importAuto', {
+        'bytesBase64': bytesBase64,
+        'mnemonic': mnemonic,
+      });
+    });
+    return VaultImportResult.fromJson(res);
+  }
+
+  @override
+  Future<WifiHostInfo> wifiStartHost({int timeoutSecs = 120}) async =>
+      WifiHostInfo.fromJson(
+          _call('sync.wifi.startHost', {'timeoutSecs': timeoutSecs}));
+
+  @override
+  Future<WifiHostStatus> wifiPollHost(String sessionId) async =>
+      WifiHostStatus.fromJson(
+          _call('sync.wifi.pollHost', {'sessionId': sessionId}));
+
+  @override
+  Future<bool> wifiStopHost(String sessionId) async {
+    final res = _call('sync.wifi.stopHost', {'sessionId': sessionId});
+    return res['stopped'] as bool? ?? false;
+  }
+
+  @override
+  Future<WifiJoinResult> wifiJoin(String uri) async {
+    final res = await Isolate.run(() {
+      final b = RenewpaneBindings.open();
+      return _callSync(b, 'sync.wifi.join', {'uri': uri});
+    });
+    return WifiJoinResult.fromJson(res);
+  }
+
+  @override
+  Future<FolderMergeResult> folderMergeBytes({
+    String? remoteBytesBase64,
+    required String mnemonic,
+  }) async {
+    final res = await Isolate.run(() {
+      final b = RenewpaneBindings.open();
+      return _callSync(b, 'sync.folder.mergeBytes', {
+        'remoteBytesBase64': remoteBytesBase64,
+        'mnemonic': mnemonic,
+      });
+    });
+    return FolderMergeResult.fromJson(res);
+  }
+
+  @override
+  Future<WebDavValidateResult> webdavValidateUrl(String url) async =>
+      WebDavValidateResult.fromJson(
+          _call('sync.webdav.validateUrl', {'url': url}));
+
+  @override
+  Future<WebDavSyncResult> webdavSyncNow({
+    required String url,
+    required String username,
+    required String password,
+    required String mnemonic,
+  }) async {
+    final res = await Isolate.run(() {
+      final b = RenewpaneBindings.open();
+      return _callSync(b, 'sync.webdav.syncNow', {
+        'url': url,
+        'username': username,
+        'password': password,
+        'mnemonic': mnemonic,
+      });
+    });
+    return WebDavSyncResult.fromJson(res);
   }
 }

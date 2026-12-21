@@ -104,6 +104,8 @@ class AppSettings {
     required this.homeCurrency,
     required this.glassPreset,
     required this.glassAccent,
+    this.themeMode = RpThemeMode.dark,
+    this.surfaceStyle = SurfaceStyle.liquidGlass,
     required this.largeText,
     required this.strictOffline,
     required this.autoCheckUpdates,
@@ -114,32 +116,58 @@ class AppSettings {
     required this.paydaySplit,
     required this.stillUsingPrompts,
     required this.privacyFrost,
+    this.e2eKeyVerified = false,
+    this.syncDeviceId = '',
+    this.vaultFolderPath,
+    this.webdavUrl,
+    this.webdavUsername,
+    this.lastSyncAtMs,
+    this.supportUrl,
   });
 
-  factory AppSettings.fromJson(Map<String, dynamic> j) => AppSettings(
-        homeCurrency: j['homeCurrency'] as String? ?? 'USD',
-        glassPreset: GlassPresetId.parse(
-            j['glassPreset'] as String? ?? 'liquid_glass'),
-        glassAccent: GlassAccentId.parse(
-            j['glassAccent'] as String? ?? 'liquid_glass'),
-        largeText: (j['textScale'] as String? ?? 'normal') == 'large',
-        strictOffline: j['strictOffline'] as bool? ?? false,
-        autoCheckUpdates: j['autoCheckUpdates'] as bool? ?? true,
-        alertsEnabled: j['alertsEnabled'] as bool? ?? false,
-        quietHoursStart: j['quietHoursStart'] as String?,
-        quietHoursEnd: j['quietHoursEnd'] as String?,
-        onboardingStep: OnboardingStep.parse(
-            j['onboardingStep'] as String? ?? 'completed'),
-        paydaySplit: PaydaySplitConfig.fromJson(
-            (j['paydaySplit'] as Map<String, dynamic>?) ?? const {}),
-        stillUsingPrompts: j['stillUsingPrompts'] as bool? ?? true,
-        privacyFrost: j['privacyFrost'] as bool? ?? false,
-      );
+  factory AppSettings.fromJson(Map<String, dynamic> j) {
+    final preset =
+        GlassPresetId.parse(j['glassPreset'] as String? ?? 'liquid_glass');
+    final modeRaw = j['themeMode'] as String?;
+    final surfaceRaw = j['surfaceStyle'] as String?;
+    return AppSettings(
+      homeCurrency: j['homeCurrency'] as String? ?? 'USD',
+      glassPreset: preset,
+      glassAccent:
+          GlassAccentId.parse(j['glassAccent'] as String? ?? 'clear_glass'),
+      themeMode:
+          modeRaw != null ? RpThemeMode.parse(modeRaw) : preset.themeMode,
+      surfaceStyle: surfaceRaw != null
+          ? SurfaceStyle.parse(surfaceRaw)
+          : preset.surfaceStyle,
+      largeText: (j['textScale'] as String? ?? 'normal') == 'large',
+      strictOffline: j['strictOffline'] as bool? ?? false,
+      autoCheckUpdates: j['autoCheckUpdates'] as bool? ?? true,
+      alertsEnabled: j['alertsEnabled'] as bool? ?? false,
+      quietHoursStart: j['quietHoursStart'] as String?,
+      quietHoursEnd: j['quietHoursEnd'] as String?,
+      onboardingStep:
+          OnboardingStep.parse(j['onboardingStep'] as String? ?? 'completed'),
+      paydaySplit: PaydaySplitConfig.fromJson(
+          (j['paydaySplit'] as Map<String, dynamic>?) ?? const {}),
+      stillUsingPrompts: j['stillUsingPrompts'] as bool? ?? true,
+      privacyFrost: j['privacyFrost'] as bool? ?? false,
+      e2eKeyVerified: j['e2eKeyVerified'] as bool? ?? false,
+      syncDeviceId: j['syncDeviceId'] as String? ?? '',
+      vaultFolderPath: j['vaultFolderPath'] as String?,
+      webdavUrl: j['webdavUrl'] as String?,
+      webdavUsername: j['webdavUsername'] as String?,
+      lastSyncAtMs: (j['lastSyncAtMs'] as num?)?.toInt(),
+      supportUrl: j['supportUrl'] as String?,
+    );
+  }
 
   AppSettings copyWith({
     String? homeCurrency,
     GlassPresetId? glassPreset,
     GlassAccentId? glassAccent,
+    RpThemeMode? themeMode,
+    SurfaceStyle? surfaceStyle,
     bool? largeText,
     bool? strictOffline,
     bool? autoCheckUpdates,
@@ -150,11 +178,20 @@ class AppSettings {
     PaydaySplitConfig? paydaySplit,
     bool? stillUsingPrompts,
     bool? privacyFrost,
+    bool? e2eKeyVerified,
+    String? syncDeviceId,
+    String? vaultFolderPath,
+    String? webdavUrl,
+    String? webdavUsername,
+    int? lastSyncAtMs,
+    String? supportUrl,
   }) {
     return AppSettings(
       homeCurrency: homeCurrency ?? this.homeCurrency,
       glassPreset: glassPreset ?? this.glassPreset,
       glassAccent: glassAccent ?? this.glassAccent,
+      themeMode: themeMode ?? this.themeMode,
+      surfaceStyle: surfaceStyle ?? this.surfaceStyle,
       largeText: largeText ?? this.largeText,
       strictOffline: strictOffline ?? this.strictOffline,
       autoCheckUpdates: autoCheckUpdates ?? this.autoCheckUpdates,
@@ -165,12 +202,21 @@ class AppSettings {
       paydaySplit: paydaySplit ?? this.paydaySplit,
       stillUsingPrompts: stillUsingPrompts ?? this.stillUsingPrompts,
       privacyFrost: privacyFrost ?? this.privacyFrost,
+      e2eKeyVerified: e2eKeyVerified ?? this.e2eKeyVerified,
+      syncDeviceId: syncDeviceId ?? this.syncDeviceId,
+      vaultFolderPath: vaultFolderPath ?? this.vaultFolderPath,
+      webdavUrl: webdavUrl ?? this.webdavUrl,
+      webdavUsername: webdavUsername ?? this.webdavUsername,
+      lastSyncAtMs: lastSyncAtMs ?? this.lastSyncAtMs,
+      supportUrl: supportUrl ?? this.supportUrl,
     );
   }
 
   final String homeCurrency;
   final GlassPresetId glassPreset;
   final GlassAccentId glassAccent;
+  final RpThemeMode themeMode;
+  final SurfaceStyle surfaceStyle;
   final bool largeText;
   final bool strictOffline;
   final bool autoCheckUpdates;
@@ -181,6 +227,13 @@ class AppSettings {
   final PaydaySplitConfig paydaySplit;
   final bool stillUsingPrompts;
   final bool privacyFrost;
+  final bool e2eKeyVerified;
+  final String syncDeviceId;
+  final String? vaultFolderPath;
+  final String? webdavUrl;
+  final String? webdavUsername;
+  final int? lastSyncAtMs;
+  final String? supportUrl;
 }
 
 class SubscriptionView {
@@ -607,6 +660,8 @@ class IconVectorEntry {
     this.label,
     this.category,
     this.officialHex,
+    this.darkHex,
+    this.lightHex,
   });
 
   factory IconVectorEntry.fromJson(Map<String, dynamic> j) => IconVectorEntry(
@@ -616,6 +671,8 @@ class IconVectorEntry {
         label: j['label'] as String?,
         category: j['category'] as String?,
         officialHex: j['officialHex'] as String?,
+        darkHex: j['darkHex'] as String?,
+        lightHex: j['lightHex'] as String?,
       );
 
   String toSvgString({required String fillHex}) =>
@@ -627,6 +684,8 @@ class IconVectorEntry {
   final String? label;
   final String? category;
   final String? officialHex;
+  final String? darkHex;
+  final String? lightHex;
 }
 
 class CatalogIconBundle {
@@ -781,4 +840,219 @@ class NetCheckResult {
       );
   final bool allowed;
   final String? reason;
+}
+
+class GeneratedKeyResult {
+  const GeneratedKeyResult({
+    required this.words,
+    required this.verifyIndices,
+  });
+
+  factory GeneratedKeyResult.fromJson(Map<String, dynamic> j) =>
+      GeneratedKeyResult(
+        words: (j['words'] as List).map((e) => e as String).toList(),
+        verifyIndices:
+            (j['verifyIndices'] as List).map((e) => (e as num).toInt()).toList(),
+      );
+
+  final List<String> words;
+  final List<int> verifyIndices;
+}
+
+class KeyValidationResult {
+  const KeyValidationResult({required this.valid, this.normalized});
+
+  factory KeyValidationResult.fromJson(Map<String, dynamic> j) =>
+      KeyValidationResult(
+        valid: j['valid'] as bool? ?? false,
+        normalized: j['normalized'] as String?,
+      );
+
+  final bool valid;
+  final String? normalized;
+}
+
+class EncryptedExportResult {
+  const EncryptedExportResult({
+    required this.bytesBase64,
+    required this.fileName,
+    required this.count,
+  });
+
+  factory EncryptedExportResult.fromJson(Map<String, dynamic> j) =>
+      EncryptedExportResult(
+        bytesBase64: j['bytesBase64'] as String,
+        fileName: j['fileName'] as String,
+        count: (j['count'] as num).toInt(),
+      );
+
+  final String bytesBase64;
+  final String fileName;
+  final int count;
+}
+
+class VaultImportResult {
+  const VaultImportResult({
+    required this.format,
+    required this.total,
+    required this.added,
+    required this.updated,
+    required this.deleted,
+  });
+
+  factory VaultImportResult.fromJson(Map<String, dynamic> j) =>
+      VaultImportResult(
+        format: j['format'] as String? ?? 'rpnv_v1',
+        total: (j['total'] as num?)?.toInt() ?? 0,
+        added: (j['added'] as num?)?.toInt() ?? 0,
+        updated: (j['updated'] as num?)?.toInt() ?? 0,
+        deleted: (j['deleted'] as num?)?.toInt() ?? 0,
+      );
+
+  final String format;
+  final int total;
+  final int added;
+  final int updated;
+  final int deleted;
+}
+
+class WifiHostInfo {
+  const WifiHostInfo({
+    required this.sessionId,
+    required this.uri,
+    required this.qrSvg,
+    required this.hostIp,
+    required this.port,
+    required this.expiresAtMs,
+  });
+
+  factory WifiHostInfo.fromJson(Map<String, dynamic> j) => WifiHostInfo(
+        sessionId: j['sessionId'] as String,
+        uri: j['uri'] as String,
+        qrSvg: j['qrSvg'] as String,
+        hostIp: j['hostIp'] as String,
+        port: (j['port'] as num).toInt(),
+        expiresAtMs: (j['expiresAtMs'] as num).toInt(),
+      );
+
+  final String sessionId;
+  final String uri;
+  final String qrSvg;
+  final String hostIp;
+  final int port;
+  final int expiresAtMs;
+}
+
+class WifiHostStatus {
+  const WifiHostStatus({
+    required this.state,
+    required this.added,
+    required this.updated,
+    required this.deleted,
+    this.error,
+  });
+
+  factory WifiHostStatus.fromJson(Map<String, dynamic> j) => WifiHostStatus(
+        state: j['state'] as String? ?? 'waiting',
+        added: (j['added'] as num?)?.toInt() ?? 0,
+        updated: (j['updated'] as num?)?.toInt() ?? 0,
+        deleted: (j['deleted'] as num?)?.toInt() ?? 0,
+        error: j['error'] as String?,
+      );
+
+  final String state;
+  final int added;
+  final int updated;
+  final int deleted;
+  final String? error;
+}
+
+class WifiJoinResult {
+  const WifiJoinResult({
+    required this.added,
+    required this.updated,
+    required this.deleted,
+    required this.total,
+  });
+
+  factory WifiJoinResult.fromJson(Map<String, dynamic> j) => WifiJoinResult(
+        added: (j['added'] as num?)?.toInt() ?? 0,
+        updated: (j['updated'] as num?)?.toInt() ?? 0,
+        deleted: (j['deleted'] as num?)?.toInt() ?? 0,
+        total: (j['total'] as num?)?.toInt() ?? 0,
+      );
+
+  final int added;
+  final int updated;
+  final int deleted;
+  final int total;
+}
+
+class FolderMergeResult {
+  const FolderMergeResult({
+    required this.mergedBytesBase64,
+    required this.added,
+    required this.updated,
+    required this.deleted,
+    required this.changed,
+  });
+
+  factory FolderMergeResult.fromJson(Map<String, dynamic> j) =>
+      FolderMergeResult(
+        mergedBytesBase64: j['mergedBytesBase64'] as String,
+        added: (j['added'] as num?)?.toInt() ?? 0,
+        updated: (j['updated'] as num?)?.toInt() ?? 0,
+        deleted: (j['deleted'] as num?)?.toInt() ?? 0,
+        changed: j['changed'] as bool? ?? false,
+      );
+
+  final String mergedBytesBase64;
+  final int added;
+  final int updated;
+  final int deleted;
+  final bool changed;
+}
+
+class WebDavValidateResult {
+  const WebDavValidateResult({
+    required this.allowed,
+    this.normalizedUrl,
+    this.reason,
+  });
+
+  factory WebDavValidateResult.fromJson(Map<String, dynamic> j) =>
+      WebDavValidateResult(
+        allowed: j['allowed'] as bool? ?? false,
+        normalizedUrl: j['normalizedUrl'] as String?,
+        reason: j['reason'] as String?,
+      );
+
+  final bool allowed;
+  final String? normalizedUrl;
+  final String? reason;
+}
+
+class WebDavSyncResult {
+  const WebDavSyncResult({
+    required this.added,
+    required this.updated,
+    required this.deleted,
+    required this.total,
+    required this.syncedAtMs,
+  });
+
+  factory WebDavSyncResult.fromJson(Map<String, dynamic> j) =>
+      WebDavSyncResult(
+        added: (j['added'] as num?)?.toInt() ?? 0,
+        updated: (j['updated'] as num?)?.toInt() ?? 0,
+        deleted: (j['deleted'] as num?)?.toInt() ?? 0,
+        total: (j['total'] as num?)?.toInt() ?? 0,
+        syncedAtMs: (j['syncedAtMs'] as num?)?.toInt() ?? 0,
+      );
+
+  final int added;
+  final int updated;
+  final int deleted;
+  final int total;
+  final int syncedAtMs;
 }

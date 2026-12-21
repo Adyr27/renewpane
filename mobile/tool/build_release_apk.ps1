@@ -32,12 +32,21 @@ if (-not (Test-Path $keyProps) -or -not $env:RENEWPANE_STORE_PASSWORD -or -not $
 
 Push-Location "$PSScriptRoot\.."
 try {
-  & $flutter build apk --release
-  if ($LASTEXITCODE -ne 0) { throw "flutter build apk --release failed with $LASTEXITCODE" }
+  & .\android\gradlew.bat -p android :app:verifyFdroidPurity
+  if ($LASTEXITCODE -ne 0) { throw "verifyFdroidPurity failed with $LASTEXITCODE" }
+
   $dist = Join-Path $PSScriptRoot '..\dist'
   New-Item -ItemType Directory -Force $dist | Out-Null
-  Copy-Item 'build\app\outputs\flutter-apk\app-release.apk' (Join-Path $dist 'Renewpane-android.apk') -Force
+
+  & $flutter build apk --release --flavor github --dart-define=DISTRIBUTION=github
+  if ($LASTEXITCODE -ne 0) { throw "flutter build apk (github) failed with $LASTEXITCODE" }
+  Copy-Item 'build\app\outputs\flutter-apk\app-github-release.apk' (Join-Path $dist 'Renewpane-android.apk') -Force
   Write-Host "Built $dist\Renewpane-android.apk"
+
+  & $flutter build apk --release --flavor fdroid --dart-define=DISTRIBUTION=fdroid
+  if ($LASTEXITCODE -ne 0) { throw "flutter build apk (fdroid) failed with $LASTEXITCODE" }
+  Copy-Item 'build\app\outputs\flutter-apk\app-fdroid-release.apk' (Join-Path $dist 'Renewpane-android-fdroid.apk') -Force
+  Write-Host "Built $dist\Renewpane-android-fdroid.apk"
 } finally {
   Pop-Location
 }

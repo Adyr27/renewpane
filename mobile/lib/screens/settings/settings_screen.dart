@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
+import '../../core/config/distribution.dart';
 import '../../core/ffi/dto.dart';
 import '../../core/format/plain_time.dart';
 import '../../icons/ui_icons.dart';
 import '../../sheets/currency_picker_sheet.dart';
+import '../../sheets/sync_sheet.dart';
 import '../../state/app_scope.dart';
 import '../../theme/glass.dart';
 import '../../theme/rp_tokens.dart';
@@ -21,14 +23,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
   Future<void> _pickQuietTime({required bool isStart}) async {
     final ctrl = AppScope.of(context);
     final current = parseTimeOfDay24h(
-      isStart
-          ? ctrl.settings.quietHoursStart
-          : ctrl.settings.quietHoursEnd,
+      isStart ? ctrl.settings.quietHoursStart : ctrl.settings.quietHoursEnd,
     );
     final picked = await showTimePicker(
       context: context,
-      initialTime:
-          current ?? TimeOfDay(hour: isStart ? 22 : 7, minute: 0),
+      initialTime: current ?? TimeOfDay(hour: isStart ? 22 : 7, minute: 0),
     );
     if (picked != null) {
       await ctrl.updateSettings({
@@ -117,71 +116,103 @@ class _SettingsScreenState extends State<SettingsScreen> {
     final tokens = ctrl.tokens;
     final s = ctrl.settings;
     final samplesPresent = ctrl.home?.samplesPresent ?? false;
+    final coreVersion = ctrl.initResult?.coreVersion ?? '2.0.0';
 
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 112),
       children: [
         _SectionTitle(tokens: tokens, title: 'Look'),
         const SizedBox(height: 8),
-        MatteCard(
+        GlassCard(
           tokens: tokens,
           padding: const EdgeInsets.all(14),
           child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              GridView.count(
-                shrinkWrap: true,
-                physics: const NeverScrollableScrollPhysics(),
-                crossAxisCount: 2,
-                mainAxisSpacing: 10,
-                crossAxisSpacing: 10,
-                childAspectRatio: 2.2,
+              Text('Mode', style: Theme.of(context).textTheme.titleMedium),
+              const SizedBox(height: 8),
+              Row(
                 children: [
-                  for (final preset in GlassPresetId.values)
-                    _PresetTile(
-                      preset: preset,
-                      accent: s.glassAccent,
-                      selected: s.glassPreset == preset,
-                      tokens: tokens,
-                      onTap: () =>
-                          ctrl.updateSettings({'glassPreset': preset.wire}),
+                  for (final mode in RpThemeMode.values)
+                    Expanded(
+                      child: Padding(
+                        padding: EdgeInsets.only(
+                            right: mode == RpThemeMode.system ? 0 : 6),
+                        child: _GlassOptionPill(
+                          tokens: tokens,
+                          label: mode.label,
+                          selected: s.themeMode == mode,
+                          onTap: () =>
+                              ctrl.updateSettings({'themeMode': mode.wire}),
+                        ),
+                      ),
                     ),
                 ],
               ),
-              const SizedBox(height: 16),
-              Text('Accent', style: Theme.of(context).textTheme.titleMedium),
+              const SizedBox(height: 14),
+              Text('Surface', style: Theme.of(context).textTheme.titleMedium),
+              const SizedBox(height: 8),
+              Row(
+                children: [
+                  for (final surface in SurfaceStyle.values)
+                    Expanded(
+                      child: Padding(
+                        padding: EdgeInsets.only(
+                            right: surface == SurfaceStyle.cleanMatte ? 0 : 6),
+                        child: _GlassOptionPill(
+                          tokens: tokens,
+                          label: surface.label,
+                          selected: s.surfaceStyle == surface,
+                          onTap: () => ctrl.updateSettings(
+                              {'surfaceStyle': surface.wire}),
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+              const SizedBox(height: 14),
+              Text('Glass Accent',
+                  style: Theme.of(context).textTheme.titleMedium),
               const SizedBox(height: 10),
               Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
                   for (final accent in GlassAccentId.values)
-                    _AccentCircle(
-                      accent: accent,
-                      tokens: tokens,
-                      selected: s.glassAccent == accent,
-                      onTap: () =>
-                          ctrl.updateSettings({'glassAccent': accent.wire}),
+                    Expanded(
+                      child: _AccentGlassOrb(
+                        accent: accent,
+                        tokens: tokens,
+                        selected: s.glassAccent == accent,
+                        onTap: () =>
+                            ctrl.updateSettings({'glassAccent': accent.wire}),
+                      ),
                     ),
                 ],
               ),
-              const SizedBox(height: 16),
+              const SizedBox(height: 14),
+              // Stacked label + full-width glass pill prevents 360dp overflow!
+              Text('Text size', style: Theme.of(context).textTheme.titleMedium),
+              const SizedBox(height: 8),
               Row(
                 children: [
                   Expanded(
-                    child: Text(
-                      'Text size',
-                      style: Theme.of(context).textTheme.titleMedium,
+                    child: Padding(
+                      padding: const EdgeInsets.only(right: 6),
+                      child: _GlassOptionPill(
+                        tokens: tokens,
+                        label: 'Normal',
+                        selected: !s.largeText,
+                        onTap: () =>
+                            ctrl.updateSettings({'textScale': 'normal'}),
+                      ),
                     ),
                   ),
-                  SegmentedButton<bool>(
-                    segments: const [
-                      ButtonSegment(value: false, label: Text('Normal')),
-                      ButtonSegment(value: true, label: Text('Large')),
-                    ],
-                    selected: {s.largeText},
-                    onSelectionChanged: (sel) => ctrl.updateSettings({
-                      'textScale': sel.first ? 'large' : 'normal',
-                    }),
+                  Expanded(
+                    child: _GlassOptionPill(
+                      tokens: tokens,
+                      label: 'Large',
+                      selected: s.largeText,
+                      onTap: () => ctrl.updateSettings({'textScale': 'large'}),
+                    ),
                   ),
                 ],
               ),
@@ -191,7 +222,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
         const SizedBox(height: 18),
         _SectionTitle(tokens: tokens, title: 'Money'),
         const SizedBox(height: 8),
-        MatteCard(
+        GlassCard(
           tokens: tokens,
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
           onTap: () async {
@@ -225,9 +256,45 @@ class _SettingsScreenState extends State<SettingsScreen> {
           ),
         ),
         const SizedBox(height: 18),
+        _SectionTitle(tokens: tokens, title: 'Sync & Lock'),
+        const SizedBox(height: 8),
+        GlassCard(
+          tokens: tokens,
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
+          onTap: () => showSyncSheet(context),
+          child: Row(
+            children: [
+              GlassIconWell(
+                tokens: tokens,
+                size: 38,
+                child: UiIcon('lock', size: 18, color: tokens.primaryInk),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Encrypted sync & recovery key',
+                      style: Theme.of(context).textTheme.titleMedium,
+                    ),
+                    Text(
+                      s.e2eKeyVerified
+                          ? '24-word key saved. Wi-Fi, folder, and WebDAV ready.'
+                          : 'Free private sync with no account needed.',
+                      style: Theme.of(context).textTheme.bodySmall,
+                    ),
+                  ],
+                ),
+              ),
+              UiIcon('chevron_right', size: 18, color: tokens.mutedInk),
+            ],
+          ),
+        ),
+        const SizedBox(height: 18),
         _SectionTitle(tokens: tokens, title: 'Reminders'),
         const SizedBox(height: 8),
-        MatteCard(
+        GlassCard(
           tokens: tokens,
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
           child: Column(
@@ -324,7 +391,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
         const SizedBox(height: 18),
         _SectionTitle(tokens: tokens, title: 'Backup'),
         const SizedBox(height: 8),
-        MatteCard(
+        GlassCard(
           tokens: tokens,
           padding: const EdgeInsets.all(14),
           child: Column(
@@ -367,7 +434,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
         const SizedBox(height: 18),
         _SectionTitle(tokens: tokens, title: 'Setup guide'),
         const SizedBox(height: 8),
-        MatteCard(
+        GlassCard(
           tokens: tokens,
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
           onTap: () => ctrl.setOnboardingStep(OnboardingStep.pickCurrency),
@@ -387,7 +454,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
           const SizedBox(height: 18),
           _SectionTitle(tokens: tokens, title: 'Sample bills'),
           const SizedBox(height: 8),
-          MatteCard(
+          GlassCard(
             tokens: tokens,
             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
             onTap: ctrl.clearSamples,
@@ -406,7 +473,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
           ),
         ],
         const SizedBox(height: 18),
-        MatteCard(
+        GlassCard(
           tokens: tokens,
           padding: const EdgeInsets.symmetric(horizontal: 8),
           child: ExpansionTile(
@@ -429,15 +496,16 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 value: s.strictOffline,
                 onChanged: (v) => ctrl.updateSettings({'strictOffline': v}),
               ),
-              SwitchListTile(
-                title: Text(
-                  'Check for updates automatically',
-                  style: Theme.of(context).textTheme.bodyLarge,
+              if (kSelfUpdateEnabled)
+                SwitchListTile(
+                  title: Text(
+                    'Check for updates automatically',
+                    style: Theme.of(context).textTheme.bodyLarge,
+                  ),
+                  value: s.autoCheckUpdates,
+                  onChanged: (v) =>
+                      ctrl.updateSettings({'autoCheckUpdates': v}),
                 ),
-                value: s.autoCheckUpdates,
-                onChanged: (v) =>
-                    ctrl.updateSettings({'autoCheckUpdates': v}),
-              ),
               ListTile(
                 title: Text(
                   'Refresh plans and exchange rates',
@@ -454,7 +522,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
               ),
               ListTile(
                 title: Text(
-                  'Renewpane 1.3.0',
+                  'Renewpane v$coreVersion (AGPLv3)',
                   style: Theme.of(context).textTheme.bodySmall,
                 ),
               ),
@@ -462,7 +530,57 @@ class _SettingsScreenState extends State<SettingsScreen> {
           ),
         ),
         const SizedBox(height: 12),
-        MatteCard(
+        // Quiet optional Support Renewpane row (Blueprint §1.3)
+        GlassCard(
+          tokens: tokens,
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
+          onTap: () {
+            final url = s.supportUrl;
+            if (url != null && url.isNotEmpty) {
+              if (s.strictOffline) {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  const SnackBar(
+                    content: Text(
+                        'Turn off Strict Offline Mode to open the support link.'),
+                  ),
+                );
+                return;
+              }
+              ctrl.nativeBridge.openUrl(url);
+            }
+          },
+          child: Row(
+            children: [
+              GlassIconWell(
+                tokens: tokens,
+                size: 38,
+                child: UiIcon('heart', size: 18, color: tokens.primaryInk),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Support Renewpane',
+                      style: Theme.of(context).textTheme.titleMedium,
+                    ),
+                    Text(
+                      (s.supportUrl != null && s.supportUrl!.isNotEmpty)
+                          ? 'Free forever, AGPLv3 open source. Voluntary tips help keep it going.'
+                          : 'Free forever, AGPLv3 open source. Tip link coming soon.',
+                      style: Theme.of(context).textTheme.bodySmall,
+                    ),
+                  ],
+                ),
+              ),
+              if (s.supportUrl != null && s.supportUrl!.isNotEmpty)
+                UiIcon('chevron_right', size: 18, color: tokens.mutedInk),
+            ],
+          ),
+        ),
+        const SizedBox(height: 12),
+        GlassCard(
           tokens: tokens,
           padding: const EdgeInsets.symmetric(horizontal: 8),
           child: ExpansionTile(
@@ -475,7 +593,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
             children: [
               _TechRow(
                 label: 'Core version',
-                value: ctrl.initResult?.coreVersion ?? '1.3.0',
+                value: coreVersion,
+              ),
+              _TechRow(
+                label: 'Distribution',
+                value: kDistributionLabel,
               ),
               _TechRow(
                 label: 'FFI ABI',
@@ -483,7 +605,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
               ),
               _TechRow(
                 label: 'Schema version',
-                value: '${ctrl.initResult?.schemaVersion ?? 4}',
+                value: '${ctrl.initResult?.schemaVersion ?? 5}',
               ),
               _TechRow(
                 label: 'Exchange rates',
@@ -513,61 +635,56 @@ class _SectionTitle extends StatelessWidget {
   }
 }
 
-class _PresetTile extends StatelessWidget {
-  const _PresetTile({
-    required this.preset,
-    required this.accent,
-    required this.selected,
+class _GlassOptionPill extends StatelessWidget {
+  const _GlassOptionPill({
     required this.tokens,
+    required this.label,
+    required this.selected,
     required this.onTap,
   });
 
-  final GlassPresetId preset;
-  final GlassAccentId accent;
-  final bool selected;
   final RpTokens tokens;
+  final String label;
+  final bool selected;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
-    final preview = RpTokens.resolve(preset, accent);
-    return MatteCard(
-      tokens: tokens,
-      backgroundColor: preview.scaffold,
-      borderColor: selected ? tokens.accentBorder : preview.hairline,
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+    return RpPressButton(
+      borderRadius: 12,
       onTap: onTap,
-      child: Row(
-        children: [
-          Container(
-            width: 24,
-            height: 24,
-            decoration: BoxDecoration(
-              color: preview.cardBg,
-              borderRadius: BorderRadius.circular(6),
-              border: Border.all(color: preview.hairline),
-            ),
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 140),
+        curve: Curves.easeOut,
+        height: 44,
+        alignment: Alignment.center,
+        padding: const EdgeInsets.symmetric(horizontal: 8),
+        decoration: BoxDecoration(
+          color: selected ? tokens.accentFill : tokens.iconWellBg,
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(
+            color: selected ? tokens.accentBorder : tokens.iconWellRim,
+            width: selected ? 1.25 : 1.0,
           ),
-          const SizedBox(width: 8),
-          Expanded(
-            child: Text(
-              preset.label,
-              style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                    color: preview.primaryInk,
-                    fontWeight: FontWeight.w600,
-                  ),
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-            ),
+        ),
+        child: Text(
+          label,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: TextStyle(
+            fontSize: 13.5,
+            fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+            color: selected ? tokens.accentText : tokens.primaryInk,
           ),
-        ],
+        ),
       ),
     );
   }
 }
 
-class _AccentCircle extends StatelessWidget {
-  const _AccentCircle({
+/// Miniature translucent glass orb swatch for all 5 Glass Accents.
+class _AccentGlassOrb extends StatelessWidget {
+  const _AccentGlassOrb({
     required this.accent,
     required this.tokens,
     required this.selected,
@@ -581,15 +698,15 @@ class _AccentCircle extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final fill = accent.color ?? tokens.primaryInk;
+    final c = accent.color;
     return GestureDetector(
       onTap: onTap,
       child: Column(
         children: [
           Container(
-            width: 48,
-            height: 48,
-            padding: const EdgeInsets.all(4),
+            width: 44,
+            height: 44,
+            padding: const EdgeInsets.all(3),
             decoration: BoxDecoration(
               shape: BoxShape.circle,
               border: Border.all(
@@ -600,14 +717,48 @@ class _AccentCircle extends StatelessWidget {
             child: DecoratedBox(
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
-                color: fill,
-                border: Border.all(color: tokens.hairline),
+                gradient: LinearGradient(
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                  colors: c != null
+                      ? [
+                          c.withValues(alpha: tokens.isLight ? 0.65 : 0.78),
+                          c.withValues(alpha: tokens.isLight ? 0.22 : 0.28),
+                        ]
+                      : [
+                          (tokens.isLight
+                                  ? Colors.white
+                                  : const Color(0xFFF3F1EC))
+                              .withValues(alpha: 0.72),
+                          (tokens.isLight
+                                  ? const Color(0xFFE5DFD4)
+                                  : const Color(0xFF2E2C29))
+                              .withValues(alpha: 0.36),
+                        ],
+                ),
+                border: Border.all(
+                  color: c?.withValues(alpha: 0.85) ??
+                      tokens.specularRimTopLeft,
+                  width: 1.25,
+                ),
+                boxShadow: [
+                  BoxShadow(
+                    color: (c ?? Colors.black).withValues(
+                      alpha: tokens.isLight ? 0.14 : 0.26,
+                    ),
+                    blurRadius: 8,
+                    offset: const Offset(0, 3),
+                  ),
+                ],
               ),
             ),
           ),
           const SizedBox(height: 4),
           Text(
-            accent == GlassAccentId.liquidGlass ? 'Glass' : accent.label,
+            accent.shortLabel,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            textAlign: TextAlign.center,
             style: Theme.of(context).textTheme.bodySmall?.copyWith(
                   fontSize: 12,
                   color: selected ? tokens.primaryInk : tokens.mutedInk,
@@ -630,7 +781,16 @@ class _TechRow extends StatelessWidget {
     return ListTile(
       dense: true,
       title: Text(label, style: Theme.of(context).textTheme.bodySmall),
-      trailing: Text(value, style: Theme.of(context).textTheme.bodyMedium),
+      trailing: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 180),
+        child: Text(
+          value,
+          style: Theme.of(context).textTheme.bodyMedium,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          textAlign: TextAlign.end,
+        ),
+      ),
     );
   }
 }

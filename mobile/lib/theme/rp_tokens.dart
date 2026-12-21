@@ -1,16 +1,53 @@
 import 'package:flutter/material.dart';
 import 'rp_palette.dart';
 
-enum GlassPresetId {
-  liquidGlass('liquid_glass', 'Liquid Glass', false),
-  smokedObsidian('smoked_obsidian', 'Smoked Obsidian', false),
-  warmPaper('warm_paper', 'Warm Paper', true),
-  stoneStudio('stone_studio', 'Stone Studio', true);
+enum RpThemeMode {
+  light('light', 'Light'),
+  dark('dark', 'Dark'),
+  system('system', 'System');
 
-  const GlassPresetId(this.wire, this.label, this.isLight);
+  const RpThemeMode(this.wire, this.label);
   final String wire;
   final String label;
-  final bool isLight;
+
+  static RpThemeMode parse(String raw) {
+    return RpThemeMode.values.firstWhere(
+      (e) => e.wire == raw,
+      orElse: () => RpThemeMode.dark,
+    );
+  }
+}
+
+enum SurfaceStyle {
+  liquidGlass('liquid_glass', 'Liquid Glass'),
+  cleanMatte('clean_matte', 'Clean Matte');
+
+  const SurfaceStyle(this.wire, this.label);
+  final String wire;
+  final String label;
+
+  static SurfaceStyle parse(String raw) {
+    return SurfaceStyle.values.firstWhere(
+      (e) => e.wire == raw,
+      orElse: () => SurfaceStyle.liquidGlass,
+    );
+  }
+}
+
+/// Legacy v1.3 4-preset enum retained only for JSON/FFI backwards compatibility.
+enum GlassPresetId {
+  liquidGlass('liquid_glass', 'Liquid Glass', RpThemeMode.dark, SurfaceStyle.liquidGlass),
+  smokedObsidian('smoked_obsidian', 'Smoked Obsidian', RpThemeMode.dark, SurfaceStyle.cleanMatte),
+  warmPaper('warm_paper', 'Warm Paper', RpThemeMode.light, SurfaceStyle.liquidGlass),
+  stoneStudio('stone_studio', 'Stone Studio', RpThemeMode.light, SurfaceStyle.cleanMatte);
+
+  const GlassPresetId(this.wire, this.label, this.themeMode, this.surfaceStyle);
+  final String wire;
+  final String label;
+  final RpThemeMode themeMode;
+  final SurfaceStyle surfaceStyle;
+
+  bool get isLight => themeMode == RpThemeMode.light;
 
   static GlassPresetId parse(String raw) {
     return GlassPresetId.values.firstWhere(
@@ -18,10 +55,22 @@ enum GlassPresetId {
       orElse: () => GlassPresetId.liquidGlass,
     );
   }
+
+  static GlassPresetId fromAppearance(RpThemeMode mode, SurfaceStyle surface) {
+    final isLight = mode == RpThemeMode.light;
+    if (isLight) {
+      return surface == SurfaceStyle.liquidGlass
+          ? GlassPresetId.warmPaper
+          : GlassPresetId.stoneStudio;
+    }
+    return surface == SurfaceStyle.liquidGlass
+        ? GlassPresetId.liquidGlass
+        : GlassPresetId.smokedObsidian;
+  }
 }
 
 enum GlassAccentId {
-  liquidGlass('liquid_glass', 'Liquid Glass', null),
+  clearGlass('clear_glass', 'Clear Glass', null),
   coral('coral', 'Coral', RpPalette.coral500),
   sage('sage', 'Sage', RpPalette.sage500),
   sky('sky', 'Sky', RpPalette.sky500),
@@ -32,163 +81,375 @@ enum GlassAccentId {
   final String label;
   final Color? color;
 
+  String get shortLabel => this == GlassAccentId.clearGlass ? 'Clear' : label;
+
   static GlassAccentId parse(String raw) {
+    if (raw == 'liquid_glass') return GlassAccentId.clearGlass;
     return GlassAccentId.values.firstWhere(
       (e) => e.wire == raw,
-      orElse: () => GlassAccentId.liquidGlass,
+      orElse: () => GlassAccentId.clearGlass,
     );
   }
 }
 
 class RpTokens {
   const RpTokens({
+    required this.themeMode,
+    required this.surfaceStyle,
     required this.preset,
     required this.accent,
     required this.isLight,
     required this.scaffold,
+    required this.ambientOrbA,
+    required this.ambientOrbB,
     required this.cardBg,
+    required this.cardFillTop,
+    required this.cardFillBottom,
+    required this.specularRimTopLeft,
+    required this.specularRimBottomRight,
+    required this.innerHighlightTop,
+    required this.cardShadowColor,
+    required this.cardShadowBlur,
+    required this.cardShadowOffsetY,
     required this.elevatedGlass,
+    required this.iconWellBg,
+    required this.iconWellRim,
     required this.sheetBg,
     required this.navBg,
     required this.primaryInk,
     required this.mutedInk,
     required this.hairline,
     required this.blurSigma,
+    required this.sheetBlurSigma,
     required this.accentFill,
     required this.accentBorder,
     required this.accentText,
+    required this.primaryCtaBase,
+    required this.primaryCtaTint,
     required this.primaryCtaBg,
+    required this.primaryCtaRim,
     required this.primaryCtaInk,
     required this.danger,
     required this.warning,
   });
 
+  final RpThemeMode themeMode;
+  final SurfaceStyle surfaceStyle;
   final GlassPresetId preset;
   final GlassAccentId accent;
   final bool isLight;
+
+  bool get isLiquidGlass => surfaceStyle == SurfaceStyle.liquidGlass;
+
   final Color scaffold;
+  final Color ambientOrbA;
+  final Color ambientOrbB;
+
+  /// Composite fallback color for solid inputs/widgets.
   final Color cardBg;
+  final Color cardFillTop;
+  final Color cardFillBottom;
+  final Color specularRimTopLeft;
+  final Color specularRimBottomRight;
+  final Color innerHighlightTop;
+  final Color cardShadowColor;
+  final double cardShadowBlur;
+  final double cardShadowOffsetY;
+
   final Color elevatedGlass;
+  final Color iconWellBg;
+  final Color iconWellRim;
   final Color sheetBg;
   final Color navBg;
   final Color primaryInk;
   final Color mutedInk;
   final Color hairline;
   final double blurSigma;
+  final double sheetBlurSigma;
+
   final Color accentFill;
   final Color accentBorder;
   final Color accentText;
+
+  final Color primaryCtaBase;
+  final Color primaryCtaTint;
   final Color primaryCtaBg;
+  final Color primaryCtaRim;
   final Color primaryCtaInk;
+
   final Color danger;
   final Color warning;
 
-  static const double cardRadius = 14.0;
-  static const double sheetRadius = 24.0;
+  static const double cardRadius = 16.0;
+  static const double sheetRadius = 26.0;
   static const double navRadius = 28.0;
   static const double chipRadius = 12.0;
 
+  /// Backwards-compatible resolver from legacy preset enum.
   factory RpTokens.resolve(GlassPresetId preset, GlassAccentId accent) {
-    final isLight = preset.isLight;
+    return RpTokens.resolveAppearance(
+      preset.themeMode,
+      preset.surfaceStyle,
+      accent,
+    );
+  }
+
+  /// Canonical v2.0.0 resolver using decoupled Mode x Surface x Glass Accent.
+  factory RpTokens.resolveAppearance(
+    RpThemeMode themeMode,
+    SurfaceStyle surfaceStyle,
+    GlassAccentId accent, {
+    Brightness systemBrightness = Brightness.dark,
+  }) {
+    final isLight = switch (themeMode) {
+      RpThemeMode.light => true,
+      RpThemeMode.dark => false,
+      RpThemeMode.system => systemBrightness == Brightness.light,
+    };
+    final isGlass = surfaceStyle == SurfaceStyle.liquidGlass;
+    final effectiveMode = isLight ? RpThemeMode.light : RpThemeMode.dark;
+    final preset = GlassPresetId.fromAppearance(effectiveMode, surfaceStyle);
 
     late final Color scaffold;
-    late final Color cardBg;
+    late final Color ambientOrbA;
+    late final Color ambientOrbB;
+    late final Color cardFillTop;
+    late final Color cardFillBottom;
+    late final Color specularRimTopLeft;
+    late final Color specularRimBottomRight;
+    late final Color innerHighlightTop;
+    late final Color cardShadowColor;
+    late final double cardShadowBlur;
+    late final double cardShadowOffsetY;
     late final Color elevatedGlass;
-    late final Color sheetBg;
+    late final Color iconWellBg;
+    late final Color iconWellRim;
     late final Color navBg;
+    late final Color sheetBg;
     late final Color primaryInk;
     late final Color mutedInk;
     late final Color hairline;
     late final double blurSigma;
+    late final double sheetBlurSigma;
 
-    switch (preset) {
-      case GlassPresetId.liquidGlass:
-        scaffold = RpPalette.graphite950;
-        cardBg = const Color(0xFF191817);
-        elevatedGlass = const Color(0xFF23211F);
-        sheetBg = RpPalette.graphite900.withValues(alpha: 0.88);
-        navBg = RpPalette.graphite900.withValues(alpha: 0.82);
-        primaryInk = RpPalette.paper50;
-        mutedInk = RpPalette.stone300;
-        hairline = RpPalette.paper50.withValues(alpha: 0.085);
-        blurSigma = 18.0;
-      case GlassPresetId.smokedObsidian:
-        scaffold = RpPalette.graphite950;
-        cardBg = const Color(0xFF1C1B19);
-        elevatedGlass = const Color(0xFF252421);
-        sheetBg = const Color(0xFF1C1B19).withValues(alpha: 0.92);
-        navBg = const Color(0xFF1C1B19).withValues(alpha: 0.88);
-        primaryInk = RpPalette.paper50;
-        mutedInk = RpPalette.stone400;
-        hairline = RpPalette.paper50.withValues(alpha: 0.085);
-        blurSigma = 20.0;
-      case GlassPresetId.warmPaper:
-        scaffold = RpPalette.paper100;
-        cardBg = RpPalette.paper50;
-        elevatedGlass = const Color(0xFFE7E2D8);
-        sheetBg = RpPalette.paper50.withValues(alpha: 0.92);
-        navBg = RpPalette.paper50.withValues(alpha: 0.86);
-        primaryInk = RpPalette.graphite900;
-        mutedInk = RpPalette.graphite800;
-        hairline = RpPalette.graphite900.withValues(alpha: 0.18);
-        blurSigma = 16.0;
-      case GlassPresetId.stoneStudio:
-        scaffold = RpPalette.stone200;
-        cardBg = const Color(0xFFF0EDE8);
-        elevatedGlass = const Color(0xFFE3DFD7);
-        sheetBg = const Color(0xFFF0EDE8).withValues(alpha: 0.92);
-        navBg = const Color(0xFFF0EDE8).withValues(alpha: 0.88);
-        primaryInk = RpPalette.graphite900;
-        mutedInk = RpPalette.graphite800;
-        hairline = RpPalette.graphite900.withValues(alpha: 0.18);
-        blurSigma = 14.0;
+    if (!isLight && isGlass) {
+      // Dark + Liquid Glass
+      scaffold = const Color(0xFF141312);
+      ambientOrbA = const Color(0xFF24221F).withValues(alpha: 0.45);
+      ambientOrbB = const Color(0xFF1E1D1B).withValues(alpha: 0.40);
+      cardFillTop = const Color(0xFF2E2C29).withValues(alpha: 0.58);
+      cardFillBottom = const Color(0xFF1D1C1A).withValues(alpha: 0.50);
+      specularRimTopLeft = RpPalette.paper50.withValues(alpha: 0.24);
+      specularRimBottomRight = RpPalette.paper50.withValues(alpha: 0.06);
+      innerHighlightTop = RpPalette.paper50.withValues(alpha: 0.06);
+      cardShadowColor = const Color(0xFF000000).withValues(alpha: 0.32);
+      cardShadowBlur = 14.0;
+      cardShadowOffsetY = 6.0;
+      elevatedGlass = const Color(0xFF262421).withValues(alpha: 0.72);
+      iconWellBg = RpPalette.paper50.withValues(alpha: 0.09);
+      iconWellRim = RpPalette.paper50.withValues(alpha: 0.16);
+      navBg = const Color(0xFF171614).withValues(alpha: 0.74);
+      sheetBg = const Color(0xFF191816).withValues(alpha: 0.82);
+      primaryInk = RpPalette.paper50;
+      mutedInk = RpPalette.stone300;
+      hairline = RpPalette.paper50.withValues(alpha: 0.14);
+      blurSigma = 20.0;
+      sheetBlurSigma = 22.0;
+    } else if (!isLight && !isGlass) {
+      // Dark + Clean Matte
+      scaffold = const Color(0xFF141312);
+      ambientOrbA = Colors.transparent;
+      ambientOrbB = Colors.transparent;
+      cardFillTop = const Color(0xFF1C1B19);
+      cardFillBottom = const Color(0xFF1C1B19);
+      specularRimTopLeft = RpPalette.paper50.withValues(alpha: 0.09);
+      specularRimBottomRight = RpPalette.paper50.withValues(alpha: 0.09);
+      innerHighlightTop = Colors.transparent;
+      cardShadowColor = const Color(0xFF000000).withValues(alpha: 0.18);
+      cardShadowBlur = 8.0;
+      cardShadowOffsetY = 2.0;
+      elevatedGlass = const Color(0xFF252421);
+      iconWellBg = const Color(0xFF252421);
+      iconWellRim = RpPalette.paper50.withValues(alpha: 0.09);
+      navBg = const Color(0xFF1C1B19).withValues(alpha: 0.94);
+      sheetBg = const Color(0xFF1C1B19).withValues(alpha: 0.97);
+      primaryInk = RpPalette.paper50;
+      mutedInk = RpPalette.stone300;
+      hairline = RpPalette.paper50.withValues(alpha: 0.09);
+      blurSigma = 0.0;
+      sheetBlurSigma = 0.0;
+    } else if (isLight && isGlass) {
+      // Light + Liquid Glass
+      scaffold = const Color(0xFFEAE5DC);
+      ambientOrbA = const Color(0xFFDCD6CA).withValues(alpha: 0.55);
+      ambientOrbB = const Color(0xFFF5F2EB).withValues(alpha: 0.60);
+      cardFillTop = const Color(0xFFFFFFFF).withValues(alpha: 0.66);
+      cardFillBottom = RpPalette.paper50.withValues(alpha: 0.52);
+      specularRimTopLeft = const Color(0xFFFFFFFF).withValues(alpha: 0.85);
+      specularRimBottomRight = RpPalette.graphite900.withValues(alpha: 0.10);
+      innerHighlightTop = const Color(0xFFFFFFFF).withValues(alpha: 0.28);
+      cardShadowColor = RpPalette.graphite900.withValues(alpha: 0.08);
+      cardShadowBlur = 14.0;
+      cardShadowOffsetY = 6.0;
+      elevatedGlass = const Color(0xFFFFFFFF).withValues(alpha: 0.58);
+      iconWellBg = const Color(0xFFFFFFFF).withValues(alpha: 0.62);
+      iconWellRim = RpPalette.graphite900.withValues(alpha: 0.10);
+      navBg = const Color(0xFFFFFFFF).withValues(alpha: 0.70);
+      sheetBg = const Color(0xFFF7F5F0).withValues(alpha: 0.84);
+      primaryInk = RpPalette.graphite950;
+      mutedInk = RpPalette.graphite800;
+      hairline = RpPalette.graphite900.withValues(alpha: 0.14);
+      blurSigma = 18.0;
+      sheetBlurSigma = 22.0;
+    } else {
+      // Light + Clean Matte
+      scaffold = RpPalette.paper100;
+      ambientOrbA = Colors.transparent;
+      ambientOrbB = Colors.transparent;
+      cardFillTop = RpPalette.paper50;
+      cardFillBottom = RpPalette.paper50;
+      specularRimTopLeft = RpPalette.graphite900.withValues(alpha: 0.14);
+      specularRimBottomRight = RpPalette.graphite900.withValues(alpha: 0.14);
+      innerHighlightTop = Colors.transparent;
+      cardShadowColor = RpPalette.graphite900.withValues(alpha: 0.05);
+      cardShadowBlur = 6.0;
+      cardShadowOffsetY = 2.0;
+      elevatedGlass = const Color(0xFFE7E2D8);
+      iconWellBg = const Color(0xFFE7E2D8);
+      iconWellRim = RpPalette.graphite900.withValues(alpha: 0.14);
+      navBg = RpPalette.paper50.withValues(alpha: 0.95);
+      sheetBg = RpPalette.paper50.withValues(alpha: 0.98);
+      primaryInk = RpPalette.graphite950;
+      mutedInk = RpPalette.graphite800;
+      hairline = RpPalette.graphite900.withValues(alpha: 0.14);
+      blurSigma = 0.0;
+      sheetBlurSigma = 0.0;
     }
 
-    final hex = accent.color;
-    final Color accentFill = hex != null
-        ? hex.withValues(alpha: isLight ? 0.34 : 0.26)
-        : (isLight
-            ? RpPalette.graphite900.withValues(alpha: 0.16)
-            : RpPalette.paper50);
+    final cardBg = Color.alphaBlend(cardFillBottom, scaffold);
 
-    final Color accentBorder = hex != null
-        ? hex.withValues(alpha: 0.72)
-        : (isLight
-            ? RpPalette.graphite900.withValues(alpha: 0.58)
-            : RpPalette.paper50);
+    // Verified Blueprint §5.2B — all 5 translucent glass accents (>= 12.0:1 ink).
+    late final Color accentFill;
+    late final Color accentBorder;
+    late final Color accentText;
+    late final Color primaryCtaBase;
+    late final Color primaryCtaTint;
+    late final Color primaryCtaRim;
+    late final Color primaryCtaInk;
 
-    final Color accentText =
-        (isLight || hex == null) ? RpPalette.graphite900 : RpPalette.paper50;
+    if (!isLight) {
+      accentText = const Color(0xFFFFFFFF);
+      primaryCtaInk = const Color(0xFFFFFFFF);
+      switch (accent) {
+        case GlassAccentId.clearGlass:
+          accentFill = const Color(0xFFFFFFFF).withValues(alpha: 0.12);
+          accentBorder = const Color(0xFFFFFFFF).withValues(alpha: 0.34);
+          primaryCtaBase = const Color(0xFF171614).withValues(alpha: 0.86);
+          primaryCtaTint = RpPalette.paper50.withValues(alpha: 0.13);
+          primaryCtaRim = RpPalette.paper50.withValues(alpha: 0.42);
+        case GlassAccentId.coral:
+          accentFill = RpPalette.coral500.withValues(alpha: 0.22);
+          accentBorder = RpPalette.coral500.withValues(alpha: 0.72);
+          primaryCtaBase = const Color(0xFF171614).withValues(alpha: 0.86);
+          primaryCtaTint = RpPalette.coral500.withValues(alpha: 0.26);
+          primaryCtaRim = RpPalette.coral500.withValues(alpha: 0.82);
+        case GlassAccentId.sage:
+          accentFill = RpPalette.sage500.withValues(alpha: 0.24);
+          accentBorder = RpPalette.sage500.withValues(alpha: 0.72);
+          primaryCtaBase = const Color(0xFF171614).withValues(alpha: 0.86);
+          primaryCtaTint = RpPalette.sage500.withValues(alpha: 0.28);
+          primaryCtaRim = RpPalette.sage500.withValues(alpha: 0.82);
+        case GlassAccentId.sky:
+          accentFill = RpPalette.sky500.withValues(alpha: 0.22);
+          accentBorder = RpPalette.sky500.withValues(alpha: 0.72);
+          primaryCtaBase = const Color(0xFF171614).withValues(alpha: 0.86);
+          primaryCtaTint = RpPalette.sky500.withValues(alpha: 0.26);
+          primaryCtaRim = RpPalette.sky500.withValues(alpha: 0.82);
+        case GlassAccentId.amber:
+          accentFill = RpPalette.amber400.withValues(alpha: 0.18);
+          accentBorder = RpPalette.amber400.withValues(alpha: 0.72);
+          primaryCtaBase = const Color(0xFF171614).withValues(alpha: 0.86);
+          primaryCtaTint = RpPalette.amber400.withValues(alpha: 0.20);
+          primaryCtaRim = RpPalette.amber400.withValues(alpha: 0.82);
+      }
+    } else {
+      accentText = RpPalette.graphite950;
+      switch (accent) {
+        case GlassAccentId.clearGlass:
+          accentFill = const Color(0xFFFFFFFF).withValues(alpha: 0.78);
+          accentBorder = RpPalette.graphite900.withValues(alpha: 0.26);
+          primaryCtaBase = RpPalette.graphite950.withValues(alpha: 0.88);
+          primaryCtaTint = Colors.transparent;
+          primaryCtaRim = const Color(0xFFFFFFFF).withValues(alpha: 0.30);
+          primaryCtaInk = const Color(0xFFFFFFFF);
+        case GlassAccentId.coral:
+          accentFill = RpPalette.coral500.withValues(alpha: 0.16);
+          accentBorder = RpPalette.coral500.withValues(alpha: 0.74);
+          primaryCtaBase = const Color(0xFFFFFFFF).withValues(alpha: 0.74);
+          primaryCtaTint = RpPalette.coral500.withValues(alpha: 0.20);
+          primaryCtaRim = RpPalette.coral500.withValues(alpha: 0.82);
+          primaryCtaInk = RpPalette.graphite950;
+        case GlassAccentId.sage:
+          accentFill = RpPalette.sage500.withValues(alpha: 0.18);
+          accentBorder = RpPalette.sage500.withValues(alpha: 0.74);
+          primaryCtaBase = const Color(0xFFFFFFFF).withValues(alpha: 0.74);
+          primaryCtaTint = RpPalette.sage500.withValues(alpha: 0.22);
+          primaryCtaRim = RpPalette.sage500.withValues(alpha: 0.82);
+          primaryCtaInk = RpPalette.graphite950;
+        case GlassAccentId.sky:
+          accentFill = RpPalette.sky500.withValues(alpha: 0.18);
+          accentBorder = RpPalette.sky500.withValues(alpha: 0.74);
+          primaryCtaBase = const Color(0xFFFFFFFF).withValues(alpha: 0.74);
+          primaryCtaTint = RpPalette.sky500.withValues(alpha: 0.22);
+          primaryCtaRim = RpPalette.sky500.withValues(alpha: 0.82);
+          primaryCtaInk = RpPalette.graphite950;
+        case GlassAccentId.amber:
+          accentFill = RpPalette.amber400.withValues(alpha: 0.20);
+          accentBorder = RpPalette.amber400.withValues(alpha: 0.74);
+          primaryCtaBase = const Color(0xFFFFFFFF).withValues(alpha: 0.74);
+          primaryCtaTint = RpPalette.amber400.withValues(alpha: 0.24);
+          primaryCtaRim = RpPalette.amber400.withValues(alpha: 0.82);
+          primaryCtaInk = RpPalette.graphite950;
+      }
+    }
 
-    final Color primaryCtaBg = hex ??
-        (isLight
-            ? RpPalette.graphite900.withValues(alpha: 0.92)
-            : RpPalette.paper50);
-
-    final Color primaryCtaInk = hex == null
-        ? (isLight ? RpPalette.paper50 : RpPalette.graphite900)
-        : (ThemeData.estimateBrightnessForColor(primaryCtaBg) ==
-                Brightness.light
-            ? RpPalette.graphite900
-            : RpPalette.paper50);
+    final primaryCtaBg = Color.alphaBlend(primaryCtaTint, primaryCtaBase);
 
     return RpTokens(
+      themeMode: themeMode,
+      surfaceStyle: surfaceStyle,
       preset: preset,
       accent: accent,
       isLight: isLight,
       scaffold: scaffold,
+      ambientOrbA: ambientOrbA,
+      ambientOrbB: ambientOrbB,
       cardBg: cardBg,
+      cardFillTop: cardFillTop,
+      cardFillBottom: cardFillBottom,
+      specularRimTopLeft: specularRimTopLeft,
+      specularRimBottomRight: specularRimBottomRight,
+      innerHighlightTop: innerHighlightTop,
+      cardShadowColor: cardShadowColor,
+      cardShadowBlur: cardShadowBlur,
+      cardShadowOffsetY: cardShadowOffsetY,
       elevatedGlass: elevatedGlass,
+      iconWellBg: iconWellBg,
+      iconWellRim: iconWellRim,
       sheetBg: sheetBg,
       navBg: navBg,
       primaryInk: primaryInk,
       mutedInk: mutedInk,
       hairline: hairline,
       blurSigma: blurSigma,
+      sheetBlurSigma: sheetBlurSigma,
       accentFill: accentFill,
       accentBorder: accentBorder,
       accentText: accentText,
+      primaryCtaBase: primaryCtaBase,
+      primaryCtaTint: primaryCtaTint,
       primaryCtaBg: primaryCtaBg,
+      primaryCtaRim: primaryCtaRim,
       primaryCtaInk: primaryCtaInk,
       danger: RpPalette.crimson600,
       warning: RpPalette.amber400,
@@ -269,6 +530,12 @@ class RpTokens {
             return primaryCtaBg;
           }
           return elevatedGlass;
+        }),
+        trackOutlineColor: WidgetStateProperty.resolveWith((states) {
+          if (states.contains(WidgetState.selected)) {
+            return primaryCtaRim;
+          }
+          return hairline;
         }),
       ),
     );

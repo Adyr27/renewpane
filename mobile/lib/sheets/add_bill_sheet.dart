@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import '../core/ffi/dto.dart';
 import '../icons/brand_icon.dart';
 import '../icons/ui_icons.dart';
@@ -107,13 +108,10 @@ class _AddBillBodyState extends State<_AddBillBody> {
                 ],
               ),
               const SizedBox(height: 8),
-              MatteCard(
+              GlassPrimaryButton(
                 tokens: tokens,
-                backgroundColor: tokens.primaryCtaBg,
-                borderColor: Colors.transparent,
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-                onTap: () async {
+                height: 52,
+                onPressed: () async {
                   final saved = await showBillFormSheet(context);
                   if (saved == true && context.mounted) {
                     Navigator.of(context).pop(true);
@@ -194,58 +192,75 @@ class _AddBillBodyState extends State<_AddBillBody> {
               Expanded(
                 child: _loading
                     ? const Center(child: CircularProgressIndicator())
-                    : ListView.separated(
-                        itemCount: _services.length,
-                        separatorBuilder: (_, _) => const SizedBox(height: 8),
-                        itemBuilder: (ctx, i) {
-                          final svc = _services[i];
-                          return MatteCard(
-                            tokens: tokens,
-                            padding: const EdgeInsets.symmetric(
-                                horizontal: 14, vertical: 12),
-                            onTap: () async {
-                              final saved = await showPlanPickerSheet(
-                                context,
-                                slug: svc.slug,
-                              );
-                              if (saved == true && context.mounted) {
-                                Navigator.of(context).pop(true);
-                              }
-                            },
-                            child: Row(
-                              children: [
-                                BrandIcon(
-                                  slug: svc.iconSlug,
-                                  tokens: tokens,
-                                  size: 32,
-                                ),
-                                const SizedBox(width: 12),
-                                Expanded(
-                                  child: Column(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.start,
-                                    children: [
-                                      Text(
-                                        svc.name,
-                                        style: Theme.of(context)
-                                            .textTheme
-                                            .titleMedium,
+                    : RepaintBoundary(
+                        child: ListView.builder(
+                          itemCount: _services.length,
+                          itemExtent: 86.0,
+                          scrollCacheExtent: const ScrollCacheExtent.pixels(600.0),
+                          itemBuilder: (ctx, i) {
+                            final svc = _services[i];
+                            return Padding(
+                              padding: const EdgeInsets.only(bottom: 8),
+                              child: GlassCard(
+                                tokens: tokens,
+                                showShadow: false,
+                                padding: const EdgeInsets.symmetric(
+                                    horizontal: 14, vertical: 8),
+                                onTap: () async {
+                                  final saved = await showPlanPickerSheet(
+                                    context,
+                                    slug: svc.slug,
+                                  );
+                                  if (saved == true && context.mounted) {
+                                    Navigator.of(context).pop(true);
+                                  }
+                                },
+                                child: Row(
+                                  children: [
+                                    GlassIconWell(
+                                      tokens: tokens,
+                                      size: 40,
+                                      child: BrandIcon(
+                                        slug: svc.iconSlug,
+                                        tokens: tokens,
+                                        size: 22,
                                       ),
-                                      Text(
-                                        svc.fromText,
-                                        style: Theme.of(context)
-                                            .textTheme
-                                            .bodySmall,
+                                    ),
+                                    const SizedBox(width: 12),
+                                    Expanded(
+                                      child: Column(
+                                        mainAxisAlignment:
+                                            MainAxisAlignment.center,
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.start,
+                                        children: [
+                                          Text(
+                                            svc.name,
+                                            style: Theme.of(context)
+                                                .textTheme
+                                                .titleMedium,
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                          ),
+                                          Text(
+                                            svc.fromText,
+                                            style: Theme.of(context)
+                                                .textTheme
+                                                .bodySmall,
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                          ),
+                                        ],
                                       ),
-                                    ],
-                                  ),
+                                    ),
+                                    UiIcon('chevron_right',
+                                        size: 20, color: tokens.mutedInk),
+                                  ],
                                 ),
-                                UiIcon('chevron_right',
-                                    size: 20, color: tokens.mutedInk),
-                              ],
-                            ),
-                          );
-                        },
+                              ),
+                            );
+                          },
+                        ),
                       ),
               ),
             ],

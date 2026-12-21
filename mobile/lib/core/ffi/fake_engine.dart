@@ -11,7 +11,9 @@ class FakeEngine implements EngineApi {
             const AppSettings(
               homeCurrency: 'USD',
               glassPreset: GlassPresetId.liquidGlass,
-              glassAccent: GlassAccentId.liquidGlass,
+              glassAccent: GlassAccentId.clearGlass,
+              themeMode: RpThemeMode.dark,
+              surfaceStyle: SurfaceStyle.liquidGlass,
               largeText: false,
               strictOffline: false,
               autoCheckUpdates: true,
@@ -31,7 +33,7 @@ class FakeEngine implements EngineApi {
 
   @override
   Future<Map<String, dynamic>> abiVersion() async =>
-      {'abi': 1, 'coreVersion': '1.3.0'};
+      {'abi': 1, 'coreVersion': '2.0.0'};
 
   @override
   Future<void> ackAlert({
@@ -204,18 +206,18 @@ class FakeEngine implements EngineApi {
   Future<InitResult> initFile(
           {required String dbPath, String? catalogCachePath}) async =>
       const InitResult(
-          schemaVersion: 4,
+          schemaVersion: 5,
           isFreshInstall: false,
-          coreVersion: '1.3.0',
+          coreVersion: '2.0.0',
           abi: 1);
 
   @override
   Future<InitResult> initScreenshot(
           {required String fixture, required String today}) async =>
       const InitResult(
-          schemaVersion: 4,
+          schemaVersion: 5,
           isFreshInstall: false,
-          coreVersion: '1.3.0',
+          coreVersion: '2.0.0',
           abi: 1);
 
   @override
@@ -306,7 +308,7 @@ class FakeEngine implements EngineApi {
   @override
   Future<UpdateCheckResult> parseUpdateLocation(String location) async =>
       const UpdateCheckResult(
-          status: 'up_to_date', latest: '1.3.0', releasePageUrl: null);
+          status: 'up_to_date', latest: '2.0.0', releasePageUrl: null);
 
   @override
   Future<String> planAlertsRaw(
@@ -344,9 +346,17 @@ class FakeEngine implements EngineApi {
       glassAccent: patch['glassAccent'] != null
           ? GlassAccentId.parse(patch['glassAccent'] as String)
           : null,
+      themeMode: patch['themeMode'] != null
+          ? RpThemeMode.parse(patch['themeMode'] as String)
+          : null,
+      surfaceStyle: patch['surfaceStyle'] != null
+          ? SurfaceStyle.parse(patch['surfaceStyle'] as String)
+          : null,
       largeText: patch['textScale'] != null
           ? (patch['textScale'] == 'large')
           : null,
+      strictOffline: patch['strictOffline'] as bool?,
+      autoCheckUpdates: patch['autoCheckUpdates'] as bool?,
       privacyFrost: patch['privacyFrost'] as bool?,
       onboardingStep: patch['onboardingStep'] != null
           ? OnboardingStep.parse(patch['onboardingStep'] as String)
@@ -354,6 +364,15 @@ class FakeEngine implements EngineApi {
       paydaySplit: patch['paydaySplit'] != null
           ? PaydaySplitConfig.fromJson(
               (patch['paydaySplit'] as Map).cast<String, dynamic>())
+          : null,
+      vaultFolderPath: patch.containsKey('vaultFolderPath')
+          ? patch['vaultFolderPath'] as String?
+          : null,
+      webdavUrl: patch.containsKey('webdavUrl')
+          ? patch['webdavUrl'] as String?
+          : null,
+      webdavUsername: patch.containsKey('webdavUsername')
+          ? patch['webdavUsername'] as String?
           : null,
     );
     return _settings;
@@ -394,4 +413,117 @@ class FakeEngine implements EngineApi {
 
   @override
   Future<String> validateCancelUrl(String url) async => url;
+
+  @override
+  Future<GeneratedKeyResult> generateRecoveryKey() async =>
+      const GeneratedKeyResult(
+        words: [
+          'abandon', 'abandon', 'abandon', 'abandon', 'abandon', 'abandon',
+          'abandon', 'abandon', 'abandon', 'abandon', 'abandon', 'abandon',
+          'abandon', 'abandon', 'abandon', 'abandon', 'abandon', 'abandon',
+          'abandon', 'abandon', 'abandon', 'abandon', 'abandon', 'art',
+        ],
+        verifyIndices: [1, 12, 24],
+      );
+
+  @override
+  Future<KeyValidationResult> validateRecoveryKey(String mnemonic) async {
+    final parts = mnemonic.trim().split(RegExp(r'\s+'));
+    return KeyValidationResult(
+      valid: parts.length == 24,
+      normalized: parts.length == 24 ? parts.join(' ') : null,
+    );
+  }
+
+  @override
+  Future<bool> verifyRecoveryWords(
+    String mnemonic,
+    List<Map<String, dynamic>> checks,
+  ) async {
+    _settings = _settings.copyWith(e2eKeyVerified: true);
+    return true;
+  }
+
+  @override
+  Future<EncryptedExportResult> exportEncryptedVault({
+    required String mnemonic,
+    required String exportedAt,
+    required String today,
+  }) async =>
+      EncryptedExportResult(
+        bytesBase64: '',
+        fileName: 'renewpane-vault-$today.renewpane',
+        count: _subs.where((s) => !s.view.isSample).length,
+      );
+
+  @override
+  Future<VaultImportResult> importAutoVault({
+    required String bytesBase64,
+    String? mnemonic,
+  }) async =>
+      const VaultImportResult(
+        format: 'rpnv_v1',
+        total: 0,
+        added: 0,
+        updated: 0,
+        deleted: 0,
+      );
+
+  @override
+  Future<WifiHostInfo> wifiStartHost({int timeoutSecs = 120}) async =>
+      const WifiHostInfo(
+        sessionId: 'fake-session',
+        uri: 'renewpane-sync://v1?h=192.0.2.1&p=54321&k=AAAA&t=BBBB',
+        qrSvg: '<svg viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><rect width="24" height="24" fill="#141312"/></svg>',
+        hostIp: '192.0.2.1',
+        port: 54321,
+        expiresAtMs: 0,
+      );
+
+  @override
+  Future<WifiHostStatus> wifiPollHost(String sessionId) async =>
+      const WifiHostStatus(state: 'waiting', added: 0, updated: 0, deleted: 0);
+
+  @override
+  Future<bool> wifiStopHost(String sessionId) async => true;
+
+  @override
+  Future<WifiJoinResult> wifiJoin(String uri) async =>
+      const WifiJoinResult(added: 0, updated: 0, deleted: 0, total: 0);
+
+  @override
+  Future<FolderMergeResult> folderMergeBytes({
+    String? remoteBytesBase64,
+    required String mnemonic,
+  }) async =>
+      const FolderMergeResult(
+        mergedBytesBase64: '',
+        added: 0,
+        updated: 0,
+        deleted: 0,
+        changed: false,
+      );
+
+  @override
+  Future<WebDavValidateResult> webdavValidateUrl(String url) async =>
+      WebDavValidateResult(
+        allowed: url.startsWith('https://'),
+        normalizedUrl: url.startsWith('https://') ? url : null,
+        reason: url.startsWith('https://') ? null : 'Use https:// for WebDAV sync.',
+      );
+
+  @override
+  Future<WebDavSyncResult> webdavSyncNow({
+    required String url,
+    required String username,
+    required String password,
+    required String mnemonic,
+  }) async =>
+      const WebDavSyncResult(
+        added: 0,
+        updated: 0,
+        deleted: 0,
+        total: 0,
+        syncedAtMs: 0,
+      );
 }

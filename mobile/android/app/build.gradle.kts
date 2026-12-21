@@ -34,6 +34,24 @@ android {
         }
     }
 
+    flavorDimensions += "distribution"
+    productFlavors {
+        create("github") {
+            dimension = "distribution"
+            buildConfigField("boolean", "UPDATES_ENABLED", "true")
+            buildConfigField("String", "DISTRIBUTION_CHANNEL", "\"github\"")
+        }
+        create("fdroid") {
+            dimension = "distribution"
+            buildConfigField("boolean", "UPDATES_ENABLED", "false")
+            buildConfigField("String", "DISTRIBUTION_CHANNEL", "\"fdroid\"")
+        }
+    }
+
+    buildFeatures {
+        buildConfig = true
+    }
+
     signingConfigs {
         create("release") {
             if (!keyProps.isEmpty) {
@@ -53,7 +71,9 @@ android {
 }
 
 gradle.taskGraph.whenReady {
-    val isRelease = allTasks.any { it.name.contains("Release") }
+    val isRelease = allTasks.any {
+        it.name.contains("Release") && !it.name.equals("verifyFdroidPurity", ignoreCase = true)
+    }
     if (isRelease &&
         (!rootProject.file("key.properties").exists() ||
             System.getenv("RENEWPANE_STORE_PASSWORD").isNullOrEmpty() ||
@@ -73,6 +93,34 @@ kotlin {
 
 dependencies {
     implementation("androidx.core:core-ktx:1.15.0")
+    // 100% FOSS QR Scanner (Apache-2.0 AndroidX CameraX + pure-Java Apache-2.0 ZXing Core)
+    // ZERO com.google.android.gms, ZERO com.google.mlkit, ZERO Firebase!
+    val cameraxVersion = "1.4.2"
+    implementation("androidx.camera:camera-core:$cameraxVersion")
+    implementation("androidx.camera:camera-camera2:$cameraxVersion")
+    implementation("androidx.camera:camera-lifecycle:$cameraxVersion")
+    implementation("androidx.camera:camera-view:$cameraxVersion")
+    implementation("com.google.zxing:core:3.5.3")
+}
+
+// Automated F-Droid purity check — fails build if any proprietary Google binary sneaks in!
+tasks.register("verifyFdroidPurity") {
+    doLast {
+        val cfg = configurations.getByName("fdroidReleaseRuntimeClasspath")
+        val forbidden = listOf("com.google.android.gms", "com.google.mlkit", "com.google.firebase", "play-services")
+        val allIds = cfg.incoming.resolutionResult.allComponents
+            .mapNotNull { (it.id as? org.gradle.api.artifacts.component.ModuleComponentIdentifier) }
+            .map { "${it.group}:${it.module}:${it.version}" }
+            .distinct()
+            .sorted()
+        val hits = allIds.filter { id ->
+            forbidden.any { id.contains(it, ignoreCase = true) }
+        }
+        if (hits.isNotEmpty()) {
+            throw GradleException("F-Droid purity violation! Proprietary artifacts found: $hits")
+        }
+        println("F-Droid purity check PASSED: 0 proprietary artifacts among ${allIds.size} resolved modules in fdroidReleaseRuntimeClasspath.")
+    }
 }
 
 flutter {

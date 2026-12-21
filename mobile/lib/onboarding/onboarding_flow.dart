@@ -205,97 +205,145 @@ class _StepTheme extends StatelessWidget {
           style: Theme.of(context).textTheme.titleLarge,
         ),
         const SizedBox(height: 12),
-        GridView.count(
-          shrinkWrap: true,
-          physics: const NeverScrollableScrollPhysics(),
-          crossAxisCount: 2,
-          mainAxisSpacing: 8,
-          crossAxisSpacing: 8,
-          childAspectRatio: 2.3,
+        Row(
           children: [
-            for (final preset in GlassPresetId.values)
-              Builder(builder: (ctx) {
-                final preview = RpTokens.resolve(preset, s.glassAccent);
-                final selected = s.glassPreset == preset;
-                return MatteCard(
-                  tokens: tokens,
-                  backgroundColor: preview.scaffold,
-                  borderColor:
-                      selected ? tokens.accentBorder : preview.hairline,
-                  padding: const EdgeInsets.symmetric(horizontal: 10),
-                  onTap: () =>
-                      ctrl.updateSettings({'glassPreset': preset.wire}),
-                  child: Row(
-                    children: [
-                      Container(
-                        width: 20,
-                        height: 20,
-                        decoration: BoxDecoration(
-                          color: preview.cardBg,
-                          borderRadius: BorderRadius.circular(5),
-                          border: Border.all(color: preview.hairline),
+            for (final mode in RpThemeMode.values) ...[
+              Expanded(
+                child: Padding(
+                  padding: EdgeInsets.only(
+                      right: mode == RpThemeMode.system ? 0 : 6),
+                  child: GlassCard(
+                    tokens: tokens,
+                    showShadow: false,
+                    backgroundColor:
+                        s.themeMode == mode ? tokens.accentFill : null,
+                    borderColor:
+                        s.themeMode == mode ? tokens.accentBorder : null,
+                    padding: const EdgeInsets.symmetric(vertical: 10),
+                    onTap: () => ctrl.updateSettings({'themeMode': mode.wire}),
+                    child: Center(
+                      child: Text(
+                        mode.label,
+                        style: TextStyle(
+                          fontSize: 13,
+                          fontWeight: s.themeMode == mode
+                              ? FontWeight.w700
+                              : FontWeight.w500,
+                          color: s.themeMode == mode
+                              ? tokens.accentText
+                              : tokens.primaryInk,
                         ),
                       ),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: Text(
-                          preset.label,
-                          style: TextStyle(
-                            fontSize: 13,
-                            fontWeight: FontWeight.w600,
-                            color: preview.primaryInk,
-                          ),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                      ),
-                    ],
+                    ),
                   ),
-                );
-              }),
+                ),
+              ),
+            ],
+          ],
+        ),
+        const SizedBox(height: 8),
+        Row(
+          children: [
+            for (final surface in SurfaceStyle.values) ...[
+              Expanded(
+                child: Padding(
+                  padding: EdgeInsets.only(
+                      right: surface == SurfaceStyle.cleanMatte ? 0 : 6),
+                  child: GlassCard(
+                    tokens: tokens,
+                    showShadow: false,
+                    backgroundColor:
+                        s.surfaceStyle == surface ? tokens.accentFill : null,
+                    borderColor:
+                        s.surfaceStyle == surface ? tokens.accentBorder : null,
+                    padding: const EdgeInsets.symmetric(vertical: 10),
+                    onTap: () =>
+                        ctrl.updateSettings({'surfaceStyle': surface.wire}),
+                    child: Center(
+                      child: Text(
+                        surface.label,
+                        style: TextStyle(
+                          fontSize: 13,
+                          fontWeight: s.surfaceStyle == surface
+                              ? FontWeight.w700
+                              : FontWeight.w500,
+                          color: s.surfaceStyle == surface
+                              ? tokens.accentText
+                              : tokens.primaryInk,
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ],
           ],
         ),
         const SizedBox(height: 14),
         Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
             for (final accent in GlassAccentId.values)
-              GestureDetector(
-                onTap: () =>
-                    ctrl.updateSettings({'glassAccent': accent.wire}),
-                child: Column(
-                  children: [
-                    Container(
-                      width: 44,
-                      height: 44,
-                      padding: const EdgeInsets.all(3),
-                      decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        border: Border.all(
-                          color: s.glassAccent == accent
-                              ? tokens.accentBorder
-                              : Colors.transparent,
-                          width: 2,
-                        ),
-                      ),
-                      child: DecoratedBox(
+              Expanded(
+                child: GestureDetector(
+                  onTap: () =>
+                      ctrl.updateSettings({'glassAccent': accent.wire}),
+                  child: Column(
+                    children: [
+                      Container(
+                        width: 42,
+                        height: 42,
+                        padding: const EdgeInsets.all(3),
                         decoration: BoxDecoration(
                           shape: BoxShape.circle,
-                          color: accent.color ?? tokens.primaryInk,
+                          border: Border.all(
+                            color: s.glassAccent == accent
+                                ? tokens.accentBorder
+                                : Colors.transparent,
+                            width: 2,
+                          ),
+                        ),
+                        child: DecoratedBox(
+                          decoration: BoxDecoration(
+                            shape: BoxShape.circle,
+                            gradient: LinearGradient(
+                              begin: Alignment.topLeft,
+                              end: Alignment.bottomRight,
+                              colors: accent.color != null
+                                  ? [
+                                      accent.color!.withValues(alpha: 0.72),
+                                      accent.color!.withValues(alpha: 0.28),
+                                    ]
+                                  : [
+                                      (tokens.isLight
+                                              ? Colors.white
+                                              : const Color(0xFFF3F1EC))
+                                          .withValues(alpha: 0.65),
+                                      (tokens.isLight
+                                              ? const Color(0xFFEAE5DC)
+                                              : const Color(0xFF2E2C29))
+                                          .withValues(alpha: 0.45),
+                                    ],
+                            ),
+                            border: Border.all(
+                              color: accent.color?.withValues(alpha: 0.8) ??
+                                  tokens.specularRimTopLeft,
+                            ),
+                          ),
                         ),
                       ),
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      accent == GlassAccentId.liquidGlass
-                          ? 'Glass'
-                          : accent.label,
-                      style: Theme.of(context)
-                          .textTheme
-                          .bodySmall
-                          ?.copyWith(fontSize: 12),
-                    ),
-                  ],
+                      const SizedBox(height: 4),
+                      Text(
+                        accent.shortLabel,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        textAlign: TextAlign.center,
+                        style: Theme.of(context)
+                            .textTheme
+                            .bodySmall
+                            ?.copyWith(fontSize: 12),
+                      ),
+                    ],
+                  ),
                 ),
               ),
           ],

@@ -9,6 +9,7 @@ import android.os.Build
 import android.os.Bundle
 import android.provider.OpenableColumns
 import android.provider.Settings
+import android.util.Base64
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import io.flutter.embedding.android.FlutterActivity
@@ -22,6 +23,11 @@ class MainActivity : FlutterActivity() {
         private const val REQ_NOTIF = 1001
         private const val REQ_SAVE_DOC = 1002
         private const val REQ_OPEN_DOC = 1003
+        private const val REQ_SAVE_BIN = 1004
+        private const val REQ_OPEN_VAULT = 1005
+        private const val REQ_PICK_SAF = 1006
+        private const val REQ_CAMERA = 1007
+        private const val REQ_SCAN_QR = 1008
         private const val MAX_BACKUP_BYTES = 10 * 1024 * 1024
         private val UUID_REGEX = Regex("^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$")
     }
@@ -29,7 +35,9 @@ class MainActivity : FlutterActivity() {
     private var pendingNotifResult: MethodChannel.Result? = null
     private var pendingDocResult: MethodChannel.Result? = null
     private var pendingSaveContent: String? = null
+    private var pendingSaveBytes: ByteArray? = null
     private var pendingLaunchAction: Map<String, String>? = null
+    private var pendingQrResult: MethodChannel.Result? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -155,8 +163,165 @@ class MainActivity : FlutterActivity() {
                     }
                     startActivityForResult(intent, REQ_OPEN_DOC)
                 }
+                "storeSecret" -> {
+                    val key = call.argument<String>("key") ?: ""
+                    val value = call.argument<String>("value") ?: ""
+                    result.success(KeystoreSecretStore.store(this, key, value))
+                }
+                "readSecret" -> {
+                    val key = call.argument<String>("key") ?: ""
+                    result.success(KeystoreSecretStore.read(this, key))
+                }
+                "deleteSecret" -> {
+                    val key = call.argument<String>("key") ?: ""
+                    result.success(KeystoreSecretStore.delete(this, key))
+                }
+                "saveBinaryDocument" -> {
+                    if (pendingDocResult != null) {
+                        result.error("BUSY", "Another file picker is already open", null)
+                        return@setMethodCallHandler
+                    }
+                    val fileName = call.argument<String>("fileName") ?: "renewpane-vault.renewpane"
+                    val b64 = call.argument<String>("bytesBase64") ?: ""
+                    val bytes = try {
+                        Base64.decode(b64, Base64.DEFAULT)
+                    } catch (_: Exception) {
+                        result.success(false)
+                        return@setMethodCallHandler
+                    }
+                    pendingSaveBytes = bytes
+                    pendingDocResult = result
+                    val intent = Intent(Intent.ACTION_CREATE_DOCUMENT).apply {
+                        addCategory(Intent.CATEGORY_OPENABLE)
+                        type = "application/octet-stream"
+                        putExtra(Intent.EXTRA_TITLE, fileName)
+                    }
+                    startActivityForResult(intent, REQ_SAVE_BIN)
+                }
+                "openVaultDocumentBase64" -> {
+                    if (pendingDocResult != null) {
+                        result.error("BUSY", "Another file picker is already open", null)
+                        return@setMethodCallHandler
+                    }
+                    pendingDocResult = result
+                    val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+                        addCategory(Intent.CATEGORY_OPENABLE)
+                        type = "*/*"
+                        putExtra(
+                            Intent.EXTRA_MIME_TYPES,
+                            arrayOf("application/octet-stream", "application/json", "text/plain"),
+                        )
+                    }
+                    startActivityForResult(intent, REQ_OPEN_VAULT)
+                }
+                "pickVaultSafFile" -> {
+                    if (pendingDocResult != null) {
+                        result.error("BUSY", "Another file picker is already open", null)
+                        return@setMethodCallHandler
+                    }
+                    val createNew = call.argument<Boolean>("createNew") ?: false
+                    val fileName = call.argument<String>("fileName") ?: "renewpane.vault.renewpane"
+                    pendingDocResult = result
+                    val intent = if (createNew) {
+                        Intent(Intent.ACTION_CREATE_DOCUMENT).apply {
+                            addCategory(Intent.CATEGORY_OPENABLE)
+                            type = "application/octet-stream"
+                            putExtra(Intent.EXTRA_TITLE, fileName)
+                            addFlags(
+                                Intent.FLAG_GRANT_READ_URI_PERMISSION or
+                                    Intent.FLAG_GRANT_WRITE_URI_PERMISSION or
+                                    Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION,
+                            )
+                        }
+                    } else {
+                        Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+                            addCategory(Intent.CATEGORY_OPENABLE)
+                            type = "*/*"
+                            addFlags(
+                                Intent.FLAG_GRANT_READ_URI_PERMISSION or
+                                    Intent.FLAG_GRANT_WRITE_URI_PERMISSION or
+                                    Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION,
+                            )
+                        }
+                    }
+                    startActivityForResult(intent, REQ_PICK_SAF)
+                }
+                "readVaultSafBase64" -> {
+                    val rawUri = call.argument<String>("uri") ?: ""
+                    if (rawUri.isEmpty()) {
+                        result.success(null)
+                        return@setMethodCallHandler
+                    }
+                    try {
+                        val bytes = readUriBytesCapped(Uri.parse(rawUri))
+                        if (bytes == null || bytes.isEmpty()) {
+                            result.success(null)
+                        } else {
+                            result.success(Base64.encodeToString(bytes, Base64.NO_WRAP))
+                        }
+                    } catch (_: Exception) {
+                        result.success(null)
+                    }
+                }
+                "writeVaultSafBase64" -> {
+                    val rawUri = call.argument<String>("uri") ?: ""
+                    val b64 = call.argument<String>("bytesBase64") ?: ""
+                    try {
+                        val bytes = Base64.decode(b64, Base64.DEFAULT)
+                        val uri = Uri.parse(rawUri)
+                        contentResolver.openOutputStream(uri, "wt")?.use { out ->
+                            out.write(bytes)
+                        }
+                        result.success(true)
+                    } catch (_: Exception) {
+                        result.success(false)
+                    }
+                }
+                "scanSyncQr" -> {
+                    if (pendingQrResult != null) {
+                        result.error("BUSY", "Scanner is already open", null)
+                        return@setMethodCallHandler
+                    }
+                    pendingQrResult = result
+                    if (ContextCompat.checkSelfPermission(this, Manifest.permission.CAMERA) ==
+                        PackageManager.PERMISSION_GRANTED
+                    ) {
+                        startActivityForResult(Intent(this, QrScannerActivity::class.java), REQ_SCAN_QR)
+                    } else {
+                        requestPermissions(arrayOf(Manifest.permission.CAMERA), REQ_CAMERA)
+                    }
+                }
                 else -> result.notImplemented()
             }
+        }
+    }
+
+    private fun readUriBytesCapped(uri: Uri): ByteArray? {
+        contentResolver.query(uri, arrayOf(OpenableColumns.SIZE), null, null, null)?.use { cursor ->
+            if (cursor.moveToFirst()) {
+                val sizeIdx = cursor.getColumnIndex(OpenableColumns.SIZE)
+                if (sizeIdx >= 0 && !cursor.isNull(sizeIdx)) {
+                    if (cursor.getLong(sizeIdx) > MAX_BACKUP_BYTES) {
+                        throw IllegalArgumentException("too_large")
+                    }
+                }
+            }
+        }
+        val stream = contentResolver.openInputStream(uri) ?: return null
+        stream.use { input ->
+            val buffer = ByteArrayOutputStream()
+            val chunk = ByteArray(8192)
+            var total = 0
+            while (true) {
+                val read = input.read(chunk)
+                if (read <= 0) break
+                total += read
+                if (total > MAX_BACKUP_BYTES) {
+                    throw IllegalArgumentException("too_large")
+                }
+                buffer.write(chunk, 0, read)
+            }
+            return buffer.toByteArray()
         }
     }
 
@@ -170,73 +335,123 @@ class MainActivity : FlutterActivity() {
             val granted = grantResults.isNotEmpty() && grantResults[0] == PackageManager.PERMISSION_GRANTED
             pendingNotifResult?.success(granted)
             pendingNotifResult = null
+        } else if (requestCode == REQ_CAMERA) {
+            val granted = grantResults.isNotEmpty() && grantResults[0] == PackageManager.PERMISSION_GRANTED
+            if (granted) {
+                startActivityForResult(Intent(this, QrScannerActivity::class.java), REQ_SCAN_QR)
+            } else {
+                pendingQrResult?.success(null)
+                pendingQrResult = null
+            }
         }
     }
 
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
-        if (requestCode == REQ_SAVE_DOC) {
-            val res = pendingDocResult
-            val content = pendingSaveContent
-            pendingDocResult = null
-            pendingSaveContent = null
-            val uri = data?.data
-            if (resultCode != Activity.RESULT_OK || uri == null || content == null) {
-                res?.success(false)
-                return
-            }
-            try {
-                contentResolver.openOutputStream(uri)?.use { out ->
-                    out.write(content.toByteArray(Charsets.UTF_8))
+        when (requestCode) {
+            REQ_SAVE_DOC -> {
+                val res = pendingDocResult
+                val content = pendingSaveContent
+                pendingDocResult = null
+                pendingSaveContent = null
+                val uri = data?.data
+                if (resultCode != Activity.RESULT_OK || uri == null || content == null) {
+                    res?.success(false)
+                    return
                 }
-                res?.success(true)
-            } catch (_: Exception) {
-                res?.success(false)
-            }
-        } else if (requestCode == REQ_OPEN_DOC) {
-            val res = pendingDocResult
-            pendingDocResult = null
-            val uri = data?.data
-            if (resultCode != Activity.RESULT_OK || uri == null) {
-                res?.success(null)
-                return
-            }
-            try {
-                contentResolver.query(uri, arrayOf(OpenableColumns.SIZE), null, null, null)?.use { cursor ->
-                    if (cursor.moveToFirst()) {
-                        val sizeIdx = cursor.getColumnIndex(OpenableColumns.SIZE)
-                        if (sizeIdx >= 0 && !cursor.isNull(sizeIdx)) {
-                            val size = cursor.getLong(sizeIdx)
-                            if (size > MAX_BACKUP_BYTES) {
-                                res?.error("too_large", "This backup file is too big. The limit is 10 MB.", null)
-                                return
-                            }
-                        }
+                try {
+                    contentResolver.openOutputStream(uri)?.use { out ->
+                        out.write(content.toByteArray(Charsets.UTF_8))
                     }
+                    res?.success(true)
+                } catch (_: Exception) {
+                    res?.success(false)
                 }
-                val stream = contentResolver.openInputStream(uri)
-                if (stream == null) {
+            }
+            REQ_OPEN_DOC -> {
+                val res = pendingDocResult
+                pendingDocResult = null
+                val uri = data?.data
+                if (resultCode != Activity.RESULT_OK || uri == null) {
                     res?.success(null)
                     return
                 }
-                stream.use { input ->
-                    val buffer = ByteArrayOutputStream()
-                    val chunk = ByteArray(8192)
-                    var total = 0
-                    while (true) {
-                        val read = input.read(chunk)
-                        if (read <= 0) break
-                        total += read
-                        if (total > MAX_BACKUP_BYTES) {
-                            res?.error("too_large", "This backup file is too big. The limit is 10 MB.", null)
-                            return
-                        }
-                        buffer.write(chunk, 0, read)
-                    }
-                    res?.success(buffer.toString(Charsets.UTF_8.name()))
+                try {
+                    val bytes = readUriBytesCapped(uri)
+                    res?.success(bytes?.let { String(it, Charsets.UTF_8) })
+                } catch (e: IllegalArgumentException) {
+                    res?.error("too_large", "This backup file is too big. The limit is 10 MB.", null)
+                } catch (_: Exception) {
+                    res?.success(null)
                 }
-            } catch (_: Exception) {
-                res?.success(null)
+            }
+            REQ_SAVE_BIN -> {
+                val res = pendingDocResult
+                val bytes = pendingSaveBytes
+                pendingDocResult = null
+                pendingSaveBytes = null
+                val uri = data?.data
+                if (resultCode != Activity.RESULT_OK || uri == null || bytes == null) {
+                    res?.success(false)
+                    return
+                }
+                try {
+                    contentResolver.openOutputStream(uri, "wt")?.use { out ->
+                        out.write(bytes)
+                    }
+                    res?.success(true)
+                } catch (_: Exception) {
+                    res?.success(false)
+                }
+            }
+            REQ_OPEN_VAULT -> {
+                val res = pendingDocResult
+                pendingDocResult = null
+                val uri = data?.data
+                if (resultCode != Activity.RESULT_OK || uri == null) {
+                    res?.success(null)
+                    return
+                }
+                try {
+                    val bytes = readUriBytesCapped(uri)
+                    res?.success(bytes?.let { Base64.encodeToString(it, Base64.NO_WRAP) })
+                } catch (e: IllegalArgumentException) {
+                    res?.error("too_large", "This backup file is too big. The limit is 10 MB.", null)
+                } catch (_: Exception) {
+                    res?.success(null)
+                }
+            }
+            REQ_PICK_SAF -> {
+                val res = pendingDocResult
+                pendingDocResult = null
+                val uri = data?.data
+                if (resultCode != Activity.RESULT_OK || uri == null) {
+                    res?.success(null)
+                    return
+                }
+                try {
+                    val takeFlags = (data.flags and (
+                        Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION
+                    ))
+                    contentResolver.takePersistableUriPermission(
+                        uri,
+                        if (takeFlags != 0) takeFlags else (
+                            Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION
+                        ),
+                    )
+                    res?.success(uri.toString())
+                } catch (_: Exception) {
+                    res?.success(uri.toString())
+                }
+            }
+            REQ_SCAN_QR -> {
+                val res = pendingQrResult
+                pendingQrResult = null
+                if (resultCode != Activity.RESULT_OK) {
+                    res?.success(null)
+                } else {
+                    res?.success(data?.getStringExtra(QrScannerActivity.EXTRA_QR_RESULT))
+                }
             }
         }
     }

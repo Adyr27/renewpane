@@ -6,6 +6,7 @@ import '../privacy/privacy_overlay.dart';
 import '../sheets/add_bill_sheet.dart';
 import '../sheets/bill_detail_sheet.dart';
 import '../state/app_scope.dart';
+import '../theme/ambient_backdrop.dart';
 import '../theme/glass.dart';
 import '../theme/rp_tokens.dart';
 import 'bills/bills_screen.dart';
@@ -82,91 +83,103 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
 
     return Scaffold(
       backgroundColor: tokens.scaffold,
-      body: Stack(
-        children: [
-          SafeArea(
-            bottom: false,
-            child: Column(
-              children: [
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 8, 10, 6),
-                  child: Row(
-                    children: [
-                      EclipseFoldLogo(tokens: tokens, size: 28, micro: true),
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: Text(
-                          _titles[tab],
-                          style: Theme.of(context).textTheme.titleLarge,
-                        ),
-                      ),
-                      SizedBox(
-                        width: 48,
-                        height: 48,
-                        child: IconButton(
-                          tooltip: ctrl.settings.privacyFrost
-                              ? 'Show prices'
-                              : 'Hide prices',
-                          onPressed: ctrl.togglePrivacyFrost,
-                          icon: UiIcon(
-                            ctrl.settings.privacyFrost ? 'eye_off' : 'eye',
-                            size: 22,
-                            color: tokens.primaryInk,
+      body: AmbientBackdrop(
+        tokens: tokens,
+        child: Stack(
+          children: [
+            SafeArea(
+              bottom: false,
+              child: Column(
+                children: [
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 10, 16, 6),
+                    child: Row(
+                      children: [
+                        EclipseFoldLogo(tokens: tokens, size: 28, micro: true),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: Text(
+                            _titles[tab],
+                            style: Theme.of(context).textTheme.titleLarge,
                           ),
                         ),
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
-                ),
-                Expanded(
-                  child: IndexedStack(
-                    index: tab,
-                    children: [
-                      HomeScreen(
-                        onAddPressed: () => showAddBillSheet(context),
-                      ),
-                      const CalendarScreen(),
-                      const BillsScreen(),
-                      const SettingsScreen(),
-                    ],
+                  Expanded(
+                    child: IndexedStack(
+                      index: tab,
+                      children: [
+                        HomeScreen(
+                          onAddPressed: () => showAddBillSheet(context),
+                        ),
+                        const CalendarScreen(),
+                        const BillsScreen(),
+                        const SettingsScreen(),
+                      ],
+                    ),
                   ),
+                ],
+              ),
+            ),
+            if (tab != 3 && !ctrl.settings.onboardingStep.isActive)
+              Positioned(
+                right: 20,
+                bottom: 92 + MediaQuery.of(context).padding.bottom,
+                child: _GlassFab(
+                  tokens: tokens,
+                  onPressed: () => showAddBillSheet(context),
                 ),
-              ],
+              ),
+            if (!ctrl.settings.onboardingStep.isActive)
+              Positioned(
+                left: 16,
+                right: 16,
+                bottom: 14 + MediaQuery.of(context).padding.bottom,
+                child: _FloatingNavBar(
+                  tokens: tokens,
+                  currentIndex: tab,
+                  onSelect: ctrl.setTab,
+                ),
+              ),
+            if (ctrl.settings.onboardingStep.isActive) const OnboardingFlow(),
+            if (ctrl.showNotifPrePrompt) NotifPrePromptSheet(tokens: tokens),
+            if (ctrl.privacyCurtainActive) PrivacyOverlay(tokens: tokens),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _GlassFab extends StatelessWidget {
+  const _GlassFab({required this.tokens, required this.onPressed});
+  final RpTokens tokens;
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    return Tooltip(
+      message: 'Add bill',
+      child: RpPressButton(
+        semanticLabel: 'Add bill',
+        borderRadius: 28,
+        onTap: onPressed,
+        child: FrostedSurface(
+          tokens: tokens,
+          borderRadius: 28,
+          blurSigma: tokens.isLiquidGlass ? 16 : 0,
+          backgroundColor: tokens.primaryCtaBg.withValues(alpha: 0.92),
+          borderColor: tokens.primaryCtaRim,
+          padding: EdgeInsets.zero,
+          child: SizedBox(
+            width: 56,
+            height: 56,
+            child: Center(
+              child: UiIcon('plus', size: 24, color: tokens.primaryCtaInk),
             ),
           ),
-          if (tab != 3 && !ctrl.settings.onboardingStep.isActive)
-            Positioned(
-              right: 20,
-              bottom: 92 + MediaQuery.of(context).padding.bottom,
-              child: SizedBox(
-                width: 56,
-                height: 56,
-                child: FloatingActionButton(
-                  backgroundColor: tokens.primaryCtaBg,
-                  foregroundColor: tokens.primaryCtaInk,
-                  elevation: 3,
-                  shape: const CircleBorder(),
-                  tooltip: 'Add bill',
-                  onPressed: () => showAddBillSheet(context),
-                  child: UiIcon('plus', size: 24, color: tokens.primaryCtaInk),
-                ),
-              ),
-            ),
-          if (!ctrl.settings.onboardingStep.isActive)
-            Positioned(
-              left: 16,
-              right: 16,
-              bottom: 14 + MediaQuery.of(context).padding.bottom,
-              child: _FloatingNavBar(
-                tokens: tokens,
-                currentIndex: tab,
-                onSelect: ctrl.setTab,
-              ),
-            ),
-          if (ctrl.settings.onboardingStep.isActive) const OnboardingFlow(),
-          if (ctrl.showNotifPrePrompt) NotifPrePromptSheet(tokens: tokens),
-          if (ctrl.privacyCurtainActive) PrivacyOverlay(tokens: tokens),
-        ],
+        ),
       ),
     );
   }
@@ -198,6 +211,7 @@ class _FloatingNavBar extends StatelessWidget {
         tokens: tokens,
         borderRadius: RpTokens.navRadius,
         backgroundColor: tokens.navBg,
+        blurSigma: tokens.blurSigma,
         padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 6),
         child: Row(
           children: [

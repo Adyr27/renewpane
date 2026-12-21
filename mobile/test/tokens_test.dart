@@ -47,22 +47,64 @@ void main() {
     }
   });
 
-  test('dark Liquid Glass active pill uses solid Paper with Graphite ink >= 12:1', () {
-    final tokens = RpTokens.resolve(
-      GlassPresetId.liquidGlass,
-      GlassAccentId.liquidGlass,
-    );
-    expect(tokens.accentFill, RpPalette.paper50);
-    expect(tokens.accentText, RpPalette.graphite900);
-    final ratio = _contrast(tokens.accentFill, tokens.accentText);
-    expect(ratio, greaterThanOrEqualTo(12.0));
+  test('Dark and Light Liquid Glass use real translucent pills (never solid white accent fill) with >= 12:1 contrast', () {
+    for (final accent in GlassAccentId.values) {
+      final dark = RpTokens.resolveAppearance(
+        RpThemeMode.dark,
+        SurfaceStyle.liquidGlass,
+        accent,
+      );
+      expect(dark.accentFill.a, lessThan(0.5),
+          reason: 'Dark ${accent.label} pill must be translucent glass');
+      expect(dark.accentFill, isNot(equals(RpPalette.paper50)));
+      final darkPillComposite = Color.alphaBlend(dark.accentFill, dark.navBg);
+      final darkCompositeOverScaffold =
+          Color.alphaBlend(darkPillComposite, dark.scaffold);
+      final darkRatio = _contrast(darkCompositeOverScaffold, dark.accentText);
+      expect(darkRatio, greaterThanOrEqualTo(12.0),
+          reason: 'Dark ${accent.label} pill contrast was $darkRatio');
+
+      final light = RpTokens.resolveAppearance(
+        RpThemeMode.light,
+        SurfaceStyle.liquidGlass,
+        accent,
+      );
+      expect(light.accentFill.a, lessThan(0.9),
+          reason: 'Light ${accent.label} pill must be translucent glass');
+      final lightPillComposite =
+          Color.alphaBlend(light.accentFill, light.navBg);
+      final lightCompositeOverScaffold =
+          Color.alphaBlend(lightPillComposite, light.scaffold);
+      final lightRatio =
+          _contrast(lightCompositeOverScaffold, light.accentText);
+      expect(lightRatio, greaterThanOrEqualTo(12.0),
+          reason: 'Light ${accent.label} pill contrast was $lightRatio');
+    }
   });
 
-  test('all 4 presets x 5 accents resolve without error', () {
-    for (final preset in GlassPresetId.values) {
-      for (final accent in GlassAccentId.values) {
-        final t = RpTokens.resolve(preset, accent);
-        expect(t.toThemeData().scaffoldBackgroundColor, t.scaffold);
+  test('Clean Matte disables live blur while Liquid Glass enables it', () {
+    final darkGlass = RpTokens.resolveAppearance(
+      RpThemeMode.dark,
+      SurfaceStyle.liquidGlass,
+      GlassAccentId.clearGlass,
+    );
+    final darkMatte = RpTokens.resolveAppearance(
+      RpThemeMode.dark,
+      SurfaceStyle.cleanMatte,
+      GlassAccentId.clearGlass,
+    );
+    expect(darkGlass.blurSigma, greaterThan(0));
+    expect(darkMatte.blurSigma, equals(0));
+    expect(darkMatte.sheetBlurSigma, equals(0));
+  });
+
+  test('all Mode x Surface x Glass Accent combinations resolve without error', () {
+    for (final mode in RpThemeMode.values) {
+      for (final surface in SurfaceStyle.values) {
+        for (final accent in GlassAccentId.values) {
+          final t = RpTokens.resolveAppearance(mode, surface, accent);
+          expect(t.toThemeData().scaffoldBackgroundColor, t.scaffold);
+        }
       }
     }
   });

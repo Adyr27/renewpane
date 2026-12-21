@@ -12,7 +12,9 @@ void main() {
       initialSettings: const AppSettings(
         homeCurrency: 'USD',
         glassPreset: GlassPresetId.liquidGlass,
-        glassAccent: GlassAccentId.liquidGlass,
+        glassAccent: GlassAccentId.clearGlass,
+        themeMode: RpThemeMode.dark,
+        surfaceStyle: SurfaceStyle.liquidGlass,
         largeText: false,
         strictOffline: false,
         autoCheckUpdates: true,

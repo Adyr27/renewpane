@@ -8,7 +8,7 @@ void main() {
   testWidgets('FrostMoney shows text when unfrosted and Price hidden when frosted', (tester) async {
     final tokens = RpTokens.resolve(
       GlassPresetId.liquidGlass,
-      GlassAccentId.liquidGlass,
+      GlassAccentId.clearGlass,
     );
 
     await tester.pumpWidget(
@@ -32,7 +32,7 @@ void main() {
   testWidgets('PrivacyOverlay renders Renewpane and Prices hidden', (tester) async {
     final tokens = RpTokens.resolve(
       GlassPresetId.liquidGlass,
-      GlassAccentId.liquidGlass,
+      GlassAccentId.clearGlass,
     );
     await tester.pumpWidget(
       MaterialApp(
@@ -52,7 +52,7 @@ void main() {
       (tester) async {
     final tokens = RpTokens.resolve(
       GlassPresetId.liquidGlass,
-      GlassAccentId.liquidGlass,
+      GlassAccentId.clearGlass,
     );
     const trialText = 'Ends in 2 days, then \$59.99 a month';
 

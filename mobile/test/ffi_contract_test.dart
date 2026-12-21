@@ -15,21 +15,24 @@ void main() {
     await engine.close();
   });
 
-  test('real FFI ABI, catalog icons (87+40), currencies (160), and screenshot dashboard', () async {
+  test('real FFI ABI, catalog icons (87+40 with WCAG hex), currencies (160), and screenshot dashboard', () async {
     final abi = await engine.abiVersion();
     expect(abi['abi'], 1);
-    expect(abi['coreVersion'], '1.3.0');
+    expect(abi['coreVersion'], '2.0.0');
 
     final icons = await engine.getCatalogIcons();
     expect(icons.bySlug.length, 87 + 40);
     expect(icons.custom.length, 40);
     expect(icons.microDark.contains('<svg'), isTrue);
+    // Verify Phase 1 WCAG contrast overrides flow across FFI
+    expect(icons.bySlug['disney-plus']?.darkHex, isNotNull);
+    expect(icons.bySlug['viu']?.lightHex, isNotNull);
 
     final currencies = await engine.listCurrencies();
     expect(currencies.length, 160);
 
     final init = await engine.initScreenshot(fixture: 'rich', today: '2026-12-15');
-    expect(init.schemaVersion, 4);
+    expect(init.schemaVersion, 5);
     expect(init.abi, 1);
 
     final home = await engine.getDashboardHome('2026-12-15');
@@ -58,6 +61,7 @@ void main() {
     try {
       final init = await engine.initFile(dbPath: dbPath);
       expect(init.isFreshInstall, isTrue);
+      expect(init.schemaVersion, 5);
 
       final s = await engine.getSettings();
       expect(s.onboardingStep, OnboardingStep.pickCurrency);
@@ -83,6 +87,74 @@ void main() {
     } finally {
       await engine.close();
       tmpDir.deleteSync(recursive: true);
+    }
+  });
+
+  test('real FFI E2E crypto round-trip (generate -> verify -> exportEncrypted -> importAuto) and WebDAV validation', () async {
+    final tmpA = Directory.systemTemp.createTempSync('rp_e2e_a_');
+    final tmpB = Directory.systemTemp.createTempSync('rp_e2e_b_');
+    try {
+      await engine.initFile(dbPath: '${tmpA.path}${Platform.pathSeparator}a.db');
+      final gen = await engine.generateRecoveryKey();
+      expect(gen.words.length, 24);
+      expect(gen.verifyIndices.length, 3);
+
+      final mnemonic = gen.words.join(' ');
+      final valid = await engine.validateRecoveryKey(mnemonic);
+      expect(valid.valid, isTrue);
+
+      final checks = [
+        for (final idx in gen.verifyIndices)
+          {'index': idx, 'word': gen.words[idx - 1]},
+      ];
+      final verified = await engine.verifyRecoveryWords(mnemonic, checks);
+      expect(verified, isTrue);
+
+      final sAfter = await engine.getSettings();
+      expect(sAfter.e2eKeyVerified, isTrue);
+
+      await engine.upsertSub({
+        'name': 'Proton Duo',
+        'serviceSlug': 'proton',
+        'category': 'cloud',
+        'amountMinor': 1499,
+        'currencyCode': 'USD',
+        'cycle': {'kind': 'monthly', 'dayOfMonth': 12, 'anchorDate': '2026-12-12'},
+        'notes': 'Encrypted sync test',
+      }, '2026-12-15');
+
+      final exported = await engine.exportEncryptedVault(
+        mnemonic: mnemonic,
+        exportedAt: '2026-12-15T10:00:00Z',
+        today: '2026-12-15',
+      );
+      expect(exported.count, 1);
+      expect(exported.fileName, 'renewpane-vault-2026-12-15.renewpane');
+      final rawBytes = base64Decode(exported.bytesBase64);
+      expect(ascii.decode(rawBytes.sublist(0, 4)), 'RPNV');
+
+      // Import into fresh DB B
+      await engine.initFile(dbPath: '${tmpB.path}${Platform.pathSeparator}b.db');
+      final imported = await engine.importAutoVault(
+        bytesBase64: exported.bytesBase64,
+        mnemonic: mnemonic,
+      );
+      expect(imported.format, 'rpnv_v1');
+      expect(imported.added, 1);
+      final subsB = await engine.listSubs('2026-12-15');
+      expect(subsB.single.name, 'Proton Duo');
+
+      // WebDAV URL validation
+      final okHttps = await engine.webdavValidateUrl('https://cloud.example.com/remote.php/dav/files/user');
+      expect(okHttps.allowed, isTrue);
+      final badHttp = await engine.webdavValidateUrl('http://example.com/webdav');
+      expect(badHttp.allowed, isFalse);
+      final badMeta = await engine.webdavValidateUrl('http://169.254.169.254/latest/meta-data');
+      expect(badMeta.allowed, isFalse);
+    } finally {
+      await engine.close();
+      tmpA.deleteSync(recursive: true);
+      tmpB.deleteSync(recursive: true);
     }
   });
 }

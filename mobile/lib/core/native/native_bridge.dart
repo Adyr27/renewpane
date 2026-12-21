@@ -44,6 +44,19 @@ abstract class NativeBridgeApi {
   Future<bool> openUrl(String url);
   Future<bool> saveDocument(String fileName, String content);
   Future<String?> openJsonDocument();
+
+  // v2.0.0 Keystore secrets (allowlisted keys only)
+  Future<bool> storeSecret(String key, String value);
+  Future<String?> readSecret(String key);
+  Future<bool> deleteSecret(String key);
+
+  // v2.0.0 Encrypted binary vault SAF & FOSS QR scanner
+  Future<bool> saveBinaryDocument(String fileName, String bytesBase64);
+  Future<String?> openVaultDocumentBase64();
+  Future<String?> pickVaultSafFile({bool createNew = false, String fileName = 'renewpane.vault.renewpane'});
+  Future<String?> readVaultSafBase64(String uri);
+  Future<bool> writeVaultSafBase64(String uri, String bytesBase64);
+  Future<String?> scanSyncQr();
 }
 
 class MethodChannelNativeBridge implements NativeBridgeApi {
@@ -184,6 +197,116 @@ class MethodChannelNativeBridge implements NativeBridgeApi {
       return null;
     }
   }
+
+  @override
+  Future<bool> storeSecret(String key, String value) async {
+    if (kScreenshotSuite) return false;
+    try {
+      return await _channel.invokeMethod<bool>(
+            'storeSecret',
+            {'key': key, 'value': value},
+          ) ??
+          false;
+    } on MissingPluginException {
+      return false;
+    }
+  }
+
+  @override
+  Future<String?> readSecret(String key) async {
+    if (kScreenshotSuite) return null;
+    try {
+      return await _channel.invokeMethod<String>('readSecret', {'key': key});
+    } on MissingPluginException {
+      return null;
+    }
+  }
+
+  @override
+  Future<bool> deleteSecret(String key) async {
+    if (kScreenshotSuite) return false;
+    try {
+      return await _channel.invokeMethod<bool>('deleteSecret', {'key': key}) ??
+          false;
+    } on MissingPluginException {
+      return false;
+    }
+  }
+
+  @override
+  Future<bool> saveBinaryDocument(String fileName, String bytesBase64) async {
+    if (kScreenshotSuite) return false;
+    try {
+      return await _channel.invokeMethod<bool>('saveBinaryDocument', {
+            'fileName': fileName,
+            'bytesBase64': bytesBase64,
+          }) ??
+          false;
+    } on MissingPluginException {
+      return false;
+    }
+  }
+
+  @override
+  Future<String?> openVaultDocumentBase64() async {
+    if (kScreenshotSuite) return null;
+    try {
+      return await _channel.invokeMethod<String>('openVaultDocumentBase64');
+    } on MissingPluginException {
+      return null;
+    }
+  }
+
+  @override
+  Future<String?> pickVaultSafFile({
+    bool createNew = false,
+    String fileName = 'renewpane.vault.renewpane',
+  }) async {
+    if (kScreenshotSuite) return null;
+    try {
+      return await _channel.invokeMethod<String>('pickVaultSafFile', {
+        'createNew': createNew,
+        'fileName': fileName,
+      });
+    } on MissingPluginException {
+      return null;
+    }
+  }
+
+  @override
+  Future<String?> readVaultSafBase64(String uri) async {
+    if (kScreenshotSuite) return null;
+    try {
+      return await _channel
+          .invokeMethod<String>('readVaultSafBase64', {'uri': uri});
+    } on MissingPluginException {
+      return null;
+    }
+  }
+
+  @override
+  Future<bool> writeVaultSafBase64(String uri, String bytesBase64) async {
+    if (kScreenshotSuite) return false;
+    try {
+      return await _channel.invokeMethod<bool>('writeVaultSafBase64', {
+            'uri': uri,
+            'bytesBase64': bytesBase64,
+          }) ??
+          false;
+    } on MissingPluginException {
+      return false;
+    }
+  }
+
+  @override
+  Future<String?> scanSyncQr() async {
+    if (kScreenshotSuite) return null;
+    try {
+      return await _channel.invokeMethod<String>('scanSyncQr');
+    } on MissingPluginException {
+      return null;
+    }
+  }
 }
 
 class NoopNativeBridge implements NativeBridgeApi {
@@ -212,4 +335,28 @@ class NoopNativeBridge implements NativeBridgeApi {
   @override
   Future<Map<String, dynamic>> scheduleAlarms(String planJson) async =>
       const {'scheduled': 0, 'exact': true};
+  @override
+  Future<bool> storeSecret(String key, String value) async => false;
+  @override
+  Future<String?> readSecret(String key) async => null;
+  @override
+  Future<bool> deleteSecret(String key) async => false;
+  @override
+  Future<bool> saveBinaryDocument(String fileName, String bytesBase64) async =>
+      false;
+  @override
+  Future<String?> openVaultDocumentBase64() async => null;
+  @override
+  Future<String?> pickVaultSafFile({
+    bool createNew = false,
+    String fileName = 'renewpane.vault.renewpane',
+  }) async =>
+      null;
+  @override
+  Future<String?> readVaultSafBase64(String uri) async => null;
+  @override
+  Future<bool> writeVaultSafBase64(String uri, String bytesBase64) async =>
+      false;
+  @override
+  Future<String?> scanSyncQr() async => null;
 }

@@ -82,26 +82,49 @@ class BillsScreen extends StatelessWidget {
                 ),
               ),
               const SizedBox(height: 8),
-              MatteCard(
+              GlassCard(
                 tokens: tokens,
                 padding:
-                    const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+                    const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
                 child: Row(
                   children: [
                     Expanded(
-                      child: Text(
-                        'Split by payday',
-                        style: Theme.of(context).textTheme.titleMedium,
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'Split by payday',
+                            style: Theme.of(context).textTheme.titleMedium,
+                          ),
+                          if (splitOn) ...[
+                            const SizedBox(height: 6),
+                            InkWell(
+                              borderRadius: BorderRadius.circular(10),
+                              onTap: () => showPaydayDaysSheet(context),
+                              child: Container(
+                                padding: const EdgeInsets.symmetric(
+                                    horizontal: 10, vertical: 5),
+                                decoration: BoxDecoration(
+                                  color: tokens.accentFill,
+                                  borderRadius: BorderRadius.circular(10),
+                                  border:
+                                      Border.all(color: tokens.accentBorder),
+                                ),
+                                child: Text(
+                                  'Paydays: ${ctrl.settings.paydaySplit.dayA} & ${ctrl.settings.paydaySplit.dayB} (Change)',
+                                  style: TextStyle(
+                                    fontSize: 13,
+                                    fontWeight: FontWeight.w600,
+                                    color: tokens.accentText,
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ],
+                        ],
                       ),
                     ),
-                    if (splitOn)
-                      TextButton(
-                        onPressed: () => showPaydayDaysSheet(context),
-                        child: Text(
-                          'Change paydays',
-                          style: TextStyle(color: tokens.primaryInk),
-                        ),
-                      ),
+                    const SizedBox(width: 8),
                     Switch(
                       value: splitOn,
                       onChanged: (v) {
@@ -213,7 +236,11 @@ class _BillRow extends StatelessWidget {
       onTap: onTap,
       child: Row(
         children: [
-          BrandIcon(slug: sub.view.iconSlug, tokens: tokens, size: 32),
+          GlassIconWell(
+            tokens: tokens,
+            size: 42,
+            child: BrandIcon(slug: sub.view.iconSlug, tokens: tokens, size: 24),
+          ),
           const SizedBox(width: 12),
           Expanded(
             child: Column(
@@ -468,7 +495,8 @@ class _PaydayDaysBodyState extends State<_PaydayDaysBody> {
                 ],
               ),
               Expanded(
-                child: SingleChildScrollView(
+                child: RepaintBoundary(
+                  child: SingleChildScrollView(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
@@ -506,32 +534,24 @@ class _PaydayDaysBodyState extends State<_PaydayDaysBody> {
                     ],
                   ),
                 ),
+                ),
               ),
               const SizedBox(height: 12),
-              SizedBox(
-                height: 48,
-                child: ElevatedButton(
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: tokens.primaryCtaBg,
-                    foregroundColor: tokens.primaryCtaInk,
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(14),
-                    ),
-                  ),
-                  onPressed: valid
-                      ? () async {
-                          await ctrl.updateSettings({
-                            'paydaySplit': {
-                              'enabled': true,
-                              'dayA': _dayA,
-                              'dayB': _dayB,
-                            },
-                          });
-                          if (context.mounted) Navigator.of(context).pop();
-                        }
-                      : null,
-                  child: const Text('Save'),
-                ),
+              GlassPrimaryButton(
+                tokens: tokens,
+                onPressed: valid
+                    ? () async {
+                        await ctrl.updateSettings({
+                          'paydaySplit': {
+                            'enabled': true,
+                            'dayA': _dayA,
+                            'dayB': _dayB,
+                          },
+                        });
+                        if (context.mounted) Navigator.of(context).pop();
+                      }
+                    : null,
+                child: const Text('Save'),
               ),
             ],
           ),

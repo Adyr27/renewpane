@@ -5,6 +5,7 @@ import 'package:renewpane/core/ffi/dto.dart';
 import 'package:renewpane/core/ffi/fake_engine.dart';
 import 'package:renewpane/core/native/native_bridge.dart';
 import 'package:renewpane/state/app_controller.dart';
+import 'package:renewpane/theme/glass.dart';
 
 void main() {
   testWidgets('Payday split toggle and Change paydays validation', (tester) async {
@@ -55,9 +56,9 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Paycheck on the 15th: Dec 15 to Dec 29'), findsOneWidget);
-    expect(find.text('Change paydays'), findsOneWidget);
+    expect(find.text('Paydays: 15 & 30 (Change)'), findsOneWidget);
 
-    await tester.tap(find.text('Change paydays'));
+    await tester.tap(find.text('Paydays: 15 & 30 (Change)'));
     await tester.pumpAndSettle();
 
     expect(find.text('First payday: Pick a day'), findsOneWidget);
@@ -66,8 +67,8 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Pick a second payday after the first one.'), findsOneWidget);
-    final saveBtn = tester.widget<ElevatedButton>(
-      find.widgetWithText(ElevatedButton, 'Save'),
+    final saveBtn = tester.widget<GlassPrimaryButton>(
+      find.widgetWithText(GlassPrimaryButton, 'Save'),
     );
     expect(saveBtn.onPressed, isNull);
   });

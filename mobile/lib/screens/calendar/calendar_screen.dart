@@ -3,6 +3,7 @@ import '../../core/ffi/dto.dart';
 import '../../icons/brand_icon.dart';
 import '../../icons/ui_icons.dart';
 import '../../privacy/frost_money.dart';
+import '../../sheets/bill_detail_sheet.dart';
 import '../../state/app_scope.dart';
 import '../../theme/glass.dart';
 import '../../theme/rp_palette.dart';
@@ -33,11 +34,11 @@ class CalendarScreen extends StatelessWidget {
     final rows = (totalCells / 7).ceil();
 
     return ListView(
-      padding: const EdgeInsets.fromLTRB(16, 8, 16, 112),
+      padding: const EdgeInsets.fromLTRB(12, 8, 12, 112),
       children: [
-        MatteCard(
+        GlassCard(
           tokens: tokens,
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
           child: Row(
             children: [
               SizedBox(
@@ -98,9 +99,9 @@ class CalendarScreen extends StatelessWidget {
           itemCount: rows * 7,
           gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
             crossAxisCount: 7,
-            crossAxisSpacing: 6,
-            mainAxisSpacing: 6,
-            childAspectRatio: 0.56,
+            crossAxisSpacing: 5,
+            mainAxisSpacing: 5,
+            childAspectRatio: 1.0,
           ),
           itemBuilder: (ctx, index) {
             final dayNum = index - cal.firstWeekday + 1;
@@ -141,7 +142,12 @@ class _WeekdayLabel extends StatelessWidget {
       child: Center(
         child: Text(
           label,
-          style: Theme.of(context).textTheme.bodySmall,
+          style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                fontSize: 12,
+                fontWeight: FontWeight.w500,
+              ),
+          maxLines: 1,
+          overflow: TextOverflow.clip,
         ),
       ),
     );
@@ -165,63 +171,121 @@ class _DayCell extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final visibleIcons = items.take(2).toList();
-    final overflow = items.length - visibleIcons.length;
+    final hasTrial = items.any((i) => i.isTrial);
+    final overflow = items.length > 1 ? items.length - 1 : 0;
 
-    return MatteCard(
+    return GlassCard(
       tokens: tokens,
-      padding: const EdgeInsets.all(5),
-      borderColor: isToday ? tokens.accentBorder : tokens.hairline,
-      backgroundColor: items.isEmpty ? tokens.scaffold : tokens.cardBg,
-      borderRadius: 10,
+      showShadow: items.isNotEmpty,
+      padding: const EdgeInsets.all(4),
+      borderColor: isToday
+          ? tokens.accentBorder
+          : (hasTrial
+              ? RpPalette.crimson600.withValues(alpha: 0.65)
+              : null),
+      backgroundColor: items.isEmpty
+          ? tokens.cardFillBottom.withValues(alpha: tokens.isLiquidGlass ? 0.34 : 0.45)
+          : (isToday ? tokens.accentFill : null),
+      borderRadius: 12.0,
       onTap: onTap,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          FittedBox(
-            fit: BoxFit.scaleDown,
-            alignment: Alignment.centerLeft,
-            child: Text(
-              '$day',
-              style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                    color: isToday ? tokens.primaryInk : tokens.mutedInk,
-                    fontWeight: isToday ? FontWeight.w700 : FontWeight.w500,
-                  ),
-            ),
-          ),
-          const Spacer(),
-          if (visibleIcons.isNotEmpty)
-            FittedBox(
-              fit: BoxFit.scaleDown,
-              alignment: Alignment.centerLeft,
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  for (int idx = 0; idx < visibleIcons.length; idx++) ...[
-                    if (idx > 0) const SizedBox(width: 2),
-                    BrandIcon(
-                      slug: visibleIcons[idx].iconSlug,
-                      tokens: tokens,
-                      size: 14,
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final iconSize = constraints.maxWidth >= 46 ? 24.0 : 20.0;
+          return Stack(
+            children: [
+              // Top-left day number
+              Positioned(
+                top: 0,
+                left: 1,
+                child: isToday
+                    ? Container(
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 4, vertical: 0.5),
+                        decoration: BoxDecoration(
+                          color: tokens.primaryCtaBg,
+                          borderRadius: BorderRadius.circular(5),
+                        ),
+                        child: Text(
+                          '$day',
+                          style: TextStyle(
+                            fontSize: 10,
+                            fontWeight: FontWeight.w700,
+                            height: 1.15,
+                            color: tokens.primaryCtaInk,
+                          ),
+                        ),
+                      )
+                    : Text(
+                        '$day',
+                        style: TextStyle(
+                          fontSize: 11,
+                          fontWeight: items.isNotEmpty
+                              ? FontWeight.w700
+                              : FontWeight.w500,
+                          height: 1.1,
+                          color: items.isNotEmpty
+                              ? tokens.primaryInk
+                              : tokens.mutedInk,
+                        ),
+                      ),
+              ),
+              // Top-right +N badge or Crimson trial dot
+              if (overflow > 0)
+                Positioned(
+                  top: 0,
+                  right: 0,
+                  child: Container(
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
+                    decoration: BoxDecoration(
+                      color: hasTrial
+                          ? RpPalette.crimson600.withValues(alpha: 0.88)
+                          : tokens.iconWellBg,
+                      borderRadius: BorderRadius.circular(6),
+                      border: Border.all(
+                        color: hasTrial
+                            ? RpPalette.crimson600
+                            : tokens.iconWellRim,
+                        width: 0.75,
+                      ),
                     ),
-                  ],
-                ],
-              ),
-            ),
-          if (overflow > 0)
-            FittedBox(
-              fit: BoxFit.scaleDown,
-              alignment: Alignment.centerLeft,
-              child: Text(
-                '+$overflow',
-                style: TextStyle(
-                  fontSize: 10,
-                  fontWeight: FontWeight.w600,
-                  color: tokens.primaryInk,
+                    child: Text(
+                      '+$overflow',
+                      style: TextStyle(
+                        fontSize: 9,
+                        fontWeight: FontWeight.w700,
+                        height: 1.1,
+                        color: hasTrial ? RpPalette.paper50 : tokens.primaryInk,
+                      ),
+                    ),
+                  ),
+                )
+              else if (hasTrial)
+                Positioned(
+                  top: 2,
+                  right: 2,
+                  child: Container(
+                    width: 6,
+                    height: 6,
+                    decoration: const BoxDecoration(
+                      shape: BoxShape.circle,
+                      color: RpPalette.crimson600,
+                    ),
+                  ),
                 ),
-              ),
-            ),
-        ],
+              // Centered enlarged primary brand icon
+              if (items.isNotEmpty)
+                Align(
+                  alignment: const Alignment(0, 0.38),
+                  child: BrandIcon(
+                    slug: items.first.iconSlug,
+                    tokens: tokens,
+                    size: iconSize,
+                  ),
+                ),
+            ],
+          );
+        },
       ),
     );
   }
@@ -270,7 +334,7 @@ Future<void> showCalendarDaySheet(
                       ),
                     ),
                     IconButton(
-                      onPressed: () => Navigator.of(context).pop(),
+                      onPressed: () => Navigator.of(ctx).pop(),
                       icon: UiIcon('close', color: tokens.primaryInk),
                       tooltip: 'Close',
                     ),
@@ -278,59 +342,76 @@ Future<void> showCalendarDaySheet(
                 ),
                 const SizedBox(height: 10),
                 Flexible(
-                  child: ListView.separated(
-                    shrinkWrap: true,
-                    itemCount: items.length,
-                    separatorBuilder: (_, _) => const SizedBox(height: 8),
-                    itemBuilder: (c, i) {
-                      final item = items[i];
-                      return MatteCard(
-                        tokens: tokens,
-                        padding: const EdgeInsets.symmetric(
-                            horizontal: 14, vertical: 12),
-                        child: Row(
-                          children: [
-                            BrandIcon(
-                              slug: item.iconSlug,
-                              tokens: tokens,
-                              size: 28,
-                            ),
-                            const SizedBox(width: 12),
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    item.name,
-                                    style: Theme.of(context)
-                                        .textTheme
-                                        .titleMedium,
-                                  ),
-                                  if (item.isTrial)
+                  child: RepaintBoundary(
+                    child: ListView.separated(
+                      shrinkWrap: true,
+                      itemCount: items.length,
+                      separatorBuilder: (_, _) => const SizedBox(height: 8),
+                      itemBuilder: (c, i) {
+                        final item = items[i];
+                        return GlassCard(
+                          tokens: tokens,
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 14, vertical: 12),
+                          onTap: () async {
+                            final ctrl = AppScope.of(context);
+                            final sub = await ctrl.findBillById(item.id);
+                            if (sub != null && context.mounted) {
+                              Navigator.of(ctx).pop();
+                              await showBillDetailSheet(context, sub: sub);
+                            }
+                          },
+                          child: Row(
+                            children: [
+                              GlassIconWell(
+                                tokens: tokens,
+                                size: 38,
+                                child: BrandIcon(
+                                  slug: item.iconSlug,
+                                  tokens: tokens,
+                                  size: 22,
+                                ),
+                              ),
+                              const SizedBox(width: 12),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
                                     Text(
-                                      'Free trial ends',
+                                      item.name,
                                       style: Theme.of(context)
                                           .textTheme
-                                          .bodySmall
-                                          ?.copyWith(
-                                              color: RpPalette.crimson600),
+                                          .titleMedium,
                                     ),
-                                ],
+                                    if (item.isTrial)
+                                      Text(
+                                        'Free trial ends',
+                                        style: Theme.of(context)
+                                            .textTheme
+                                            .bodySmall
+                                            ?.copyWith(
+                                                color: RpPalette.crimson600),
+                                      ),
+                                  ],
+                                ),
                               ),
-                            ),
-                            FrostMoney(
-                              item.amount.text,
-                              tokens: tokens,
-                              frost: frost,
-                              style: Theme.of(context)
-                                  .textTheme
-                                  .titleMedium
-                                  ?.copyWith(fontWeight: FontWeight.w600),
-                            ),
-                          ],
-                        ),
-                      );
-                    },
+                              FrostMoney(
+                                item.amount.text,
+                                tokens: tokens,
+                                frost: frost,
+                                style: Theme.of(context)
+                                    .textTheme
+                                    .titleMedium
+                                    ?.copyWith(fontWeight: FontWeight.w600),
+                              ),
+                              const SizedBox(width: 6),
+                              UiIcon('chevron_right',
+                                  size: 16, color: tokens.mutedInk),
+                            ],
+                          ),
+                        );
+                      },
+                    ),
                   ),
                 ),
               ],

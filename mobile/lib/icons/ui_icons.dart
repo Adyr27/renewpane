@@ -1,12 +1,17 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
+import 'brand_icon.dart';
 
-class UiIcon extends StatelessWidget {
+/// Cached vector UI icon backed by pre-compiled PictureInfo (zero SvgPicture.string during scroll).
+class UiIcon extends StatefulWidget {
   const UiIcon(this.name, {super.key, this.size = 22, this.color});
 
   final String name;
   final double size;
   final Color? color;
+
+  static final Map<String, PictureInfo> _pictureCache = {};
+  static final Map<String, Future<PictureInfo>> _inFlight = {};
 
   static const Map<String, String> _paths = {
     'home':
@@ -39,22 +44,126 @@ class UiIcon extends StatelessWidget {
         'M12 2L14.5 9.5L22 12L14.5 14.5L12 22L9.5 14.5L2 12L9.5 9.5L12 2Z',
     'trash':
         'M3 6H21M19 6V20C19 21 18 22 17 22H7C6 22 5 21 5 20V6M8 6V4C8 3 9 2 10 2H14C15 2 16 3 16 4V6',
+    'heart':
+        'M20.84 4.61A5.5 5.5 0 0 0 13.06 4.61L12 5.67L10.94 4.61A5.5 5.5 0 0 0 3.16 12.39L12 21.23L20.84 12.39A5.5 5.5 0 0 0 20.84 4.61Z',
+    'wifi':
+        'M5 12.55A11 11 0 0 1 19.08 12.55M8.53 16.11A6 6 0 0 1 15.48 16.11M1.42 9A16 16 0 0 1 22.58 9M12 20H12.01',
+    'folder':
+        'M22 19C22 20.1 21.1 21 20 21H4C2.9 21 2 20.1 2 19V5C2 3.9 2.9 3 4 3H9L11 6H20C21.1 6 22 6.9 22 8V19Z',
+    'cloud':
+        'M18 10H16.74A8 8 0 1 0 9 20H18A5 5 0 0 0 18 10Z',
+    'key':
+        'M21 2L19 4M11.39 11.61A5.5 5.5 0 1 1 3.61 19.39A5.5 5.5 0 0 1 11.39 11.61ZM11.39 11.61L15.5 7.5M15.5 7.5L18.5 10.5L22 7L19 4L15.5 7.5Z',
+    'lock':
+        'M5 11H19C20.1 11 21 11.9 21 13V20C21 21.1 20.1 22 19 22H5C3.9 22 3 21.1 3 20V13C3 11.9 3.9 11 5 11ZM7 11V7A5 5 0 0 1 17 7V11',
+    'camera':
+        'M23 19A2 2 0 0 1 21 21H3A2 2 0 0 1 1 19V8A2 2 0 0 1 3 6H7L9 3H15L17 6H21A2 2 0 0 1 23 8ZM12 17A4 4 0 1 0 12 9A4 4 0 1 0 12 17Z',
+    'copy':
+        'M9 9H20C21.1 9 22 9.9 22 11V20C22 21.1 21.1 22 20 22H11C9.9 22 9 21.1 9 20V9ZM5 15H4C2.9 15 2 14.1 2 13V4C2 2.9 2.9 2 4 2H13C14.1 2 15 2.9 15 4V5',
+    'refresh':
+        'M23 4V10H17M1 20V14H7M3.51 9A9 9 0 0 1 18.36 5.64L23 10M1 14L5.64 18.36A9 9 0 0 0 20.49 15',
+    'qr':
+        'M3 3H10V10H3ZM14 3H21V10H14ZM3 14H10V21H3ZM14 14H17V17H14ZM18 18H21V21H18ZM18 14H21M14 18V21',
+    'sun':
+        'M12 17A5 5 0 1 0 12 7A5 5 0 1 0 12 17ZM12 1V3M12 21V23M4.22 4.22L5.64 5.64M18.36 18.36L19.78 19.78M1 12H3M21 12H23M4.22 19.78L5.64 18.36M18.36 5.64L19.78 4.22',
+    'moon':
+        'M21 12.79A9 9 0 1 1 11.21 3A7 7 0 0 0 21 12.79Z',
+    'smartphone':
+        'M7 2H17C18.1 2 19 2.9 19 4V20C19 21.1 18.1 22 17 22H7C5.9 22 5 21.1 5 20V4C5 2.9 5.9 2 7 2ZM12 18H12.01',
+    'info':
+        'M12 22A10 10 0 1 0 12 2A10 10 0 1 0 12 22ZM12 16V12M12 8H12.01',
   };
 
-  @override
-  Widget build(BuildContext context) {
-    final c = color ?? IconTheme.of(context).color ?? const Color(0xFFF3F1EC);
-    final hex =
-        '#${c.toARGB32().toRadixString(16).padLeft(8, '0').substring(2).toUpperCase()}';
+  static String _hex(Color c) =>
+      '#${c.toARGB32().toRadixString(16).padLeft(8, '0').substring(2).toUpperCase()}';
+
+  static String _key(String name, String hex) => '$name|$hex';
+
+  static Future<PictureInfo> _load(String name, String hex) {
+    final key = _key(name, hex);
+    final existing = _pictureCache[key];
+    if (existing != null) return Future.value(existing);
+    final pending = _inFlight[key];
+    if (pending != null) return pending;
+
     final path = _paths[name] ?? _paths['sparkle']!;
     final svg =
         '<svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">'
         '<path d="$path" stroke="$hex" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>'
         '</svg>';
-    return SvgPicture.string(
-      svg,
-      width: size,
-      height: size,
+    final fut = vg.loadPicture(SvgStringLoader(svg), null).then((info) {
+      _inFlight.remove(key);
+      _pictureCache[key] = info;
+      return info;
+    }).catchError((Object e) {
+      _inFlight.remove(key);
+      throw e;
+    });
+    _inFlight[key] = fut;
+    return fut;
+  }
+
+  static Future<void> prewarm(List<Color> colors) async {
+    final futs = <Future<void>>[];
+    for (final c in colors) {
+      final h = _hex(c);
+      for (final name in _paths.keys) {
+        futs.add(_load(name, h).then((_) {}).catchError((_) {}));
+      }
+    }
+    await Future.wait(futs);
+  }
+
+  @override
+  State<UiIcon> createState() => _UiIconState();
+}
+
+class _UiIconState extends State<UiIcon> {
+  PictureInfo? _info;
+  String? _loadedKey;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _resolve();
+  }
+
+  @override
+  void didUpdateWidget(covariant UiIcon oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.name != widget.name || oldWidget.color != widget.color) {
+      _resolve();
+    }
+  }
+
+  void _resolve() {
+    final c =
+        widget.color ?? IconTheme.of(context).color ?? const Color(0xFFF3F1EC);
+    final hex = UiIcon._hex(c);
+    final key = UiIcon._key(widget.name, hex);
+    final cached = UiIcon._pictureCache[key];
+    if (cached != null) {
+      _info = cached;
+      _loadedKey = key;
+      return;
+    }
+    _loadedKey = key;
+    UiIcon._load(widget.name, hex).then((info) {
+      if (mounted && _loadedKey == key) {
+        setState(() => _info = info);
+      }
+    }).catchError((_) {});
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final info = _info;
+    if (info == null) {
+      return SizedBox(width: widget.size, height: widget.size);
+    }
+    return CustomPaint(
+      size: Size.square(widget.size),
+      painter: CachedSvgPainter(info),
     );
   }
 }

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import '../core/ffi/dto.dart';
 import '../icons/ui_icons.dart';
 import '../theme/glass.dart';
@@ -118,55 +119,69 @@ class _CurrencyPickerBodyState extends State<_CurrencyPickerBody> {
               ),
               const SizedBox(height: 12),
               Expanded(
-                child: ListView.separated(
-                  itemCount: filtered.length,
-                  separatorBuilder: (_, _) => const SizedBox(height: 8),
-                  itemBuilder: (ctx, i) {
-                    final item = filtered[i];
-                    final selected = item.code == widget.selectedCode;
-                    return MatteCard(
-                      tokens: widget.tokens,
-                      borderColor: selected
-                          ? widget.tokens.accentBorder
-                          : widget.tokens.hairline,
-                      padding: const EdgeInsets.symmetric(
-                          horizontal: 14, vertical: 12),
-                      onTap: () => Navigator.of(context).pop(item.code),
-                      child: Row(
-                        children: [
-                          SizedBox(
-                            width: 44,
-                            child: Text(
-                              item.symbol,
-                              style: Theme.of(context)
-                                  .textTheme
-                                  .titleMedium
-                                  ?.copyWith(fontWeight: FontWeight.w600),
-                            ),
-                          ),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  item.code,
-                                  style:
-                                      Theme.of(context).textTheme.titleMedium,
+                child: RepaintBoundary(
+                  child: ListView.builder(
+                    itemCount: filtered.length,
+                    itemExtent: 84.0,
+                    scrollCacheExtent: const ScrollCacheExtent.pixels(600.0),
+                    itemBuilder: (ctx, i) {
+                      final item = filtered[i];
+                      final selected = item.code == widget.selectedCode;
+                      return Padding(
+                        padding: const EdgeInsets.only(bottom: 8),
+                        child: GlassCard(
+                          tokens: widget.tokens,
+                          showShadow: false,
+                          borderColor: selected
+                              ? widget.tokens.accentBorder
+                              : null,
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 14, vertical: 8),
+                          onTap: () => Navigator.of(context).pop(item.code),
+                          child: Row(
+                            children: [
+                              SizedBox(
+                                width: 44,
+                                child: Text(
+                                  item.symbol,
+                                  style: Theme.of(context)
+                                      .textTheme
+                                      .titleMedium
+                                      ?.copyWith(fontWeight: FontWeight.w600),
                                 ),
-                                Text(
-                                  item.name,
-                                  style: Theme.of(context).textTheme.bodySmall,
+                              ),
+                              Expanded(
+                                child: Column(
+                                  mainAxisAlignment: MainAxisAlignment.center,
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      item.code,
+                                      style: Theme.of(context)
+                                          .textTheme
+                                          .titleMedium,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                    ),
+                                    Text(
+                                      item.name,
+                                      style:
+                                          Theme.of(context).textTheme.bodySmall,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                    ),
+                                  ],
                                 ),
-                              ],
-                            ),
+                              ),
+                              if (selected)
+                                UiIcon('check',
+                                    size: 20, color: widget.tokens.primaryInk),
+                            ],
                           ),
-                          if (selected)
-                            UiIcon('check',
-                                size: 20, color: widget.tokens.primaryCtaBg),
-                        ],
-                      ),
-                    );
-                  },
+                        ),
+                      );
+                    },
+                  ),
                 ),
               ),
             ],

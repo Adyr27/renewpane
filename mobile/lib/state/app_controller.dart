@@ -3,6 +3,7 @@ import 'dart:io' show Platform;
 import 'package:flutter/material.dart';
 import 'package:path_provider/path_provider.dart';
 import '../core/alarms/alarm_sync.dart';
+import '../core/config/distribution.dart';
 import '../core/ffi/dto.dart';
 import '../core/ffi/engine.dart';
 import '../core/format/plain_time.dart';
@@ -11,6 +12,7 @@ import '../core/net/net_gate.dart';
 import '../core/update/update_checker.dart';
 import '../core/widget/home_widget_sync.dart';
 import '../icons/brand_icon.dart';
+import '../icons/ui_icons.dart';
 import '../screenshot/screenshot_mode.dart';
 import '../theme/rp_tokens.dart';
 
@@ -45,7 +47,9 @@ class AppController extends ChangeNotifier {
   AppSettings settings = const AppSettings(
     homeCurrency: 'USD',
     glassPreset: GlassPresetId.liquidGlass,
-    glassAccent: GlassAccentId.liquidGlass,
+    glassAccent: GlassAccentId.clearGlass,
+    themeMode: RpThemeMode.dark,
+    surfaceStyle: SurfaceStyle.liquidGlass,
     largeText: false,
     strictOffline: false,
     autoCheckUpdates: true,
@@ -57,8 +61,12 @@ class AppController extends ChangeNotifier {
     stillUsingPrompts: true,
     privacyFrost: false,
   );
-  RpTokens tokens =
-      RpTokens.resolve(GlassPresetId.liquidGlass, GlassAccentId.liquidGlass);
+  Brightness systemBrightness = Brightness.dark;
+  RpTokens tokens = RpTokens.resolveAppearance(
+    RpThemeMode.dark,
+    SurfaceStyle.liquidGlass,
+    GlassAccentId.clearGlass,
+  );
 
   HomeDashboard? home;
   CalendarMonth? calendar;
@@ -116,14 +124,32 @@ class AppController extends ChangeNotifier {
     }
 
     settings = await engine.getSettings();
-    tokens = RpTokens.resolve(settings.glassPreset, settings.glassAccent);
+    tokens = RpTokens.resolveAppearance(
+      settings.themeMode,
+      settings.surfaceStyle,
+      settings.glassAccent,
+      systemBrightness: systemBrightness,
+    );
     initialized = true;
+
+    // Pre-compile SVG PictureInfo caches asynchronously off critical path
+    unawaited(IconRegistry.prewarmCommonIcons(
+      isLight: tokens.isLight,
+      fallbackInk: tokens.primaryInk,
+    ));
+    unawaited(UiIcon.prewarm([
+      tokens.primaryInk,
+      tokens.mutedInk,
+      tokens.accentText,
+      tokens.primaryCtaInk,
+    ]));
 
     await refreshAll();
     await refreshPermissions();
     await alarmSync.resync(alertsEnabled: settings.alertsEnabled);
 
-    if (settings.autoCheckUpdates &&
+    if (kSelfUpdateEnabled &&
+        settings.autoCheckUpdates &&
         !settings.strictOffline &&
         !kScreenshotSuite &&
         !Platform.environment.containsKey('FLUTTER_TEST')) {
@@ -178,9 +204,45 @@ class AppController extends ChangeNotifier {
     notifyListeners();
   }
 
+  void setSystemBrightness(Brightness b) {
+    if (systemBrightness == b) return;
+    systemBrightness = b;
+    if (settings.themeMode == RpThemeMode.system) {
+      tokens = RpTokens.resolveAppearance(
+        settings.themeMode,
+        settings.surfaceStyle,
+        settings.glassAccent,
+        systemBrightness: systemBrightness,
+      );
+      unawaited(IconRegistry.prewarmCommonIcons(
+        isLight: tokens.isLight,
+        fallbackInk: tokens.primaryInk,
+      ));
+      _safeNotify();
+    }
+  }
+
   Future<void> updateSettings(Map<String, dynamic> patch) async {
+    final prevLight = tokens.isLight;
     settings = await engine.updateSettings(patch);
-    tokens = RpTokens.resolve(settings.glassPreset, settings.glassAccent);
+    tokens = RpTokens.resolveAppearance(
+      settings.themeMode,
+      settings.surfaceStyle,
+      settings.glassAccent,
+      systemBrightness: systemBrightness,
+    );
+    if (prevLight != tokens.isLight) {
+      unawaited(IconRegistry.prewarmCommonIcons(
+        isLight: tokens.isLight,
+        fallbackInk: tokens.primaryInk,
+      ));
+      unawaited(UiIcon.prewarm([
+        tokens.primaryInk,
+        tokens.mutedInk,
+        tokens.accentText,
+        tokens.primaryCtaInk,
+      ]));
+    }
     await refreshAll();
     await alarmSync.resync(alertsEnabled: settings.alertsEnabled);
   }
@@ -389,8 +451,11 @@ class AppController extends ChangeNotifier {
           )
         : null;
 
+    final effMode = spec.preset?.themeMode ?? spec.themeMode;
+    final effSurface = spec.preset?.surfaceStyle ?? spec.surfaceStyle;
     await engine.updateSettings({
-      'glassPreset': spec.preset.wire,
+      'themeMode': effMode.wire,
+      'surfaceStyle': effSurface.wire,
       'glassAccent': spec.accent.wire,
       'textScale': spec.largeText ? 'large' : 'normal',
       'privacyFrost': spec.frost,
@@ -398,7 +463,22 @@ class AppController extends ChangeNotifier {
       'paydaySplit': spec.paydaySplit.toJson(),
     });
     settings = await engine.getSettings();
-    tokens = RpTokens.resolve(settings.glassPreset, settings.glassAccent);
+    tokens = RpTokens.resolveAppearance(
+      settings.themeMode,
+      settings.surfaceStyle,
+      settings.glassAccent,
+      systemBrightness: systemBrightness,
+    );
+    await IconRegistry.prewarmCommonIcons(
+      isLight: tokens.isLight,
+      fallbackInk: tokens.primaryInk,
+    );
+    await UiIcon.prewarm([
+      tokens.primaryInk,
+      tokens.mutedInk,
+      tokens.accentText,
+      tokens.primaryCtaInk,
+    ]);
     await refreshAll();
   }
 }

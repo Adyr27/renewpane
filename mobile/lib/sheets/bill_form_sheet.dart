@@ -364,8 +364,9 @@ class _BillFormBodyState extends State<_BillFormBody> {
               ),
               const SizedBox(height: 8),
               Expanded(
-                child: SingleChildScrollView(
-                  padding: const EdgeInsets.only(top: 12),
+                child: RepaintBoundary(
+                  child: SingleChildScrollView(
+                    padding: const EdgeInsets.only(top: 12),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
@@ -613,22 +614,15 @@ class _BillFormBodyState extends State<_BillFormBody> {
                         ),
                       ],
                       const SizedBox(height: 12),
-                      SizedBox(
+                      GlassPrimaryButton(
+                        tokens: tokens,
                         height: 50,
-                        child: ElevatedButton(
-                          style: ElevatedButton.styleFrom(
-                            backgroundColor: tokens.primaryCtaBg,
-                            foregroundColor: tokens.primaryCtaInk,
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(14),
-                            ),
-                          ),
-                          onPressed: _saving ? null : _save,
-                          child: const Text('Save'),
-                        ),
+                        onPressed: _saving ? null : _save,
+                        child: const Text('Save'),
                       ),
                     ],
                   ),
+                ),
                 ),
               ),
             ],

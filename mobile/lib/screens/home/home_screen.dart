@@ -26,7 +26,7 @@ class HomeScreen extends StatelessWidget {
     }
 
     return ListView(
-      padding: const EdgeInsets.fromLTRB(16, 8, 16, 112),
+      padding: const EdgeInsets.fromLTRB(16, 6, 16, 112),
       children: [
         if (ctrl.updateResult != null &&
             ctrl.updateResult!.isUpdateAvailable) ...[
@@ -54,6 +54,7 @@ class HomeScreen extends StatelessWidget {
           monthlyText: home.monthlyTotal.text,
           yearlyText: home.yearlyTotal.text,
           frost: frost,
+          onToggleFrost: ctrl.togglePrivacyFrost,
         ),
         if (home.trialAlerts.isNotEmpty) ...[
           const SizedBox(height: 20),
@@ -128,10 +129,14 @@ class HomeScreen extends StatelessWidget {
                 onTap: () => showBillDetailSheet(context, sub: item.sub),
                 child: Row(
                   children: [
-                    BrandIcon(
-                      slug: item.sub.view.iconSlug,
+                    GlassIconWell(
                       tokens: tokens,
-                      size: 32,
+                      size: 42,
+                      child: BrandIcon(
+                        slug: item.sub.view.iconSlug,
+                        tokens: tokens,
+                        size: 24,
+                      ),
                     ),
                     const SizedBox(width: 12),
                     Expanded(
@@ -188,26 +193,51 @@ class _HeroTotalCard extends StatelessWidget {
     required this.monthlyText,
     required this.yearlyText,
     required this.frost,
+    required this.onToggleFrost,
   });
 
   final RpTokens tokens;
   final String monthlyText;
   final String yearlyText;
   final bool frost;
+  final VoidCallback onToggleFrost;
 
   @override
   Widget build(BuildContext context) {
-    return MatteCard(
+    return FrostedSurface(
       tokens: tokens,
-      padding: const EdgeInsets.all(20),
+      borderRadius: 20,
+      backgroundColor: tokens.isLiquidGlass ? tokens.cardFillTop : tokens.cardBg,
+      blurSigma: tokens.blurSigma,
+      padding: const EdgeInsets.fromLTRB(20, 12, 16, 20),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(
-            'This month',
-            style: Theme.of(context).textTheme.bodyMedium,
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.center,
+            children: [
+              Text(
+                'This month',
+                style: Theme.of(context).textTheme.bodyMedium,
+              ),
+              const SizedBox(width: 4),
+              SizedBox(
+                width: 44,
+                height: 44,
+                child: IconButton(
+                  padding: EdgeInsets.zero,
+                  tooltip: frost ? 'Show prices' : 'Hide prices',
+                  onPressed: onToggleFrost,
+                  icon: UiIcon(
+                    frost ? 'eye_off' : 'eye',
+                    size: 20,
+                    color: tokens.mutedInk,
+                  ),
+                ),
+              ),
+            ],
           ),
-          const SizedBox(height: 6),
+          const SizedBox(height: 2),
           FrostMoney(
             monthlyText,
             tokens: tokens,
@@ -276,7 +306,15 @@ class _TrialAlertCard extends StatelessWidget {
         children: [
           Row(
             children: [
-              BrandIcon(slug: sub.view.iconSlug, tokens: tokens, size: 32),
+              GlassIconWell(
+                tokens: tokens,
+                size: 42,
+                child: BrandIcon(
+                  slug: sub.view.iconSlug,
+                  tokens: tokens,
+                  size: 24,
+                ),
+              ),
               const SizedBox(width: 12),
               Expanded(
                 child: Column(
@@ -337,6 +375,12 @@ class _TrialAlertCard extends StatelessWidget {
                       foregroundColor: sub.view.trialUrgent
                           ? RpPalette.paper50
                           : tokens.primaryCtaInk,
+                      side: BorderSide(
+                        color: sub.view.trialUrgent
+                            ? RpPalette.crimson600
+                            : tokens.primaryCtaRim,
+                        width: 1,
+                      ),
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(12),
                       ),
