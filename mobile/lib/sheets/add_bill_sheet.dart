@@ -77,7 +77,7 @@ class _AddBillBodyState extends State<_AddBillBody> {
         child: FrostedSurface(
           tokens: tokens,
           borderRadius: RpTokens.sheetRadius,
-          padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
+          padding: const EdgeInsets.fromLTRB(0, 12, 0, 16),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
@@ -92,71 +92,80 @@ class _AddBillBodyState extends State<_AddBillBody> {
                 ),
               ),
               const SizedBox(height: 12),
-              Row(
-                children: [
-                  Expanded(
-                    child: Text(
-                      'Add a bill or trial',
-                      style: Theme.of(context).textTheme.titleLarge,
-                    ),
-                  ),
-                  IconButton(
-                    onPressed: () => Navigator.of(context).pop(false),
-                    icon: UiIcon('close', color: tokens.primaryInk),
-                    tooltip: 'Close',
-                  ),
-                ],
-              ),
-              const SizedBox(height: 8),
-              GlassPrimaryButton(
-                tokens: tokens,
-                height: 52,
-                onPressed: () async {
-                  final saved = await showBillFormSheet(context);
-                  if (saved == true && context.mounted) {
-                    Navigator.of(context).pop(true);
-                  }
-                },
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 16),
                 child: Row(
                   children: [
-                    UiIcon('plus', size: 20, color: tokens.primaryCtaInk),
-                    const SizedBox(width: 10),
                     Expanded(
                       child: Text(
-                        'Add your own bill or trial',
-                        style:
-                            Theme.of(context).textTheme.titleMedium?.copyWith(
-                                  color: tokens.primaryCtaInk,
-                                  fontWeight: FontWeight.w600,
-                                ),
+                        'Add a bill or trial',
+                        style: Theme.of(context).textTheme.titleLarge,
                       ),
+                    ),
+                    IconButton(
+                      onPressed: () => Navigator.of(context).pop(false),
+                      icon: UiIcon('close', color: tokens.primaryInk),
+                      tooltip: 'Close',
                     ),
                   ],
                 ),
               ),
+              const SizedBox(height: 8),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 16),
+                child: GlassPrimaryButton(
+                  tokens: tokens,
+                  height: 52,
+                  onPressed: () async {
+                    final saved = await showBillFormSheet(context);
+                    if (saved == true && context.mounted) {
+                      Navigator.of(context).pop(true);
+                    }
+                  },
+                  child: Row(
+                    children: [
+                      UiIcon('plus', size: 20, color: tokens.primaryCtaInk),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Text(
+                          'Add your own bill or trial',
+                          style:
+                              Theme.of(context).textTheme.titleMedium?.copyWith(
+                                    color: tokens.primaryCtaInk,
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
               const SizedBox(height: 10),
-              TextField(
-                onChanged: (v) {
-                  _query = v;
-                  _search();
-                },
-                style: TextStyle(color: tokens.primaryInk),
-                decoration: InputDecoration(
-                  hintText: 'Search 87 services',
-                  hintStyle: TextStyle(color: tokens.mutedInk),
-                  prefixIcon: Padding(
-                    padding: const EdgeInsets.all(12),
-                    child: UiIcon('search', size: 20, color: tokens.mutedInk),
-                  ),
-                  filled: true,
-                  fillColor: tokens.elevatedGlass,
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(12),
-                    borderSide: BorderSide(color: tokens.hairline),
-                  ),
-                  enabledBorder: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(12),
-                    borderSide: BorderSide(color: tokens.hairline),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 16),
+                child: TextField(
+                  onChanged: (v) {
+                    _query = v;
+                    _search();
+                  },
+                  style: TextStyle(color: tokens.primaryInk),
+                  decoration: InputDecoration(
+                    hintText: 'Search 87 services',
+                    hintStyle: TextStyle(color: tokens.mutedInk),
+                    prefixIcon: Padding(
+                      padding: const EdgeInsets.all(12),
+                      child: UiIcon('search', size: 20, color: tokens.mutedInk),
+                    ),
+                    filled: true,
+                    fillColor: tokens.elevatedGlass,
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(12),
+                      borderSide: BorderSide(color: tokens.hairline),
+                    ),
+                    enabledBorder: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(12),
+                      borderSide: BorderSide(color: tokens.hairline),
+                    ),
                   ),
                 ),
               ),
@@ -165,6 +174,7 @@ class _AddBillBodyState extends State<_AddBillBody> {
                 height: 44,
                 child: ListView.separated(
                   scrollDirection: Axis.horizontal,
+                  padding: const EdgeInsets.symmetric(horizontal: 16),
                   itemCount: _categories.length,
                   separatorBuilder: (_, _) => const SizedBox(width: 8),
                   itemBuilder: (ctx, i) {
@@ -194,6 +204,7 @@ class _AddBillBodyState extends State<_AddBillBody> {
                     ? const Center(child: CircularProgressIndicator())
                     : RepaintBoundary(
                         child: ListView.builder(
+                          padding: const EdgeInsets.symmetric(horizontal: 16),
                           itemCount: _services.length,
                           itemExtent: 86.0,
                           scrollCacheExtent: const ScrollCacheExtent.pixels(600.0),

@@ -386,6 +386,9 @@ class GlassPrimaryButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final enabled = onPressed != null;
+    final isClearLightGlass = tokens.isLiquidGlass &&
+        tokens.isLight &&
+        tokens.accent == GlassAccentId.clearGlass;
     return Opacity(
       opacity: enabled ? 1.0 : 0.45,
       child: RpPressButton(
@@ -396,15 +399,38 @@ class GlassPrimaryButton extends StatelessWidget {
           padding: const EdgeInsets.symmetric(horizontal: 16),
           alignment: Alignment.center,
           decoration: BoxDecoration(
-            color: tokens.primaryCtaBg,
+            color: isClearLightGlass ? null : tokens.primaryCtaBg,
+            gradient: isClearLightGlass
+                ? LinearGradient(
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                    colors: [
+                      const Color(0xFFFFFFFF).withValues(alpha: 0.78),
+                      const Color(0xFFF3F1EC).withValues(alpha: 0.66),
+                    ],
+                  )
+                : null,
             borderRadius: BorderRadius.circular(borderRadius),
-            border: Border.all(color: tokens.primaryCtaRim, width: 1.25),
+            border: Border.all(
+              color: isClearLightGlass
+                  ? const Color(0xFFFFFFFF).withValues(alpha: 0.95)
+                  : tokens.primaryCtaRim,
+              width: 1.25,
+            ),
             boxShadow: [
               BoxShadow(
-                color: tokens.cardShadowColor,
+                color: isClearLightGlass
+                    ? const Color(0xFF1F1E1C).withValues(alpha: 0.12)
+                    : tokens.cardShadowColor,
                 blurRadius: 10,
                 offset: const Offset(0, 4),
               ),
+              if (isClearLightGlass)
+                BoxShadow(
+                  color: const Color(0xFF1F1E1C).withValues(alpha: 0.18),
+                  blurRadius: 0,
+                  spreadRadius: 0.6,
+                ),
             ],
           ),
           child: DefaultTextStyle.merge(

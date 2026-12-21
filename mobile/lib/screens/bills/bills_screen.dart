@@ -158,7 +158,7 @@ class BillsScreen extends StatelessWidget {
                       ),
                     )
                   : ListView.separated(
-                      padding: const EdgeInsets.fromLTRB(16, 4, 16, 112),
+                      padding: const EdgeInsets.fromLTRB(16, 4, 16, 136),
                       itemCount: bills.items.length,
                       separatorBuilder: (_, _) => const SizedBox(height: 8),
                       itemBuilder: (ctx, i) {
@@ -335,7 +335,7 @@ class _PaydaySplitList extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return ListView(
-      padding: const EdgeInsets.fromLTRB(16, 4, 16, 112),
+      padding: const EdgeInsets.fromLTRB(16, 4, 16, 136),
       children: [
         for (final bucket in split.buckets) ...[
           MatteCard(

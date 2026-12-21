@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import '../icons/brand_icon.dart';
 import '../icons/ui_icons.dart';
 import '../onboarding/onboarding_flow.dart';
@@ -74,110 +75,215 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
     final tokens = ctrl.tokens;
     final tab = ctrl.tabIndex;
 
+    final overlayStyle = SystemUiOverlayStyle(
+      statusBarColor: Colors.transparent,
+      statusBarIconBrightness:
+          tokens.isLight ? Brightness.dark : Brightness.light,
+      statusBarBrightness:
+          tokens.isLight ? Brightness.light : Brightness.dark,
+      systemNavigationBarColor: Colors.transparent,
+      systemNavigationBarIconBrightness:
+          tokens.isLight ? Brightness.dark : Brightness.light,
+      systemNavigationBarContrastEnforced: false,
+      systemStatusBarContrastEnforced: false,
+    );
+
     if (!ctrl.initialized) {
-      return Scaffold(
-        backgroundColor: tokens.scaffold,
-        body: const Center(child: CircularProgressIndicator()),
+      return AnnotatedRegion<SystemUiOverlayStyle>(
+        value: overlayStyle,
+        child: Scaffold(
+          backgroundColor: tokens.scaffold,
+          body: const Center(child: CircularProgressIndicator()),
+        ),
       );
     }
 
-    return Scaffold(
-      backgroundColor: tokens.scaffold,
-      body: AmbientBackdrop(
-        tokens: tokens,
-        child: Stack(
-          children: [
-            SafeArea(
-              bottom: false,
-              child: Column(
-                children: [
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(16, 10, 16, 6),
-                    child: Row(
-                      children: [
-                        EclipseFoldLogo(tokens: tokens, size: 28, micro: true),
-                        const SizedBox(width: 10),
-                        Expanded(
-                          child: Text(
-                            _titles[tab],
-                            style: Theme.of(context).textTheme.titleLarge,
+    final bottomInset = MediaQuery.of(context).padding.bottom;
+
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: overlayStyle,
+      child: Scaffold(
+        backgroundColor: tokens.scaffold,
+        body: AmbientBackdrop(
+          tokens: tokens,
+          child: Stack(
+            children: [
+              SafeArea(
+                bottom: false,
+                child: Column(
+                  children: [
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(16, 10, 16, 6),
+                      child: Row(
+                        children: [
+                          EclipseFoldLogo(tokens: tokens, size: 28, micro: true),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: Text(
+                              _titles[tab],
+                              style: Theme.of(context).textTheme.titleLarge,
+                            ),
                           ),
-                        ),
-                      ],
+                          if (tab != 3 && !ctrl.settings.onboardingStep.isActive)
+                            _HeaderAddButton(
+                              tokens: tokens,
+                              onPressed: () => showAddBillSheet(context),
+                            ),
+                        ],
+                      ),
                     ),
-                  ),
-                  Expanded(
-                    child: IndexedStack(
-                      index: tab,
-                      children: [
-                        HomeScreen(
-                          onAddPressed: () => showAddBillSheet(context),
-                        ),
-                        const CalendarScreen(),
-                        const BillsScreen(),
-                        const SettingsScreen(),
-                      ],
+                    Expanded(
+                      child: IndexedStack(
+                        index: tab,
+                        children: [
+                          HomeScreen(
+                            onAddPressed: () => showAddBillSheet(context),
+                          ),
+                          const CalendarScreen(),
+                          const BillsScreen(),
+                          const SettingsScreen(),
+                        ],
+                      ),
                     ),
-                  ),
-                ],
-              ),
-            ),
-            if (tab != 3 && !ctrl.settings.onboardingStep.isActive)
-              Positioned(
-                right: 20,
-                bottom: 92 + MediaQuery.of(context).padding.bottom,
-                child: _GlassFab(
-                  tokens: tokens,
-                  onPressed: () => showAddBillSheet(context),
+                  ],
                 ),
               ),
-            if (!ctrl.settings.onboardingStep.isActive)
-              Positioned(
-                left: 16,
-                right: 16,
-                bottom: 14 + MediaQuery.of(context).padding.bottom,
-                child: _FloatingNavBar(
-                  tokens: tokens,
-                  currentIndex: tab,
-                  onSelect: ctrl.setTab,
+              if (!ctrl.settings.onboardingStep.isActive)
+                Positioned(
+                  left: 0,
+                  right: 0,
+                  bottom: 0,
+                  height: 112 + bottomInset,
+                  child: IgnorePointer(
+                    child: DecoratedBox(
+                      decoration: BoxDecoration(
+                        gradient: LinearGradient(
+                          begin: Alignment.topCenter,
+                          end: Alignment.bottomCenter,
+                          colors: [
+                            tokens.scaffold.withValues(alpha: 0.0),
+                            tokens.scaffold.withValues(alpha: 0.90),
+                            tokens.scaffold.withValues(alpha: 0.98),
+                            tokens.scaffold,
+                          ],
+                          stops: const [0.0, 0.36, 0.72, 1.0],
+                        ),
+                      ),
+                    ),
+                  ),
                 ),
-              ),
-            if (ctrl.settings.onboardingStep.isActive) const OnboardingFlow(),
-            if (ctrl.showNotifPrePrompt) NotifPrePromptSheet(tokens: tokens),
-            if (ctrl.privacyCurtainActive) PrivacyOverlay(tokens: tokens),
-          ],
+              if (!ctrl.settings.onboardingStep.isActive)
+                Positioned(
+                  left: 16,
+                  right: 16,
+                  bottom: 14 + bottomInset,
+                  child: _FloatingNavBar(
+                    tokens: tokens,
+                    currentIndex: tab,
+                    onSelect: ctrl.setTab,
+                  ),
+                ),
+              if (ctrl.settings.onboardingStep.isActive) const OnboardingFlow(),
+              if (ctrl.showNotifPrePrompt) NotifPrePromptSheet(tokens: tokens),
+              if (ctrl.privacyCurtainActive) PrivacyOverlay(tokens: tokens),
+            ],
+          ),
         ),
       ),
     );
   }
 }
 
-class _GlassFab extends StatelessWidget {
-  const _GlassFab({required this.tokens, required this.onPressed});
+class _HeaderAddButton extends StatelessWidget {
+  const _HeaderAddButton({required this.tokens, required this.onPressed});
   final RpTokens tokens;
   final VoidCallback onPressed;
 
   @override
   Widget build(BuildContext context) {
+    final isClearLightGlass = tokens.isLiquidGlass &&
+        tokens.isLight &&
+        tokens.accent == GlassAccentId.clearGlass;
+    final isMatte = !tokens.isLiquidGlass;
+
+    final Color iconColor = isClearLightGlass
+        ? const Color(0xFF141312)
+        : tokens.primaryCtaInk;
+
+    final BoxDecoration decoration;
+    if (isClearLightGlass) {
+      decoration = BoxDecoration(
+        shape: BoxShape.circle,
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [
+            const Color(0xFFFFFFFF).withValues(alpha: 0.78),
+            const Color(0xFFF3F1EC).withValues(alpha: 0.66),
+          ],
+        ),
+        border: Border.all(
+          color: const Color(0xFFFFFFFF).withValues(alpha: 0.95),
+          width: 1.25,
+        ),
+        boxShadow: [
+          BoxShadow(
+            color: const Color(0xFF1F1E1C).withValues(alpha: 0.14),
+            blurRadius: 10,
+            offset: const Offset(0, 3),
+          ),
+          BoxShadow(
+            color: const Color(0xFF1F1E1C).withValues(alpha: 0.18),
+            blurRadius: 0,
+            spreadRadius: 0.6,
+          ),
+        ],
+      );
+    } else if (isMatte) {
+      decoration = BoxDecoration(
+        shape: BoxShape.circle,
+        color: tokens.primaryCtaBg.withValues(alpha: 1.0),
+        border: Border.all(
+          color: tokens.isLight
+              ? const Color(0xFF1F1E1C).withValues(alpha: 0.16)
+              : const Color(0xFFF3F1EC).withValues(alpha: 0.18),
+          width: 1.0,
+        ),
+        boxShadow: [
+          BoxShadow(
+            color: tokens.cardShadowColor,
+            blurRadius: 6,
+            offset: const Offset(0, 2),
+          ),
+        ],
+      );
+    } else {
+      decoration = BoxDecoration(
+        shape: BoxShape.circle,
+        color: tokens.primaryCtaBg,
+        border: Border.all(color: tokens.primaryCtaRim, width: 1.25),
+        boxShadow: [
+          BoxShadow(
+            color: tokens.cardShadowColor,
+            blurRadius: 10,
+            offset: const Offset(0, 3),
+          ),
+        ],
+      );
+    }
+
     return Tooltip(
       message: 'Add bill',
       child: RpPressButton(
         semanticLabel: 'Add bill',
-        borderRadius: 28,
+        borderRadius: 22,
         onTap: onPressed,
-        child: FrostedSurface(
-          tokens: tokens,
-          borderRadius: 28,
-          blurSigma: tokens.isLiquidGlass ? 16 : 0,
-          backgroundColor: tokens.primaryCtaBg.withValues(alpha: 0.92),
-          borderColor: tokens.primaryCtaRim,
-          padding: EdgeInsets.zero,
-          child: SizedBox(
-            width: 56,
-            height: 56,
-            child: Center(
-              child: UiIcon('plus', size: 24, color: tokens.primaryCtaInk),
-            ),
+        child: Container(
+          width: 44,
+          height: 44,
+          decoration: decoration,
+          child: Center(
+            child: UiIcon('plus', size: 22, color: iconColor),
           ),
         ),
       ),

@@ -46,11 +46,12 @@ struct JoinReq {
     uri: String,
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
 struct FolderMergeReq {
     remote_bytes_base64: Option<String>,
-    mnemonic: String,
+    #[serde(deserialize_with = "crate::handlers::crypto::deserialize_zeroizing_string")]
+    mnemonic: Zeroizing<String>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -58,14 +59,18 @@ struct WebDavValidateReq {
     url: String,
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Deserialize)]
 struct WebDavSyncReq {
     url: String,
     #[serde(default)]
     username: String,
-    #[serde(default)]
-    password: String,
-    mnemonic: String,
+    #[serde(
+        default,
+        deserialize_with = "crate::handlers::crypto::deserialize_zeroizing_string_default"
+    )]
+    password: Zeroizing<String>,
+    #[serde(deserialize_with = "crate::handlers::crypto::deserialize_zeroizing_string")]
+    mnemonic: Zeroizing<String>,
 }
 
 pub fn wifi_start_host(req_json: &str) -> Result<Value, FfiError> {
@@ -333,7 +338,7 @@ pub fn webdav_validate_url(req_json: &str) -> Result<Value, FfiError> {
 pub fn webdav_sync_now(req_json: &str) -> Result<Value, FfiError> {
     let req: WebDavSyncReq = serde_json::from_str(req_json)?;
     let mnemonic = parse_recovery_mnemonic(&req.mnemonic)?;
-    let password = Zeroizing::new(req.password);
+    let password = req.password;
 
     with_engine(|engine| {
         let now = IsoTimestamp::now();

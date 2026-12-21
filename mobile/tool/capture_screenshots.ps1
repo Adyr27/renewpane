@@ -17,7 +17,7 @@ if (-not ($devices -match 'emulator-5554\s+device')) {
 
 Push-Location "$PSScriptRoot\.."
 try {
-  & $flutter drive --driver=test_driver/integration_test.dart --target=integration_test/screenshot_suite_test.dart -d emulator-5554 --dart-define=RENEWPANE_SCREENSHOT_SUITE=true
+  & $flutter drive --driver=test_driver/integration_test.dart --target=integration_test/screenshot_suite_test.dart -d emulator-5554 --flavor github --dart-define=DISTRIBUTION=github --dart-define=RENEWPANE_SCREENSHOT_SUITE=true
   if ($LASTEXITCODE -ne 0) { throw "screenshot_suite_test failed with $LASTEXITCODE" }
 } finally {
   Pop-Location

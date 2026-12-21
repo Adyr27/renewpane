@@ -786,15 +786,19 @@ class _SyncSheetBodyState extends State<_SyncSheetBody> {
           Row(
             children: [
               Expanded(
-                child: OutlinedButton.icon(
-                  onPressed: (_busy || !hasKey) ? null : _exportEncrypted,
-                  style: OutlinedButton.styleFrom(
-                    foregroundColor: tokens.primaryInk,
-                    side: BorderSide(color: tokens.hairline),
-                    minimumSize: const Size(0, 46),
+                child: Opacity(
+                  opacity: (_busy || !hasKey) ? 0.38 : 1.0,
+                  child: OutlinedButton.icon(
+                    onPressed: (_busy || !hasKey) ? null : _exportEncrypted,
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: tokens.primaryInk,
+                      disabledForegroundColor: tokens.primaryInk,
+                      side: BorderSide(color: tokens.hairline),
+                      minimumSize: const Size(0, 46),
+                    ),
+                    icon: UiIcon('upload', size: 16, color: tokens.primaryInk),
+                    label: const Text('Export'),
                   ),
-                  icon: UiIcon('upload', size: 16, color: tokens.primaryInk),
-                  label: const Text('Export'),
                 ),
               ),
               const SizedBox(width: 8),

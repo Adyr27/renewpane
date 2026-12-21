@@ -143,7 +143,7 @@ class _AmbientBackdropState extends State<AmbientBackdrop> {
   Widget build(BuildContext context) {
     final tokens = widget.tokens;
     if (!tokens.isLiquidGlass) {
-      return ColoredBox(color: tokens.scaffold, child: widget.child);
+      return Material(color: tokens.scaffold, child: widget.child);
     }
 
     return LayoutBuilder(

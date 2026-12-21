@@ -1,3 +1,4 @@
+use std::io::Read;
 use std::net::IpAddr;
 use std::time::Duration;
 
@@ -145,7 +146,7 @@ pub async fn sync_webdav(
             get_req = get_req.basic_auth(username, Some(password));
         }
 
-        let resp = get_req
+        let mut resp = get_req
             .send()
             .await
             .map_err(|e| SyncError::ProtocolError(format!("Could not reach WebDAV server: {e}")))?;
@@ -163,12 +164,16 @@ pub async fn sync_webdav(
                     .get(ETAG)
                     .and_then(|v| v.to_str().ok())
                     .map(ToString::to_string);
-                let bytes = resp
-                    .bytes()
+                let mut bytes = Vec::new();
+                while let Some(chunk) = resp
+                    .chunk()
                     .await
-                    .map_err(|e| SyncError::ProtocolError(format!("WebDAV read error: {e}")))?;
-                if bytes.len() > MAX_WEBDAV_BYTES {
-                    return Err(SyncError::Crypto(CryptoError::InvalidSize));
+                    .map_err(|e| SyncError::ProtocolError(format!("WebDAV read error: {e}")))?
+                {
+                    if bytes.len().saturating_add(chunk.len()) > MAX_WEBDAV_BYTES {
+                        return Err(SyncError::Crypto(CryptoError::InvalidSize));
+                    }
+                    bytes.extend_from_slice(&chunk);
                 }
                 let opened = open_vault_payload(&bytes, mnemonic)?;
                 (Some(opened), etag_val)
@@ -226,7 +231,7 @@ pub async fn sync_webdav(
         }
         if let Some(tag) = etag {
             put_req = put_req.header(IF_MATCH, tag);
-        } else {
+        } else if remote_payload.is_none() {
             put_req = put_req.header(IF_NONE_MATCH, "*");
         }
 
@@ -297,8 +302,9 @@ pub fn sync_webdav_blocking(
                     .get(ETAG)
                     .and_then(|v| v.to_str().ok())
                     .map(ToString::to_string);
-                let bytes = resp
-                    .bytes()
+                let mut bytes = Vec::new();
+                std::io::Read::take(resp, MAX_WEBDAV_BYTES as u64 + 1)
+                    .read_to_end(&mut bytes)
                     .map_err(|e| SyncError::ProtocolError(format!("WebDAV read error: {e}")))?;
                 if bytes.len() > MAX_WEBDAV_BYTES {
                     return Err(SyncError::Crypto(CryptoError::InvalidSize));
@@ -359,7 +365,7 @@ pub fn sync_webdav_blocking(
         }
         if let Some(tag) = etag {
             put_req = put_req.header(IF_MATCH, tag);
-        } else {
+        } else if remote_payload.is_none() {
             put_req = put_req.header(IF_NONE_MATCH, "*");
         }
 

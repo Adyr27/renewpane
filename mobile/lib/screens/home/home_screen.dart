@@ -26,7 +26,7 @@ class HomeScreen extends StatelessWidget {
     }
 
     return ListView(
-      padding: const EdgeInsets.fromLTRB(16, 6, 16, 112),
+      padding: const EdgeInsets.fromLTRB(16, 6, 16, 136),
       children: [
         if (ctrl.updateResult != null &&
             ctrl.updateResult!.isUpdateAvailable) ...[

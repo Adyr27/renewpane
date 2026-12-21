@@ -119,7 +119,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
     final coreVersion = ctrl.initResult?.coreVersion ?? '2.0.0';
 
     return ListView(
-      padding: const EdgeInsets.fromLTRB(16, 8, 16, 112),
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 136),
       children: [
         _SectionTitle(tokens: tokens, title: 'Look'),
         const SizedBox(height: 8),
@@ -650,6 +650,10 @@ class _GlassOptionPill extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final isClearDarkSelected = selected &&
+        !tokens.isLight &&
+        tokens.isLiquidGlass &&
+        tokens.accent == GlassAccentId.clearGlass;
     return RpPressButton(
       borderRadius: 12,
       onTap: onTap,
@@ -660,11 +664,25 @@ class _GlassOptionPill extends StatelessWidget {
         alignment: Alignment.center,
         padding: const EdgeInsets.symmetric(horizontal: 8),
         decoration: BoxDecoration(
-          color: selected ? tokens.accentFill : tokens.iconWellBg,
+          color: isClearDarkSelected
+              ? const Color(0xFFFFFFFF).withValues(alpha: 0.18)
+              : (selected ? tokens.accentFill : tokens.iconWellBg),
+          gradient: isClearDarkSelected
+              ? LinearGradient(
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                  colors: [
+                    const Color(0xFFFFFFFF).withValues(alpha: 0.24),
+                    const Color(0xFFFFFFFF).withValues(alpha: 0.12),
+                  ],
+                )
+              : null,
           borderRadius: BorderRadius.circular(12),
           border: Border.all(
-            color: selected ? tokens.accentBorder : tokens.iconWellRim,
-            width: selected ? 1.25 : 1.0,
+            color: isClearDarkSelected
+                ? const Color(0xFFFFFFFF).withValues(alpha: 0.38)
+                : (selected ? tokens.accentBorder : tokens.iconWellRim),
+            width: selected ? 1.35 : 1.0,
           ),
         ),
         child: Text(

@@ -271,8 +271,8 @@ class RpTokens {
       elevatedGlass = const Color(0xFF252421);
       iconWellBg = const Color(0xFF252421);
       iconWellRim = RpPalette.paper50.withValues(alpha: 0.09);
-      navBg = const Color(0xFF1C1B19).withValues(alpha: 0.94);
-      sheetBg = const Color(0xFF1C1B19).withValues(alpha: 0.97);
+      navBg = const Color(0xFF1C1B19);
+      sheetBg = const Color(0xFF1C1B19).withValues(alpha: 0.99);
       primaryInk = RpPalette.paper50;
       mutedInk = RpPalette.stone300;
       hairline = RpPalette.paper50.withValues(alpha: 0.09);
@@ -317,8 +317,8 @@ class RpTokens {
       elevatedGlass = const Color(0xFFE7E2D8);
       iconWellBg = const Color(0xFFE7E2D8);
       iconWellRim = RpPalette.graphite900.withValues(alpha: 0.14);
-      navBg = RpPalette.paper50.withValues(alpha: 0.95);
-      sheetBg = RpPalette.paper50.withValues(alpha: 0.98);
+      navBg = RpPalette.paper50;
+      sheetBg = RpPalette.paper50.withValues(alpha: 0.99);
       primaryInk = RpPalette.graphite950;
       mutedInk = RpPalette.graphite800;
       hairline = RpPalette.graphite900.withValues(alpha: 0.14);
@@ -342,8 +342,8 @@ class RpTokens {
       primaryCtaInk = const Color(0xFFFFFFFF);
       switch (accent) {
         case GlassAccentId.clearGlass:
-          accentFill = const Color(0xFFFFFFFF).withValues(alpha: 0.12);
-          accentBorder = const Color(0xFFFFFFFF).withValues(alpha: 0.34);
+          accentFill = const Color(0xFFFFFFFF).withValues(alpha: 0.14);
+          accentBorder = const Color(0xFFFFFFFF).withValues(alpha: 0.38);
           primaryCtaBase = const Color(0xFF171614).withValues(alpha: 0.86);
           primaryCtaTint = RpPalette.paper50.withValues(alpha: 0.13);
           primaryCtaRim = RpPalette.paper50.withValues(alpha: 0.42);
@@ -378,10 +378,14 @@ class RpTokens {
         case GlassAccentId.clearGlass:
           accentFill = const Color(0xFFFFFFFF).withValues(alpha: 0.78);
           accentBorder = RpPalette.graphite900.withValues(alpha: 0.26);
-          primaryCtaBase = RpPalette.graphite950.withValues(alpha: 0.88);
-          primaryCtaTint = Colors.transparent;
-          primaryCtaRim = const Color(0xFFFFFFFF).withValues(alpha: 0.30);
-          primaryCtaInk = const Color(0xFFFFFFFF);
+          primaryCtaBase =
+              const Color(0xFFFFFFFF).withValues(alpha: isGlass ? 0.78 : 1.0);
+          primaryCtaTint =
+              const Color(0xFFF3F1EC).withValues(alpha: isGlass ? 0.66 : 1.0);
+          primaryCtaRim = isGlass
+              ? const Color(0xFFFFFFFF).withValues(alpha: 0.95)
+              : const Color(0xFF1F1E1C).withValues(alpha: 0.18);
+          primaryCtaInk = const Color(0xFF141312);
         case GlassAccentId.coral:
           accentFill = RpPalette.coral500.withValues(alpha: 0.16);
           accentBorder = RpPalette.coral500.withValues(alpha: 0.74);

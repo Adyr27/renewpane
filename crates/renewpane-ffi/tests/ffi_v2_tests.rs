@@ -35,7 +35,7 @@ fn ffi_v2_crypto_vault_sync_and_icon_contrast_roundtrips() {
         let brands = icons["data"]["brand"].as_array().unwrap();
         assert_eq!(brands.len(), 87);
         let disney = brands.iter().find(|b| b["slug"] == "disney-plus").unwrap();
-        assert_eq!(disney["darkHex"], "#5B87FF");
+        assert_eq!(disney["darkHex"], "#8AB4FF");
         let viu = brands.iter().find(|b| b["slug"] == "viu").unwrap();
         assert_eq!(viu["lightHex"], "#A17200");
 

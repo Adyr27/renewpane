@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
 import 'package:renewpane/app.dart';
@@ -246,79 +247,94 @@ class _BrandContactSheet extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: tokens.scaffold,
-      body: AmbientBackdrop(
-        tokens: tokens,
-        child: SafeArea(
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(10, 10, 10, 10),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Text(
-                  title,
-                  textAlign: TextAlign.center,
-                  style: TextStyle(
-                    fontSize: 13,
-                    fontWeight: FontWeight.w700,
-                    color: tokens.primaryInk,
-                  ),
-                ),
-                const SizedBox(height: 8),
-                Expanded(
-                  child: GridView.builder(
-                    physics: const NeverScrollableScrollPhysics(),
-                    itemCount: slugs.length,
-                    gridDelegate:
-                        const SliverGridDelegateWithFixedCrossAxisCount(
-                      crossAxisCount: 9,
-                      crossAxisSpacing: 4,
-                      mainAxisSpacing: 4,
-                      childAspectRatio: 0.72,
+    final overlayStyle = SystemUiOverlayStyle(
+      statusBarColor: Colors.transparent,
+      statusBarIconBrightness:
+          tokens.isLight ? Brightness.dark : Brightness.light,
+      statusBarBrightness:
+          tokens.isLight ? Brightness.light : Brightness.dark,
+      systemNavigationBarColor: Colors.transparent,
+      systemNavigationBarIconBrightness:
+          tokens.isLight ? Brightness.dark : Brightness.light,
+      systemNavigationBarContrastEnforced: false,
+      systemStatusBarContrastEnforced: false,
+    );
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: overlayStyle,
+      child: Scaffold(
+        backgroundColor: tokens.scaffold,
+        body: AmbientBackdrop(
+          tokens: tokens,
+          child: SafeArea(
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(10, 10, 10, 10),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Text(
+                    title,
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w700,
+                      color: tokens.primaryInk,
                     ),
-                    itemBuilder: (ctx, i) {
-                      final slug = slugs[i];
-                      final shortLabel = slug
-                          .replaceAll('-postpaid', '')
-                          .replaceAll('-unlimited', '')
-                          .replaceAll('-premium', '')
-                          .replaceAll('-plus', '+')
-                          .replaceAll('openai-', '')
-                          .replaceAll('anthropic-', '');
-                      return GlassCard(
-                        tokens: tokens,
-                        showShadow: false,
-                        borderRadius: 8,
-                        padding: const EdgeInsets.symmetric(
-                            horizontal: 2, vertical: 3),
-                        child: Column(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            BrandIcon(
-                              slug: slug,
-                              tokens: tokens,
-                              size: 24,
-                            ),
-                            const SizedBox(height: 2),
-                            Text(
-                              shortLabel,
-                              maxLines: 1,
-                              overflow: TextOverflow.clip,
-                              textAlign: TextAlign.center,
-                              style: TextStyle(
-                                fontSize: 6.5,
-                                height: 1.0,
-                                color: tokens.mutedInk,
-                              ),
-                            ),
-                          ],
-                        ),
-                      );
-                    },
                   ),
-                ),
-              ],
+                  const SizedBox(height: 8),
+                  Expanded(
+                    child: GridView.builder(
+                      physics: const NeverScrollableScrollPhysics(),
+                      itemCount: slugs.length,
+                      gridDelegate:
+                          const SliverGridDelegateWithFixedCrossAxisCount(
+                        crossAxisCount: 9,
+                        crossAxisSpacing: 4,
+                        mainAxisSpacing: 4,
+                        childAspectRatio: 0.72,
+                      ),
+                      itemBuilder: (ctx, i) {
+                        final slug = slugs[i];
+                        final shortLabel = slug
+                            .replaceAll('-postpaid', '')
+                            .replaceAll('-unlimited', '')
+                            .replaceAll('-premium', '')
+                            .replaceAll('-plus', '+')
+                            .replaceAll('openai-', '')
+                            .replaceAll('anthropic-', '');
+                        return GlassCard(
+                          tokens: tokens,
+                          showShadow: false,
+                          borderRadius: 8,
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 2, vertical: 3),
+                          child: Column(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              BrandIcon(
+                                slug: slug,
+                                tokens: tokens,
+                                size: 24,
+                              ),
+                              const SizedBox(height: 2),
+                              Text(
+                                shortLabel,
+                                maxLines: 1,
+                                overflow: TextOverflow.clip,
+                                textAlign: TextAlign.center,
+                                style: TextStyle(
+                                  fontSize: 6.5,
+                                  height: 1.0,
+                                  color: tokens.mutedInk,
+                                ),
+                              ),
+                            ],
+                          ),
+                        );
+                      },
+                    ),
+                  ),
+                ],
+              ),
             ),
           ),
         ),

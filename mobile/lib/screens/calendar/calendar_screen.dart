@@ -34,7 +34,7 @@ class CalendarScreen extends StatelessWidget {
     final rows = (totalCells / 7).ceil();
 
     return ListView(
-      padding: const EdgeInsets.fromLTRB(12, 8, 12, 112),
+      padding: const EdgeInsets.fromLTRB(12, 8, 12, 136),
       children: [
         GlassCard(
           tokens: tokens,

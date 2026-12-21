@@ -9,44 +9,75 @@ use renewpane_core::sync::merge::merge_vault_snapshots;
 use renewpane_core::sync::payload::{
     build_vault_payload_from_repo, parse_auto_import, seal_vault_payload,
 };
-use serde::Deserialize;
+use serde::{Deserialize, Deserializer};
 use serde_json::{json, Value};
 use zeroize::Zeroizing;
 
 use crate::engine::with_engine;
 use crate::error::FfiError;
 
-#[derive(Debug, Deserialize)]
-struct ValidateKeyReq {
-    mnemonic: String,
+pub(crate) fn deserialize_zeroizing_string<'de, D>(
+    deserializer: D,
+) -> Result<Zeroizing<String>, D::Error>
+where
+    D: Deserializer<'de>,
+{
+    String::deserialize(deserializer).map(Zeroizing::new)
 }
 
-#[derive(Debug, Deserialize)]
+pub(crate) fn deserialize_zeroizing_string_default<'de, D>(
+    deserializer: D,
+) -> Result<Zeroizing<String>, D::Error>
+where
+    D: Deserializer<'de>,
+{
+    String::deserialize(deserializer).map(Zeroizing::new)
+}
+
+fn deserialize_opt_zeroizing_string<'de, D>(
+    deserializer: D,
+) -> Result<Option<Zeroizing<String>>, D::Error>
+where
+    D: Deserializer<'de>,
+{
+    Option::<String>::deserialize(deserializer).map(|opt| opt.map(Zeroizing::new))
+}
+
+#[derive(Deserialize)]
+struct ValidateKeyReq {
+    #[serde(deserialize_with = "deserialize_zeroizing_string")]
+    mnemonic: Zeroizing<String>,
+}
+
+#[derive(Deserialize)]
 struct VerifyWordCheck {
     index: usize,
-    word: String,
+    #[serde(deserialize_with = "deserialize_zeroizing_string")]
+    word: Zeroizing<String>,
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Deserialize)]
 struct VerifyWordsReq {
-    mnemonic: String,
+    #[serde(deserialize_with = "deserialize_zeroizing_string")]
+    mnemonic: Zeroizing<String>,
     checks: Vec<VerifyWordCheck>,
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
 struct ExportEncryptedReq {
-    mnemonic: String,
+    #[serde(deserialize_with = "deserialize_zeroizing_string")]
+    mnemonic: Zeroizing<String>,
     exported_at: String,
     today: String,
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
 struct ImportAutoReq {
     bytes_base64: String,
-    #[serde(default)]
-    mnemonic: Option<String>,
+    #[serde(default, deserialize_with = "deserialize_opt_zeroizing_string")]
+    mnemonic: Option<Zeroizing<String>>,
 }
 
 pub fn generate_key(_req_json: &str) -> Result<Value, FfiError> {
@@ -140,6 +171,7 @@ pub fn import_auto(req_json: &str) -> Result<Value, FfiError> {
     let mnemonic = match req
         .mnemonic
         .as_deref()
+        .map(String::as_str)
         .map(str::trim)
         .filter(|s| !s.is_empty())
     {
