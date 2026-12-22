@@ -18,7 +18,7 @@ void main() {
   test('real FFI ABI, catalog icons (87+40 with WCAG hex), currencies (160), and screenshot dashboard', () async {
     final abi = await engine.abiVersion();
     expect(abi['abi'], 1);
-    expect(abi['coreVersion'], '2.0.0');
+    expect(abi['coreVersion'], '2.0.1');
 
     final icons = await engine.getCatalogIcons();
     expect(icons.bySlug.length, 87 + 40);

@@ -12,7 +12,7 @@
 <p><strong>Never pay for a free trial you forgot. Private bill tracker for Windows and Android.</strong></p>
 
 <p>
-  <a href="https://github.com/Adyr27/renewpane/releases/latest"><img src="https://img.shields.io/badge/Download_v2.0.0-Windows_%26_Android-E2664B?style=flat-square" alt="Download v2.0.0 Windows and Android"></a>
+  <a href="https://github.com/Adyr27/renewpane/releases/latest"><img src="https://img.shields.io/badge/Download_v2.0.1-Windows_%26_Android-E2664B?style=flat-square" alt="Download v2.0.1 Windows and Android"></a>
   <img src="https://img.shields.io/badge/Zero_Tracking-Local--First-6E8A6A?style=flat-square" alt="Zero Tracking Local-First">
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-AGPLv3-6E8A6A?style=flat-square" alt="AGPLv3 License"></a>
 </p>
@@ -21,7 +21,7 @@
 
 ---
 
-Most bill trackers ask for your bank login, charge a monthly fee, or lock sync behind an account. **Renewpane v2.0.0** keeps every subscription, rent bill, utility, and free trial right on your own Windows PC and Android phone. It is free forever, open source under AGPLv3, and built with zero tracking or ads.
+Most bill trackers ask for your bank login, charge a monthly fee, or lock sync behind an account. **Renewpane v2.0.1** keeps every subscription, rent bill, utility, and free trial right on your own Windows PC and Android phone. It is free forever, open source under AGPLv3, and built with zero tracking or ads.
 
 ## What You Get
 
@@ -35,7 +35,7 @@ Most bill trackers ask for your bank login, charge a monthly fee, or lock sync b
 ## Screenshots
 
 <div align="center">
-  <p><img src=".github/media/showcase-android.webp" alt="Renewpane v2.0.0 on Android showing Calendar, Privacy Frost, and Payday Split" width="100%"></p>
+  <p><img src=".github/media/showcase-android.webp" alt="Renewpane v2.0.1 on Android showing Calendar, Privacy Frost, and Payday Split" width="100%"></p>
   <table>
     <tr>
       <td width="50%"><img src=".github/media/showcase-services.webp" alt="Pick from 87 services or add a custom bill in Renewpane" width="100%"></td>
@@ -43,12 +43,12 @@ Most bill trackers ask for your bank login, charge a monthly fee, or lock sync b
     </tr>
     <tr>
       <td width="50%"><img src=".github/media/showcase-custom.webp" alt="Custom bill and flexible repeat schedule editor" width="100%"></td>
-      <td width="50%"><img src=".github/media/showcase-appearance.webp" alt="Light and Dark Liquid Glass controls in Renewpane v2.0.0" width="100%"></td>
+      <td width="50%"><img src=".github/media/showcase-appearance.webp" alt="Light and Dark Liquid Glass controls in Renewpane v2.0.1" width="100%"></td>
     </tr>
   </table>
 </div>
 
-## Install Renewpane v2.0.0
+## Install Renewpane v2.0.1
 
 ### Windows (Windows 10 and 11, 64-bit)
 

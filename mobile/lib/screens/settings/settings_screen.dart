@@ -117,7 +117,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
     final tokens = ctrl.tokens;
     final s = ctrl.settings;
     final samplesPresent = ctrl.home?.samplesPresent ?? false;
-    final coreVersion = ctrl.initResult?.coreVersion ?? '2.0.0';
+    final coreVersion = ctrl.initResult?.coreVersion ?? '2.0.1';
 
     return ListView(
       key: const PageStorageKey('settings_list'),

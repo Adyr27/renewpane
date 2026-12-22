@@ -1,12 +1,12 @@
 # yaml-language-server: $schema=https://aka.ms/winget-manifest.installer.1.6.0.schema.json
 PackageIdentifier: Adyr27.Renewpane
-PackageVersion: 2.0.0
+PackageVersion: 2.0.1
 InstallerType: portable
 Commands:
   - renewpane
 Installers:
   - Architecture: x64
-    InstallerUrl: https://github.com/Adyr27/renewpane/releases/download/v2.0.0/Renewpane.exe
-    InstallerSha256: 4FE7BEAC63E558831630BAC907FD87B06F5B5AC5CE48EF3FE2A93BA74680719F
+    InstallerUrl: https://github.com/Adyr27/renewpane/releases/download/v2.0.1/Renewpane.exe
+    InstallerSha256: D5DCBDC66404DF13581E7046B1E02F317E8CBE97A3F84E4C0BD7CAFE609AE431
 ManifestType: installer
 ManifestVersion: 1.6.0

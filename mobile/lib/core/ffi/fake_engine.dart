@@ -33,7 +33,7 @@ class FakeEngine implements EngineApi {
 
   @override
   Future<Map<String, dynamic>> abiVersion() async =>
-      {'abi': 1, 'coreVersion': '2.0.0'};
+      {'abi': 1, 'coreVersion': '2.0.1'};
 
   @override
   Future<void> ackAlert({
@@ -226,7 +226,7 @@ class FakeEngine implements EngineApi {
       const InitResult(
           schemaVersion: 5,
           isFreshInstall: false,
-          coreVersion: '2.0.0',
+          coreVersion: '2.0.1',
           abi: 1);
 
   @override
@@ -235,7 +235,7 @@ class FakeEngine implements EngineApi {
       const InitResult(
           schemaVersion: 5,
           isFreshInstall: false,
-          coreVersion: '2.0.0',
+          coreVersion: '2.0.1',
           abi: 1);
 
   @override
@@ -326,7 +326,7 @@ class FakeEngine implements EngineApi {
   @override
   Future<UpdateCheckResult> parseUpdateLocation(String location) async =>
       const UpdateCheckResult(
-          status: 'up_to_date', latest: '2.0.0', releasePageUrl: null);
+          status: 'up_to_date', latest: '2.0.1', releasePageUrl: null);
 
   @override
   Future<String> planAlertsRaw(
