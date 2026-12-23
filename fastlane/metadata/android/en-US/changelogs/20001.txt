@@ -1,0 +1,5 @@
+- Added real GPU Liquid Glass refraction shader for Light and Dark modes.
+- Rebuilt performance with GPU icon atlases, cached tabs, and cached backdrops for smooth 60 FPS scrolling.
+- Redesigned the billing calendar with larger rounded-square cells and a live bill agenda underneath.
+- Added optional local-first end-to-end encrypted sync (24-word recovery key, Home Wi-Fi QR, vault files, folder/WebDAV).
+- Switched license to AGPLv3 with a dedicated FOSS F-Droid build flavor.

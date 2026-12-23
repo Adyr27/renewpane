@@ -1,0 +1,12 @@
+Renewpane keeps track of your recurring bills, subscriptions, and free trials privately on your own phone and PC. There are no accounts to create, no bank logins to hand over, no ads, and no tracking.
+
+What you can do:
+- See your upcoming bills on a clean monthly calendar with a live bill list right below it.
+- Catch free trials before they auto-charge and review subscriptions you might want to cancel.
+- Pick from 87 built-in services with clean vector logos, or add any custom bill in 160 currencies.
+- Check your monthly and yearly totals, 7-day radar, and payday split at a glance.
+- Switch between Light and Dark themes in Liquid Glass or Clean Matte, with 5 glass accents and 1-tap Privacy Frost to blur prices in public.
+- Sync between Android and Windows privately using optional end-to-end encryption (24-word recovery key, Argon2id, and XChaCha20-Poly1305) over Home Wi-Fi QR, encrypted vault files, a shared folder, or WebDAV.
+- Turn on Strict Offline Mode whenever you want to block all network access completely.
+
+Free and open source under AGPLv3.
