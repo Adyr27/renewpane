@@ -20,8 +20,8 @@ RepoType: git
 Repo: https://github.com/Adyr27/renewpane
 
 Builds:
-  - versionName: 2.0.1
-    versionCode: 20001
+  - versionName: 2.0.2
+    versionCode: 20002
     commit: d26599adb43365d7918e0b2f21e08930f1b14947
     subdir: mobile
     sudo:
@@ -70,5 +70,5 @@ Builds:
 AutoUpdateMode: Version
 UpdateCheckMode: Tags ^v[\d.]+$
 UpdateCheckData: mobile/pubspec.yaml|version:\s.+\+(\d+)|.|version:\s(.+)\+
-CurrentVersion: 2.0.1
-CurrentVersionCode: 20001
+CurrentVersion: 2.0.2
+CurrentVersionCode: 20002

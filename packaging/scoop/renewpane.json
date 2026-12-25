@@ -1,12 +1,12 @@
 {
-    "version": "2.0.1",
+    "version": "2.0.2",
     "description": "Private local-first subscription, bill, and free trial tracker with E2E sync.",
     "homepage": "https://renewpane.pages.dev",
     "license": "AGPL-3.0-or-later",
     "architecture": {
         "64bit": {
-            "url": "https://github.com/Adyr27/renewpane/releases/download/v2.0.1/Renewpane.exe",
-            "hash": "d5dcbdc66404df13581e7046b1e02f317e8cbe97a3f84e4c0bd7cafe609ae431"
+            "url": "https://github.com/Adyr27/renewpane/releases/download/v2.0.2/Renewpane.exe",
+            "hash": "8ce8a5ce2040a6507e0affd2886c5a8d9d0cb220f6d452fd961eefdebc74d368"
         }
     },
     "bin": "Renewpane.exe",

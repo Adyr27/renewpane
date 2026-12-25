@@ -12,7 +12,7 @@
 <p><strong>Never pay for a free trial you forgot. Private bill tracker for Windows and Android.</strong></p>
 
 <p>
-  <a href="https://github.com/Adyr27/renewpane/releases/latest"><img src="https://img.shields.io/badge/Download_v2.0.1-Windows_%26_Android-E2664B?style=flat-square" alt="Download v2.0.1 Windows and Android"></a>
+  <a href="https://github.com/Adyr27/renewpane/releases/latest"><img src="https://img.shields.io/badge/Download_v2.0.2-Windows_%26_Android-E2664B?style=flat-square" alt="Download v2.0.2 Windows and Android"></a>
   <img src="https://img.shields.io/badge/Zero_Tracking-Local--First-6E8A6A?style=flat-square" alt="Zero Tracking Local-First">
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-AGPLv3-6E8A6A?style=flat-square" alt="AGPLv3 License"></a>
 </p>
@@ -21,7 +21,7 @@
 
 ---
 
-Most bill trackers ask for your bank login, charge a monthly fee, or lock sync behind an account. **Renewpane v2.0.1** keeps every subscription, rent bill, utility, and free trial right on your own Windows PC and Android phone. It is free forever, open source under AGPLv3, and built with zero tracking or ads.
+Most bill trackers ask for your bank login, charge a monthly fee, or lock sync behind an account. **Renewpane v2.0.2** keeps every subscription, rent bill, utility, and free trial right on your own Windows PC and Android phone. It is free forever, open source under AGPLv3, and built with zero tracking or ads.
 
 ## What You Get
 
@@ -32,10 +32,16 @@ Most bill trackers ask for your bank login, charge a monthly fee, or lock sync b
 - **1-tap Privacy Frost:** Tap the eye button right beside **"This month"** to hide every price on screen when someone sits next to you.
 - **Free encrypted sync with zero accounts:** Create a 24-word recovery key, lock your backup file before it ever leaves your device, and sync between Windows and Android over Home Wi-Fi QR, a shared cloud folder (OneDrive, Google Drive, Dropbox, Syncthing), or your own WebDAV server.
 
+## What Changed in v2.0.2
+
+- **Smooth on budget Android phones:** Tested on an entry-level itel A100c (PowerVR Rogue GE8322, 3 GB RAM), v2.0.2 went from 18 FPS to 52-58 FPS with 87% less jank while keeping real GPU Liquid Glass turned on.
+- **Lighter GPU rendering:** A single-pass glass card shader and a baked calendar month grid cut extra draw calls without dropping the glass look.
+- **Small-screen and nav bar fixes:** Protected the main screen and Add Bill sheet from 3-button Android navigation bar overlap, fixed bill dates on narrow screens, and renamed the F-Droid/IzzyOnDroid build to `Renewpane-android-foss.apk`.
+
 ## Screenshots
 
 <div align="center">
-  <p><img src=".github/media/showcase-android.webp" alt="Renewpane v2.0.1 on Android showing Calendar, Privacy Frost, and Payday Split" width="100%"></p>
+  <p><img src=".github/media/showcase-android.webp" alt="Renewpane v2.0.2 on Android showing Calendar, Privacy Frost, and Payday Split" width="100%"></p>
   <table>
     <tr>
       <td width="50%"><img src=".github/media/showcase-services.webp" alt="Pick from 87 services or add a custom bill in Renewpane" width="100%"></td>
@@ -43,12 +49,12 @@ Most bill trackers ask for your bank login, charge a monthly fee, or lock sync b
     </tr>
     <tr>
       <td width="50%"><img src=".github/media/showcase-custom.webp" alt="Custom bill and flexible repeat schedule editor" width="100%"></td>
-      <td width="50%"><img src=".github/media/showcase-appearance.webp" alt="Light and Dark Liquid Glass controls in Renewpane v2.0.1" width="100%"></td>
+      <td width="50%"><img src=".github/media/showcase-appearance.webp" alt="Light and Dark Liquid Glass controls in Renewpane v2.0.2" width="100%"></td>
     </tr>
   </table>
 </div>
 
-## Install Renewpane v2.0.1
+## Install Renewpane v2.0.2
 
 ### Windows (Windows 10 and 11, 64-bit)
 

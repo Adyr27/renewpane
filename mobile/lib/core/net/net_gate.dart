@@ -88,7 +88,7 @@ class NetGate {
             ? await client.headUrl(url)
             : await client.getUrl(url);
         req.followRedirects = false;
-        req.headers.set(HttpHeaders.userAgentHeader, 'Renewpane-Android/2.0.1');
+        req.headers.set(HttpHeaders.userAgentHeader, 'Renewpane-Android/2.0.2');
         final resp = await req.close();
 
         final location = resp.headers.value(HttpHeaders.locationHeader);

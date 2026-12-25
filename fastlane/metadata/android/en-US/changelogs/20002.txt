@@ -1,0 +1,5 @@
+- Faster GPU Liquid Glass on budget phones (itel A100c, PowerVR Rogue GE8322, 3 GB RAM: 18 to 52-58 FPS, 87% less jank) with real glass effects kept on.
+- Single-pass glass card shader and a baked calendar month grid for smoother scrolling.
+- Fixed 3-button Android nav bar overlap on the main shell and Add Bill sheet.
+- Fixed bill date layout on narrow phone screens.
+- Renamed the F-Droid/IzzyOnDroid build to Renewpane-android-foss.apk.

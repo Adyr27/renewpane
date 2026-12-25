@@ -27,7 +27,7 @@ fn ffi_v2_crypto_vault_sync_and_icon_contrast_roundtrips() {
         );
         assert_eq!(init["ok"], true);
         assert_eq!(init["data"]["schemaVersion"], 5);
-        assert_eq!(init["data"]["coreVersion"], "2.0.1");
+        assert_eq!(init["data"]["coreVersion"], "2.0.2");
 
         // 1. catalog.icons exposes darkHex & lightHex metadata for all 87 brand icons
         let icons = call_json("catalog.icons", &json!({}));
