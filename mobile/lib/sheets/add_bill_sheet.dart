@@ -17,10 +17,26 @@ Future<bool?> showAddBillSheet(BuildContext context) async {
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
-      builder: (ctx) => const _AddBillBody(),
+      builder: (ctx) => const _AddBillKeyboardInsetWrapper(),
     );
   } finally {
     ctrl.exitModal();
+  }
+}
+
+/// Isolates per-frame `viewInsets.bottom` ticks during soft keyboard animations
+/// so `const _AddBillBody()`, `FrostedSurface`, and the 87-service list never
+/// rebuild while the keyboard slides in or out.
+class _AddBillKeyboardInsetWrapper extends StatelessWidget {
+  const _AddBillKeyboardInsetWrapper();
+
+  @override
+  Widget build(BuildContext context) {
+    final insetBottom = MediaQuery.viewInsetsOf(context).bottom;
+    return Padding(
+      padding: EdgeInsets.only(bottom: insetBottom),
+      child: const _AddBillBody(),
+    );
   }
 }
 
@@ -126,13 +142,12 @@ class _AddBillBodyState extends State<_AddBillBody> {
   Widget build(BuildContext context) {
     final ctrl = AppScope.of(context);
     final tokens = ctrl.tokens;
-    final maxHeight = MediaQuery.of(context).size.height * 0.86;
+    final maxHeight = MediaQuery.sizeOf(context).height * 0.86;
+    final bottomSafePad = MediaQuery.viewPaddingOf(context).bottom;
 
-    return Padding(
-      padding: EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom),
-      child: SizedBox(
-        height: maxHeight,
-        child: FrostedSurface(
+    return SizedBox(
+      height: maxHeight,
+      child: FrostedSurface(
           tokens: tokens,
           borderRadius: RpTokens.sheetRadius,
           padding: const EdgeInsets.fromLTRB(0, 12, 0, 16),
@@ -260,7 +275,7 @@ class _AddBillBodyState extends State<_AddBillBody> {
                             16,
                             0,
                             16,
-                            MediaQuery.paddingOf(context).bottom,
+                            bottomSafePad,
                           ),
                           itemCount: _services.length,
                           itemExtent: 86.0,
@@ -336,7 +351,6 @@ class _AddBillBodyState extends State<_AddBillBody> {
               ),
             ],
           ),
-        ),
       ),
     );
   }

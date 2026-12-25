@@ -4,6 +4,7 @@ import 'dart:typed_data';
 import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 import 'ambient_backdrop.dart';
+import 'glass_card_shader.dart';
 import 'rp_tokens.dart';
 import 'sheet_backdrop.dart';
 
@@ -237,13 +238,84 @@ class _GlassCardPainter extends CustomPainter {
   void paint(Canvas canvas, Size size) {
     if (size.isEmpty) return;
     final rect = Offset.zero & size;
+
+    // Fast single-pass GPU shader path for Liquid Glass cards (replaces 4-6
+    // drawRRect overdraw passes with ONE drawRect). Skipped when frozenScene is
+    // active (FrostedSurface modal live fallback), Clean Matte mode, or before
+    // shader warmup completes / in FLUTTER_TEST.
+    final scene = frozenScene;
+    if (tokens.isLiquidGlass && scene == null && GlassCardShader.isReady) {
+      ui.Image? backdropImg;
+      Offset uvOrigin = Offset.zero;
+      Size uvScale = Size.zero;
+      final sharedBackdrop = backdrop;
+      if (sharedBackdrop != null &&
+          contextBox != null &&
+          !sharedBackdrop.logicalSize.isEmpty) {
+        final box = contextBox!();
+        if (box != null && box.attached && box.hasSize) {
+          final origin = box.localToGlobal(Offset.zero);
+          final lw = sharedBackdrop.logicalSize.width;
+          final lh = sharedBackdrop.logicalSize.height;
+          backdropImg = sharedBackdrop.image;
+          uvOrigin = Offset(origin.dx / lw, origin.dy / lh);
+          uvScale = Size(size.width / lw, size.height / lh);
+        }
+      }
+
+      final Color fillTop;
+      final Color fillBottom;
+      if (backgroundColor != null) {
+        fillTop = backgroundColor!;
+        fillBottom = backgroundColor!;
+      } else {
+        fillTop = elevated
+            ? Color.alphaBlend(
+                tokens.isLight
+                    ? const Color(0xFFFFFFFF).withValues(alpha: 0.16)
+                    : const Color(0xFFFFFCF8).withValues(alpha: 0.06),
+                tokens.cardFillTop,
+              )
+            : tokens.cardFillTop;
+        fillBottom = tokens.cardFillBottom;
+      }
+
+      final strokeW = elevated ? 1.35 : 1.15;
+      final useSolidBorder = borderColor != null;
+      final bevel = (!useSolidBorder &&
+              tokens.innerHighlightTop.a > 0 &&
+              size.width > 8 &&
+              size.height > 8)
+          ? tokens.innerHighlightTop
+          : Colors.transparent;
+
+      GlassCardShader.drawCard(
+        canvas,
+        rect,
+        radius: borderRadius,
+        fillTop: fillTop,
+        fillBottom: fillBottom,
+        tint: tintColor ?? Colors.transparent,
+        rimTopLeft: borderColor ?? tokens.specularRimTopLeft,
+        rimBottomRight: tokens.specularRimBottomRight,
+        rimMidAlphaTL: tokens.isLight ? 0.24 : 0.07,
+        rimMidAlphaBR: tokens.isLight ? 0.06 : 0.04,
+        bevel: bevel,
+        strokeWidth: strokeW,
+        useSolidBorder: useSolidBorder,
+        backdropImage: backdropImg,
+        backdropUvOrigin: uvOrigin,
+        backdropUvScale: uvScale,
+      );
+      return;
+    }
+
     final rrect = RRect.fromRectAndRadius(rect, Radius.circular(borderRadius));
     final wKey = size.width.round();
     final hKey = size.height.round();
 
     // 1. Frozen live-scene blurred snapshot (modal sheets) OR Strategy B backdrop.
     //    Zero Float64List / ImageShader heap allocations per paint!
-    final scene = frozenScene;
     if (scene != null && !scene.isDisposed && contextBox != null) {
       _paintSampledImage(canvas, rect, rrect, scene.image, scene.logicalSize);
     } else if (backdrop != null && contextBox != null) {

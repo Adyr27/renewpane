@@ -14,6 +14,7 @@ import '../core/widget/home_widget_sync.dart';
 import '../icons/brand_icon.dart';
 import '../icons/ui_icons.dart';
 import '../screenshot/screenshot_mode.dart';
+import '../theme/glass_card_shader.dart';
 import '../theme/liquid_glass_shader.dart';
 import '../theme/rp_tokens.dart';
 import '../theme/sheet_backdrop.dart';
@@ -137,7 +138,10 @@ class AppController extends ChangeNotifier {
   }
 
   Future<void> boot() async {
-    await LiquidGlassShader.warmUp();
+    await Future.wait([
+      LiquidGlassShader.warmUp(),
+      GlassCardShader.warmUp(),
+    ]);
     final icons = await engine.getCatalogIcons();
     IconRegistry.install(icons);
     currencies = await engine.listCurrencies();
