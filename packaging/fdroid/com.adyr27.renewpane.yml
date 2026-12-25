@@ -27,7 +27,7 @@ Builds:
     sudo:
       - apt-get update
       - apt-get install -y build-essential clang pkg-config rustup
-    output: build/app/outputs/flutter-apk/app-fdroid-release.apk
+    output: build/app/outputs/flutter-apk/app-foss-release.apk
     srclibs:
       - flutter@3.47.3
     prebuild:
@@ -64,7 +64,7 @@ Builds:
       - cargo build --locked -p renewpane-ffi --target x86_64-linux-android --profile android --manifest-path ../Cargo.toml
       - mkdir -p android/app/src/main/jniLibs/x86_64
       - cp ../target/x86_64-linux-android/android/librenewpane_ffi.so android/app/src/main/jniLibs/x86_64/librenewpane_ffi.so
-      - flutter build apk --release --flavor fdroid --dart-define=DISTRIBUTION=fdroid --android-project-arg=fdroidUnsigned=true
+      - flutter build apk --release --flavor foss --dart-define=DISTRIBUTION=foss --android-project-arg=fossUnsigned=true
     ndk: r28c
 
 AutoUpdateMode: Version

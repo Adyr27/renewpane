@@ -4,6 +4,7 @@ import 'dart:typed_data';
 import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 import 'ambient_backdrop.dart';
+import 'glass_card_shader.dart';
 import 'rp_tokens.dart';
 import 'sheet_backdrop.dart';
 
@@ -237,13 +238,84 @@ class _GlassCardPainter extends CustomPainter {
   void paint(Canvas canvas, Size size) {
     if (size.isEmpty) return;
     final rect = Offset.zero & size;
+
+    // Fast single-pass GPU shader path for Liquid Glass cards (replaces 4-6
+    // drawRRect overdraw passes with ONE drawRect). Skipped when frozenScene is
+    // active (FrostedSurface modal live fallback), Clean Matte mode, or before
+    // shader warmup completes / in FLUTTER_TEST.
+    final scene = frozenScene;
+    if (tokens.isLiquidGlass && scene == null && GlassCardShader.isReady) {
+      ui.Image? backdropImg;
+      Offset uvOrigin = Offset.zero;
+      Size uvScale = Size.zero;
+      final sharedBackdrop = backdrop;
+      if (sharedBackdrop != null &&
+          contextBox != null &&
+          !sharedBackdrop.logicalSize.isEmpty) {
+        final box = contextBox!();
+        if (box != null && box.attached && box.hasSize) {
+          final origin = box.localToGlobal(Offset.zero);
+          final lw = sharedBackdrop.logicalSize.width;
+          final lh = sharedBackdrop.logicalSize.height;
+          backdropImg = sharedBackdrop.image;
+          uvOrigin = Offset(origin.dx / lw, origin.dy / lh);
+          uvScale = Size(size.width / lw, size.height / lh);
+        }
+      }
+
+      final Color fillTop;
+      final Color fillBottom;
+      if (backgroundColor != null) {
+        fillTop = backgroundColor!;
+        fillBottom = backgroundColor!;
+      } else {
+        fillTop = elevated
+            ? Color.alphaBlend(
+                tokens.isLight
+                    ? const Color(0xFFFFFFFF).withValues(alpha: 0.16)
+                    : const Color(0xFFFFFCF8).withValues(alpha: 0.06),
+                tokens.cardFillTop,
+              )
+            : tokens.cardFillTop;
+        fillBottom = tokens.cardFillBottom;
+      }
+
+      final strokeW = elevated ? 1.35 : 1.15;
+      final useSolidBorder = borderColor != null;
+      final bevel = (!useSolidBorder &&
+              tokens.innerHighlightTop.a > 0 &&
+              size.width > 8 &&
+              size.height > 8)
+          ? tokens.innerHighlightTop
+          : Colors.transparent;
+
+      GlassCardShader.drawCard(
+        canvas,
+        rect,
+        radius: borderRadius,
+        fillTop: fillTop,
+        fillBottom: fillBottom,
+        tint: tintColor ?? Colors.transparent,
+        rimTopLeft: borderColor ?? tokens.specularRimTopLeft,
+        rimBottomRight: tokens.specularRimBottomRight,
+        rimMidAlphaTL: tokens.isLight ? 0.24 : 0.07,
+        rimMidAlphaBR: tokens.isLight ? 0.06 : 0.04,
+        bevel: bevel,
+        strokeWidth: strokeW,
+        useSolidBorder: useSolidBorder,
+        backdropImage: backdropImg,
+        backdropUvOrigin: uvOrigin,
+        backdropUvScale: uvScale,
+      );
+      return;
+    }
+
     final rrect = RRect.fromRectAndRadius(rect, Radius.circular(borderRadius));
     final wKey = size.width.round();
     final hKey = size.height.round();
 
     // 1. Frozen live-scene blurred snapshot (modal sheets) OR Strategy B backdrop.
     //    Zero Float64List / ImageShader heap allocations per paint!
-    final scene = frozenScene;
     if (scene != null && !scene.isDisposed && contextBox != null) {
       _paintSampledImage(canvas, rect, rrect, scene.image, scene.logicalSize);
     } else if (backdrop != null && contextBox != null) {
@@ -420,6 +492,26 @@ class _FrostedSurfaceState extends State<FrostedSurface> {
   SheetBackdropSnapshot? _snapshot;
   bool _capturing = false;
 
+  ui.Image? _bakedChrome;
+  int? _bakedKey;
+  double _bakedShadowPad = 0.0;
+  bool _baking = false;
+  Offset? _lastBakeOrigin;
+  Animation<double>? _routeAnimation;
+  bool _didCheckRouteSettlement = false;
+
+  static final bool _isFlutterTest =
+      Platform.environment.containsKey('FLUTTER_TEST');
+  static final Paint _bakeBackdropPaint = Paint()
+    ..filterQuality = FilterQuality.low
+    ..isAntiAlias = false;
+  static final Float64List _bakeMatrixBuf = Float64List.fromList([
+    1.0, 0.0, 0.0, 0.0,
+    0.0, 1.0, 0.0, 0.0,
+    0.0, 0.0, 1.0, 0.0,
+    0.0, 0.0, 0.0, 1.0,
+  ]);
+
   bool get _wantsBlur =>
       widget.tokens.isLiquidGlass &&
       (widget.blurSigma ?? widget.tokens.sheetBlurSigma) > 0;
@@ -438,20 +530,68 @@ class _FrostedSurfaceState extends State<FrostedSurface> {
   }
 
   @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final nextAnim = ModalRoute.of(context)?.animation;
+    if (_routeAnimation != nextAnim) {
+      _routeAnimation?.removeStatusListener(_onRouteAnimStatus);
+      _routeAnimation = nextAnim;
+      _routeAnimation?.addStatusListener(_onRouteAnimStatus);
+    }
+  }
+
+  void _onRouteAnimStatus(AnimationStatus status) {
+    if (status == AnimationStatus.completed && mounted && !_didCheckRouteSettlement) {
+      _didCheckRouteSettlement = true;
+      final box = context.findRenderObject() as RenderBox?;
+      if (box != null && box.attached && box.hasSize) {
+        final origin = box.localToGlobal(Offset.zero);
+        final prev = _lastBakeOrigin;
+        if (prev != null && (origin - prev).distance > 2.0) {
+          _clearBakedChrome();
+          if (mounted) setState(() {});
+        }
+      }
+    }
+  }
+
+  void _disposeImageLater(ui.Image? img) {
+    if (img == null) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) => img.dispose());
+  }
+
+  void _disposeSnapshotLater(SheetBackdropSnapshot? snap) {
+    if (snap == null || snap.isDisposed) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) => snap.dispose());
+  }
+
+  @override
   void didUpdateWidget(covariant FrostedSurface oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (_wantsBlur && _snapshot == null && !_capturing) {
       _captureOnce();
     } else if (!_wantsBlur && _snapshot != null) {
-      _snapshot!.dispose();
+      final prev = _snapshot;
       _snapshot = null;
+      _disposeSnapshotLater(prev);
     }
+  }
+
+  void _clearBakedChrome() {
+    final prev = _bakedChrome;
+    _bakedChrome = null;
+    _bakedKey = null;
+    _disposeImageLater(prev);
   }
 
   @override
   void dispose() {
-    _snapshot?.dispose();
+    _routeAnimation?.removeStatusListener(_onRouteAnimStatus);
+    _routeAnimation = null;
+    _clearBakedChrome();
+    final prevSnap = _snapshot;
     _snapshot = null;
+    _disposeSnapshotLater(prevSnap);
     super.dispose();
   }
 
@@ -461,13 +601,13 @@ class _FrostedSurfaceState extends State<FrostedSurface> {
     final snap = await SheetBackdropCapture.captureBlurredScene(context);
     _capturing = false;
     if (!mounted) {
-      snap?.dispose();
+      _disposeSnapshotLater(snap);
       return;
     }
     if (snap != null) {
       final prev = _snapshot;
       setState(() => _snapshot = snap);
-      prev?.dispose();
+      _disposeSnapshotLater(prev);
     } else if (!retried) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted && _snapshot == null && _wantsBlur) {
@@ -477,12 +617,221 @@ class _FrostedSurfaceState extends State<FrostedSurface> {
     }
   }
 
+  int _computeBakeKey({
+    required Size size,
+    required double dpr,
+    required RpTokens tokens,
+    required Color bgColor,
+    required ui.Image? sceneImg,
+  }) {
+    return Object.hash(
+      size.width.round(),
+      size.height.round(),
+      (dpr * 100).round(),
+      tokens.isLight,
+      tokens.surfaceStyle,
+      tokens.accent,
+      bgColor.toARGB32(),
+      widget.borderColor?.toARGB32(),
+      widget.borderRadius,
+      widget.showShadow,
+      identityHashCode(sceneImg),
+    );
+  }
+
+  void _scheduleChromeBake({
+    required Size size,
+    required double dpr,
+    required int key,
+    required RpTokens tokens,
+    required Color bgColor,
+    required ui.Image? sceneImg,
+    required Size? sceneLogicalSize,
+  }) {
+    if (_isFlutterTest || _baking || _bakedKey == key || size.isEmpty) return;
+    if (_wantsBlur && sceneImg == null) return;
+    _baking = true;
+
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      if (!mounted) {
+        _baking = false;
+        return;
+      }
+      final box = context.findRenderObject() as RenderBox?;
+      Offset origin = Offset.zero;
+      if (box != null && box.attached && box.hasSize) {
+        origin = box.localToGlobal(Offset.zero);
+      }
+
+      try {
+        final shadowBlur = tokens.cardShadowBlur + 6;
+        final shadowOffsetY = tokens.cardShadowOffsetY;
+        final pad = widget.showShadow
+            ? (shadowBlur + shadowOffsetY.abs() + 2.0)
+            : 0.0;
+        final totalW = size.width + pad * 2;
+        final totalH = size.height + pad * 2;
+        final pw = (totalW * dpr).ceil().clamp(1, 4096);
+        final ph = (totalH * dpr).ceil().clamp(1, 4096);
+
+        final recorder = ui.PictureRecorder();
+        final canvas = Canvas(recorder);
+        canvas.scale(pw / totalW, ph / totalH);
+        canvas.translate(pad, pad);
+
+        final rect = Offset.zero & size;
+        final rrect =
+            RRect.fromRectAndRadius(rect, Radius.circular(widget.borderRadius));
+
+        // 1. Drop shadow baked once (rendered outside sheet bounds via negative Positioned)
+        if (widget.showShadow) {
+          final sigma = shadowBlur * 0.57735 + 0.5;
+          final shadowPaint = Paint()
+            ..color = tokens.cardShadowColor
+            ..maskFilter = MaskFilter.blur(BlurStyle.normal, sigma);
+          canvas.drawRRect(rrect.shift(Offset(0, shadowOffsetY)), shadowPaint);
+        }
+
+        // 2. Frozen blurred scene (or Strategy B backdrop) baked once
+        if (_wantsBlur &&
+            sceneImg != null &&
+            sceneLogicalSize != null &&
+            !sceneLogicalSize.isEmpty) {
+          final sx = sceneImg.width / sceneLogicalSize.width;
+          final sy = sceneImg.height / sceneLogicalSize.height;
+          _bakeMatrixBuf[0] = 1.0 / sx;
+          _bakeMatrixBuf[5] = 1.0 / sy;
+          _bakeMatrixBuf[12] = -origin.dx;
+          _bakeMatrixBuf[13] = -origin.dy;
+          _bakeBackdropPaint.shader = ui.ImageShader(
+            sceneImg,
+            TileMode.clamp,
+            TileMode.clamp,
+            _bakeMatrixBuf,
+          );
+          canvas.drawRRect(rrect, _bakeBackdropPaint);
+          _bakeBackdropPaint.shader = null;
+        }
+
+        // 3. sheetBg fill + Fresnel specular rim + inner bevel caustic
+        _GlassCardPainter(
+          tokens: tokens,
+          borderRadius: widget.borderRadius,
+          borderColor: widget.borderColor,
+          backgroundColor: bgColor,
+          elevated: true,
+        ).paint(canvas, size);
+
+        final picture = recorder.endRecording();
+        ui.Image? img;
+        try {
+          img = await picture.toImage(pw, ph);
+        } finally {
+          picture.dispose();
+        }
+
+        if (!mounted) {
+          _disposeImageLater(img);
+          return;
+        }
+        final prev = _bakedChrome;
+        setState(() {
+          _bakedChrome = img;
+          _bakedKey = key;
+          _bakedShadowPad = pad;
+          _lastBakeOrigin = origin;
+        });
+        if (prev != null && !identical(prev, img)) {
+          _disposeImageLater(prev);
+        }
+      } catch (_) {
+        // Keep live painter fallback if offscreen bake fails.
+      } finally {
+        _baking = false;
+      }
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
     final tokens = widget.tokens;
     final bgColor = widget.backgroundColor ?? tokens.sheetBg;
     final sharedBackdrop = SharedGlassBackdropScope.maybeOf(context);
+    final dpr = MediaQuery.devicePixelRatioOf(context);
+    final activeScene = (_wantsBlur && _snapshot != null && !_snapshot!.isDisposed)
+        ? _snapshot
+        : null;
+    final sceneImg = activeScene?.image ??
+        ((_wantsBlur && _snapshot == null) ? sharedBackdrop?.image : null);
+    final sceneLogicalSize = activeScene?.logicalSize ??
+        ((_wantsBlur && _snapshot == null)
+            ? sharedBackdrop?.logicalSize
+            : null);
 
+    if (_isFlutterTest) {
+      return _buildLiveFallback(tokens, bgColor, sharedBackdrop);
+    }
+
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final canBake = constraints.hasBoundedWidth &&
+            constraints.hasBoundedHeight &&
+            constraints.maxWidth > 0 &&
+            constraints.maxHeight > 0;
+        if (canBake) {
+          final size = Size(constraints.maxWidth, constraints.maxHeight);
+          final key = _computeBakeKey(
+            size: size,
+            dpr: dpr,
+            tokens: tokens,
+            bgColor: bgColor,
+            sceneImg: sceneImg,
+          );
+          if (_bakedChrome != null && _bakedKey == key) {
+            return Stack(
+              clipBehavior: Clip.none,
+              fit: StackFit.passthrough,
+              children: [
+                Positioned(
+                  left: -_bakedShadowPad,
+                  top: -_bakedShadowPad,
+                  right: -_bakedShadowPad,
+                  bottom: -_bakedShadowPad,
+                  child: IgnorePointer(
+                    child: RawImage(
+                      image: _bakedChrome,
+                      fit: BoxFit.fill,
+                      filterQuality: FilterQuality.none,
+                    ),
+                  ),
+                ),
+                Padding(
+                  padding: widget.padding,
+                  child: widget.child,
+                ),
+              ],
+            );
+          }
+          _scheduleChromeBake(
+            size: size,
+            dpr: dpr,
+            key: key,
+            tokens: tokens,
+            bgColor: bgColor,
+            sceneImg: sceneImg,
+            sceneLogicalSize: sceneLogicalSize,
+          );
+        }
+        return _buildLiveFallback(tokens, bgColor, sharedBackdrop);
+      },
+    );
+  }
+
+  Widget _buildLiveFallback(
+    RpTokens tokens,
+    Color bgColor,
+    SharedGlassBackdropData? sharedBackdrop,
+  ) {
     final inner = Stack(
       fit: StackFit.passthrough,
       children: [

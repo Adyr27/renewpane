@@ -16,20 +16,21 @@ uniform sampler2D u_texture_input;
 //   8..11: u_tint (low-alpha crystal tint RGBA)
 //   12   : u_blur_px (single-pass micro-frost radius in physical pixels)
 //   13   : u_refract_px (curved edge optical displacement in physical pixels)
-uniform vec4 u_bounds;
-uniform float u_radius;
-uniform float u_is_light;
-uniform vec4 u_tint;
-uniform float u_blur_px;
-uniform float u_refract_px;
+uniform highp vec4 u_bounds;
+uniform highp float u_radius;
+uniform mediump float u_is_light;
+uniform mediump vec4 u_tint;
+uniform mediump float u_blur_px;
+uniform highp float u_refract_px;
 
-out vec4 frag_color;
+out mediump vec4 frag_color;
 
-const vec2 kLightTL = vec2(-0.70710678, -0.70710678);
-const vec2 kLightBR = vec2( 0.70710678,  0.70710678);
+const mediump vec2 kLightTL = vec2(-0.70710678, -0.70710678);
+const mediump vec2 kLightBR = vec2( 0.70710678,  0.70710678);
 
+// Impeller binds u_texture_input with clamp-to-edge sampling, so no redundant clamp().
 vec2 toTexUv(vec2 px, vec2 invSize) {
-  return clamp(px * invSize, vec2(0.001), vec2(0.999));
+  return px * invSize;
 }
 
 // Single-pass exact analytical rounded-box SDF + outward unit normal (0 extra SDF calls!).
@@ -49,57 +50,59 @@ vec3 sdRoundedBoxAndNormal(vec2 p, vec2 b, float r) {
 }
 
 void main() {
-  vec2 fragPx = FlutterFragCoord().xy;
-  vec2 invSize = 1.0 / max(u_size, vec2(1.0));
+  highp vec2 fragPx = FlutterFragCoord().xy;
+  highp vec2 invSize = 1.0 / max(u_size, vec2(1.0));
 
   // Handle both full-surface backdrop textures (screen-space physical pixels)
   // and clip-cropped local backdrop textures (0..u_size local physical pixels).
-  bool isLocalCropped = (u_size.x < u_bounds.x + u_bounds.z - 2.0) ||
-                        (u_size.y < u_bounds.y + u_bounds.w - 2.0);
-  vec2 halfSize = isLocalCropped ? (u_size * 0.5) : (u_bounds.zw * 0.5);
-  vec2 rectCenter = isLocalCropped ? halfSize : (u_bounds.xy + halfSize);
+  bool isLocalCropped = any(lessThan(u_size, u_bounds.xy + u_bounds.zw - vec2(2.0)));
+  highp vec2 halfSize = isLocalCropped ? (u_size * 0.5) : (u_bounds.zw * 0.5);
+  highp vec2 rectCenter = isLocalCropped ? halfSize : (u_bounds.xy + halfSize);
 
-  float r = min(u_radius, min(halfSize.x, halfSize.y));
-  vec2 p = fragPx - rectCenter;
-  vec3 sdf = sdRoundedBoxAndNormal(p, halfSize, r);
-  float d = sdf.x;
-  vec2 n = sdf.yz;
+  highp float r = min(u_radius, min(halfSize.x, halfSize.y));
+  highp vec2 p = fragPx - rectCenter;
+  highp vec3 sdf = sdRoundedBoxAndNormal(p, halfSize, r);
+  highp float d = sdf.x;
+  mediump vec2 n = sdf.yz;
 
   // Smooth convex lens bezel profile: strongest optical bend at the rounded lip,
   // crystal clear across the flat central lens body.
-  float pxScale = max(u_refract_px / 14.0, 1.0);
-  float bezel = min(min(halfSize.x, halfSize.y) * 0.45, 22.0 * pxScale);
-  float rim = 1.0 - clamp(-d / max(bezel, 1.0), 0.0, 1.0);
-  float lens = rim * rim;
+  mediump float pxScale = max(u_refract_px / 14.0, 1.0);
+  mediump float bezel = min(min(halfSize.x, halfSize.y) * 0.45, 22.0 * pxScale);
+  mediump float rim = 1.0 - clamp(-d / max(bezel, 1.0), 0.0, 1.0);
+  mediump float lens = rim * rim;
 
   // True Snell optical displacement pulling backdrop pixels inward along curved rim.
-  vec2 refPx = fragPx - n * (lens * u_refract_px);
+  highp vec2 refPx = fragPx - n * (lens * u_refract_px);
 
-  // 4-tap hardware-bilinear Kawase diamond micro-frost (16-texel footprint in 4 taps!
-  // >42% fewer blur samples than 7-tap hex, smoother on Mali-G57 MP1 with zero ringing).
-  float kOff = max(u_blur_px, 0.0) * 0.70710678;
-  vec2 dA = vec2( kOff,  kOff);
-  vec2 dB = vec2(-kOff,  kOff);
-  vec3 col = (
-    texture(u_texture_input, toTexUv(refPx + dA, invSize)).rgb +
-    texture(u_texture_input, toTexUv(refPx - dA, invSize)).rgb +
-    texture(u_texture_input, toTexUv(refPx + dB, invSize)).rgb +
-    texture(u_texture_input, toTexUv(refPx - dB, invSize)).rgb
-  ) * 0.25;
+  // Smooth 5-tap center-weighted tent micro-frost (0.36 center + 4 tight diagonals
+  // at 0.45 * u_blur_px weighted 0.16 each) to frost scrolling text cleanly with
+  // ZERO 4-copy ghosting on PowerVR Rogue / Mali GPUs (2x FP16 color math rate).
+  mediump float kOff = max(u_blur_px, 0.0) * 0.45;
+  mediump vec2 dA = vec2( kOff,  kOff);
+  mediump vec2 dB = vec2(-kOff,  kOff);
+  mediump vec3 col =
+    texture(u_texture_input, toTexUv(refPx, invSize)).rgb * 0.36 +
+    (
+      texture(u_texture_input, toTexUv(refPx + dA, invSize)).rgb +
+      texture(u_texture_input, toTexUv(refPx - dA, invSize)).rgb +
+      texture(u_texture_input, toTexUv(refPx + dB, invSize)).rgb +
+      texture(u_texture_input, toTexUv(refPx - dB, invSize)).rgb
+    ) * 0.16;
 
-  // Delicate Apple iOS 26 chromatic dispersion glint ONLY along the curved lip
-  // (skips ~85% of pixels across the flat center of the glass pill!).
+  // Refined subtle optical dispersion glint ONLY along the curved lip
+  // (skips ~85% of pixels across the flat center; zero neon rainbow stripes).
   if (lens > 0.04) {
-    vec2 dispVec = n * (1.6 * lens * pxScale);
-    float cR = texture(u_texture_input, toTexUv(refPx + dispVec, invSize)).r;
-    float cB = texture(u_texture_input, toTexUv(refPx - dispVec, invSize)).b;
-    float chromMix = min(lens * 0.52, 0.52);
+    mediump vec2 dispVec = n * (0.65 * lens * pxScale);
+    mediump float cR = texture(u_texture_input, toTexUv(refPx + dispVec, invSize)).r;
+    mediump float cB = texture(u_texture_input, toTexUv(refPx - dispVec, invSize)).b;
+    mediump float chromMix = min(lens * 0.24, 0.24);
     col.r = mix(col.r, cR, chromMix);
     col.b = mix(col.b, cB, chromMix);
   }
 
   // Gentle optical saturation lift so colorful brand icons glow cleanly behind glass.
-  float luma = dot(col, vec3(0.2126, 0.7152, 0.0722));
+  mediump float luma = dot(col, vec3(0.2126, 0.7152, 0.0722));
   col = mix(vec3(luma), col, mix(1.12, 1.08, u_is_light));
 
   // Subtle light-mode crystal lift vs dark-mode obsidian clarity before tint.
@@ -114,23 +117,23 @@ void main() {
 
   // Razor-thin beveled outer specular rim + subtle inner edge caustic.
   // Fast quadratic falloff (x * x, zero transcendental pow() instructions!).
-  float edgeRim = smoothstep(2.2 * pxScale, 0.0, -d);
-  float innerCaustic = smoothstep(7.5 * pxScale, 0.6 * pxScale, -d) * (1.0 - edgeRim);
+  mediump float edgeRim = smoothstep(2.2 * pxScale, 0.0, -d);
+  mediump float innerCaustic = smoothstep(7.5 * pxScale, 0.6 * pxScale, -d) * (1.0 - edgeRim);
 
-  float tTL = max(dot(n, kLightTL), 0.0);
-  float tBR = max(dot(n, kLightBR), 0.0);
-  float specTL = tTL * tTL;
-  float specBR = tBR * tBR;
+  mediump float tTL = max(dot(n, kLightTL), 0.0);
+  mediump float tBR = max(dot(n, kLightBR), 0.0);
+  mediump float specTL = tTL * tTL;
+  mediump float specBR = tBR * tBR;
 
   if (u_is_light > 0.5) {
-    float hi = edgeRim * (0.30 + 0.65 * specTL + 0.24 * specBR) +
-               innerCaustic * (0.06 + 0.16 * specTL + 0.04 * specBR);
+    mediump float hi = edgeRim * (0.30 + 0.65 * specTL + 0.24 * specBR) +
+                       innerCaustic * (0.06 + 0.16 * specTL + 0.04 * specBR);
     col = mix(col, vec3(1.0), min(hi, 0.90));
-    float groundEdge = smoothstep(1.5 * pxScale, 0.0, -d) * (0.08 + 0.14 * specBR);
+    mediump float groundEdge = smoothstep(1.5 * pxScale, 0.0, -d) * (0.08 + 0.14 * specBR);
     col *= (1.0 - groundEdge);
   } else {
-    float hi = edgeRim * (0.14 + 0.58 * specTL + 0.22 * specBR) +
-               innerCaustic * (0.03 + 0.12 * specTL + 0.05 * specBR);
+    mediump float hi = edgeRim * (0.14 + 0.58 * specTL + 0.22 * specBR) +
+                       innerCaustic * (0.03 + 0.12 * specTL + 0.05 * specBR);
     col += vec3(0.98, 0.97, 0.95) * hi;
   }
 

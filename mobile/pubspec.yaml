@@ -40,6 +40,7 @@ flutter:
   uses-material-design: true
   shaders:
     - shaders/liquid_glass.frag
+    - shaders/glass_card.frag
 
   # To add assets to your application, add an assets section, like this:
   # assets:

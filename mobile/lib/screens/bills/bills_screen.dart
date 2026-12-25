@@ -310,7 +310,9 @@ class _BillRow extends StatelessWidget {
                 const SizedBox(height: 2),
                 sub.view.isTrial
                     ? FrostTrialText(
-                        sub.view.trialText ?? sub.view.nextDueText,
+                        _compactTrialSubtitle(
+                          sub.view.trialText ?? 'Due ${sub.view.nextDueText}',
+                        ),
                         tokens: tokens,
                         frost: frost,
                         amountText: sub.view.amountText,
@@ -319,7 +321,7 @@ class _BillRow extends StatelessWidget {
                         overflow: TextOverflow.ellipsis,
                       )
                     : Text(
-                        'Next due ${sub.view.nextDueText}, ${sub.view.cycleText}',
+                        'Due ${sub.view.nextDueText}',
                         style: Theme.of(context).textTheme.bodySmall,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
@@ -348,6 +350,22 @@ class _BillRow extends StatelessWidget {
         ],
       ),
     );
+  }
+
+  static final RegExp _endsInDaysRe = RegExp(r'^Ends in (\d+) days?');
+  static final RegExp _endedDaysAgoRe = RegExp(r'^Ended (\d+) days? ago');
+  static final RegExp _trailingCycleRe =
+      RegExp(r'\s+(?:a\s+(?:day|week|month|year)|every\s+\d+\s+\w+)$');
+
+  /// Shortens trial subtitles so the days left and post-trial price stay
+  /// visible on narrow 360 dp phones without ellipsis truncation.
+  static String _compactTrialSubtitle(String raw) {
+    var out = raw
+        .replaceFirstMapped(_endsInDaysRe, (m) => '${m[1]}d left')
+        .replaceFirstMapped(_endedDaysAgoRe, (m) => 'Ended ${m[1]}d ago')
+        .replaceFirst(', stops automatically', ', auto-stops');
+    out = out.replaceFirst(_trailingCycleRe, '');
+    return out;
   }
 }
 

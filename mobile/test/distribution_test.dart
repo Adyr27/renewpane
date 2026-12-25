@@ -6,8 +6,9 @@ import 'package:renewpane/core/update/update_checker.dart';
 
 void main() {
   test('distribution flags match compile-time define', () {
-    expect(kIsFdroidBuild, equals(kDistribution == 'fdroid'));
-    expect(kSelfUpdateEnabled, equals(!kIsFdroidBuild));
+    expect(kIsFossBuild, equals(kDistribution == 'foss' || kDistribution == 'fdroid'));
+    expect(kSelfUpdateEnabled, equals(!kIsFossBuild));
+    expect(kDistributionLabel, equals(kIsFossBuild ? 'FOSS' : 'GitHub'));
   });
 
   test('UpdateChecker respects strictOffline and distribution flag', () async {

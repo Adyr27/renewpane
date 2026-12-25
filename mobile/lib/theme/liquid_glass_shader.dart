@@ -76,8 +76,8 @@ class LiquidGlassShader {
 /// Real GPU-refracted Liquid Glass surface for compact floating chrome
 /// (Floating Nav Bar).
 /// - In Liquid Glass mode on Impeller: runs `liquid_glass.frag` in a SINGLE
-///   GPU pass via `ImageFilter.shader` (analytical Snell edge bend + 4-tap
-///   Kawase micro-frost + conditional chromatic dispersion + specular rim).
+///   GPU pass via `ImageFilter.shader` (analytical Snell edge bend + 5-tap
+///   center-weighted tent micro-frost + subtle chromatic dispersion + specular rim).
 /// - Caches `ui.ImageFilter` across builds when uniforms are unchanged and
 ///   measures bounds only when viewport/layout changes.
 /// - In Liquid Glass mode without Impeller shader support (e.g. `flutter_test`):

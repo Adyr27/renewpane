@@ -1,3 +1,6 @@
+import 'dart:io' show Platform;
+import 'dart:ui' as ui;
+import 'package:flutter/foundation.dart' show kDebugMode;
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import '../../core/ffi/dto.dart';
@@ -18,11 +21,123 @@ class CalendarScreen extends StatefulWidget {
 }
 
 class _CalendarScreenState extends State<CalendarScreen> {
+  static final bool _isFlutterTest =
+      Platform.environment.containsKey('FLUTTER_TEST');
+
   int? _selectedDay;
   int? _lastYear;
   int? _lastMonth;
   CalendarMonth? _cachedCal;
   List<({int day, CalendarItem item})> _cachedMonthBills = const [];
+
+  final GlobalKey _gridBoundaryKey =
+      GlobalKey(debugLabel: 'CalendarMonthGridBoundary');
+  ui.Image? _bakedGrid;
+  _CalendarGridBakeKey? _bakedGridKey;
+  _CalendarGridBakeKey? _targetGridKey;
+  double _targetDpr = 1.0;
+  int _atlasVersion = 0;
+  bool _bakeScheduled = false;
+  bool _capturing = false;
+  int _captureRetries = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    IconRegistry.addListener(_onAtlasReady);
+  }
+
+  @override
+  void dispose() {
+    IconRegistry.removeListener(_onAtlasReady);
+    _disposeImageLater(_bakedGrid);
+    _bakedGrid = null;
+    _bakedGridKey = null;
+    _targetGridKey = null;
+    super.dispose();
+  }
+
+  void _disposeImageLater(ui.Image? img) {
+    if (img == null) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) => img.dispose());
+  }
+
+  void _onAtlasReady() {
+    if (!mounted || _isFlutterTest) return;
+    final prev = _bakedGrid;
+    setState(() {
+      _atlasVersion++;
+      _bakedGrid = null;
+      _bakedGridKey = null;
+    });
+    _disposeImageLater(prev);
+  }
+
+  void _scheduleGridBake() {
+    if (_bakeScheduled || _capturing) return;
+    _bakeScheduled = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _bakeScheduled = false;
+      if (!mounted || _capturing) return;
+      final target = _targetGridKey;
+      if (target == null || _bakedGridKey == target) return;
+      final boundary = _gridBoundaryKey.currentContext?.findRenderObject()
+          as RenderRepaintBoundary?;
+      if (boundary == null || !boundary.attached || boundary.size.isEmpty) {
+        return;
+      }
+      if (kDebugMode && boundary.debugNeedsPaint) {
+        if (_captureRetries < 2) {
+          _captureRetries++;
+          _scheduleGridBake();
+        }
+        return;
+      }
+      _captureGrid(boundary, target, _targetDpr);
+    });
+  }
+
+  Future<void> _captureGrid(
+    RenderRepaintBoundary boundary,
+    _CalendarGridBakeKey key,
+    double dpr,
+  ) async {
+    _capturing = true;
+    var shouldReschedule = false;
+    ui.Image? img;
+    try {
+      img = await boundary.toImage(pixelRatio: dpr);
+      if (!mounted || img.width <= 0 || img.height <= 0) {
+        img.dispose();
+        return;
+      }
+      if (_targetGridKey != key) {
+        img.dispose();
+        shouldReschedule = true;
+        return;
+      }
+      final captured = img;
+      img = null;
+      final prev = _bakedGrid;
+      setState(() {
+        _bakedGrid = captured;
+        _bakedGridKey = key;
+      });
+      if (prev != null && !identical(prev, captured)) {
+        _disposeImageLater(prev);
+      }
+    } catch (_) {
+      img?.dispose();
+      if (_targetGridKey != key) {
+        shouldReschedule = true;
+      }
+    } finally {
+      _capturing = false;
+      if (mounted && shouldReschedule && _bakedGridKey != _targetGridKey) {
+        _scheduleGridBake();
+      }
+    }
+  }
 
   static String _monthFull(String title) {
     final trimmed = title.trim();
@@ -157,62 +272,107 @@ class _CalendarScreenState extends State<CalendarScreen> {
           ],
         ),
         const SizedBox(height: 6),
-        RepaintBoundary(
-          child: Builder(
-            builder: (context) {
-              // Compute cell width & icon size ONCE instead of 35 LayoutBuilders
-              // and avoid shrinkWrap GridView double-layout pass!
-              final availW = MediaQuery.sizeOf(context).width - 20.0;
-              final cellW = (availW - 24.0) / 7.0;
-              final cellH = cellW / 0.86;
-              final iconSize = cellW >= 46.0 ? 26.0 : 22.0;
-              return Column(
-                children: [
-                  for (int r = 0; r < rows; r++) ...[
-                    if (r > 0) const SizedBox(height: 4),
-                    SizedBox(
-                      height: cellH,
-                      child: Row(
-                        children: [
-                          for (int c = 0; c < 7; c++) ...[
-                            if (c > 0) const SizedBox(width: 4),
-                            Expanded(
-                              child: () {
-                                final index = r * 7 + c;
-                                final dayNum = index - cal.firstWeekday + 1;
-                                if (dayNum < 1 || dayNum > cal.daysInMonth) {
-                                  return const SizedBox.shrink();
-                                }
-                                final items =
-                                    cal.days[dayNum] ?? const <CalendarItem>[];
-                                final isToday =
-                                    isCurrentMonth && dayNum == todayDay;
-                                final isSelected = selectedDay == dayNum;
-                                return _DayCell(
-                                  tokens: tokens,
-                                  day: dayNum,
-                                  items: items,
-                                  isToday: isToday,
-                                  isSelected: isSelected,
-                                  iconSize: iconSize,
-                                  onTap: () {
-                                    setState(() {
-                                      _selectedDay =
-                                          (_selectedDay == dayNum) ? null : dayNum;
-                                    });
-                                  },
-                                );
-                              }(),
-                            ),
+        Builder(
+          builder: (context) {
+            // Compute cell width & icon size ONCE instead of 35 LayoutBuilders
+            // and avoid shrinkWrap GridView double-layout pass!
+            final availW = MediaQuery.sizeOf(context).width - 20.0;
+            final dpr = MediaQuery.devicePixelRatioOf(context);
+            final textScale = MediaQuery.textScalerOf(context).scale(1.0);
+            final cellW = (availW - 24.0) / 7.0;
+            final cellH = cellW / 0.86;
+            final iconSize = cellW >= 46.0 ? 26.0 : 22.0;
+
+            final gridKey = _CalendarGridBakeKey(
+              cal: cal,
+              selectedDay: selectedDay,
+              todayDay: todayDay,
+              isCurrentMonth: isCurrentMonth,
+              isLight: tokens.isLight,
+              isLiquidGlass: tokens.isLiquidGlass,
+              accent: tokens.accent,
+              availW: availW,
+              dpr: dpr,
+              textScale: textScale,
+              atlasVersion: _atlasVersion,
+            );
+
+            final ui.Image? activeBaked;
+            if (_isFlutterTest) {
+              activeBaked = null;
+            } else if (_bakedGrid != null && _bakedGridKey == gridKey) {
+              activeBaked = _bakedGrid;
+              _targetGridKey = gridKey;
+              _targetDpr = dpr;
+            } else {
+              activeBaked = null;
+              if (_targetGridKey != gridKey) {
+                _targetGridKey = gridKey;
+                _captureRetries = 0;
+              }
+              _targetDpr = dpr;
+              final stale = _bakedGrid;
+              if (stale != null) {
+                _bakedGrid = null;
+                _bakedGridKey = null;
+                _disposeImageLater(stale);
+              }
+              _scheduleGridBake();
+            }
+
+            return RepaintBoundary(
+              key: _gridBoundaryKey,
+              child: _BakedGridHost(
+                bakedImage: activeBaked,
+                child: Column(
+                  children: [
+                    for (int r = 0; r < rows; r++) ...[
+                      if (r > 0) const SizedBox(height: 4),
+                      SizedBox(
+                        height: cellH,
+                        child: Row(
+                          children: [
+                            for (int c = 0; c < 7; c++) ...[
+                              if (c > 0) const SizedBox(width: 4),
+                              Expanded(
+                                child: () {
+                                  final index = r * 7 + c;
+                                  final dayNum = index - cal.firstWeekday + 1;
+                                  if (dayNum < 1 || dayNum > cal.daysInMonth) {
+                                    return const SizedBox.shrink();
+                                  }
+                                  final items =
+                                      cal.days[dayNum] ?? const <CalendarItem>[];
+                                  final isToday =
+                                      isCurrentMonth && dayNum == todayDay;
+                                  final isSelected = selectedDay == dayNum;
+                                  return _DayCell(
+                                    tokens: tokens,
+                                    day: dayNum,
+                                    items: items,
+                                    isToday: isToday,
+                                    isSelected: isSelected,
+                                    iconSize: iconSize,
+                                    onTap: () {
+                                      setState(() {
+                                        _selectedDay = (_selectedDay == dayNum)
+                                            ? null
+                                            : dayNum;
+                                      });
+                                    },
+                                  );
+                                }(),
+                              ),
+                            ],
                           ],
-                        ],
+                        ),
                       ),
-                    ),
+                    ],
                   ],
-                ],
-              );
-            },
-          ),
+                ),
+              ),
+            );
+          },
         ),
         const SizedBox(height: 16),
         Padding(
@@ -286,6 +446,124 @@ class _CalendarScreenState extends State<CalendarScreen> {
           ],
       ],
     );
+  }
+}
+
+class _CalendarGridBakeKey {
+  const _CalendarGridBakeKey({
+    required this.cal,
+    required this.selectedDay,
+    required this.todayDay,
+    required this.isCurrentMonth,
+    required this.isLight,
+    required this.isLiquidGlass,
+    required this.accent,
+    required this.availW,
+    required this.dpr,
+    required this.textScale,
+    required this.atlasVersion,
+  });
+
+  final CalendarMonth cal;
+  final int? selectedDay;
+  final int todayDay;
+  final bool isCurrentMonth;
+  final bool isLight;
+  final bool isLiquidGlass;
+  final GlassAccentId accent;
+  final double availW;
+  final double dpr;
+  final double textScale;
+  final int atlasVersion;
+
+  @override
+  bool operator ==(Object other) {
+    if (identical(this, other)) return true;
+    return other is _CalendarGridBakeKey &&
+        identical(cal, other.cal) &&
+        selectedDay == other.selectedDay &&
+        todayDay == other.todayDay &&
+        isCurrentMonth == other.isCurrentMonth &&
+        isLight == other.isLight &&
+        isLiquidGlass == other.isLiquidGlass &&
+        accent == other.accent &&
+        availW == other.availW &&
+        dpr == other.dpr &&
+        textScale == other.textScale &&
+        atlasVersion == other.atlasVersion;
+  }
+
+  @override
+  int get hashCode => Object.hash(
+        identityHashCode(cal),
+        selectedDay,
+        todayDay,
+        isCurrentMonth,
+        isLight,
+        isLiquidGlass,
+        accent,
+        availW,
+        dpr,
+        textScale,
+        atlasVersion,
+      );
+}
+
+/// Hosts the live 31-cell calendar grid for layout, hit-testing, semantics,
+/// and `find.text(...)` compatibility while painting only a single baked GPU
+/// `ui.Image` quad during scrolling.
+class _BakedGridHost extends SingleChildRenderObjectWidget {
+  const _BakedGridHost({
+    required this.bakedImage,
+    required super.child,
+  });
+
+  final ui.Image? bakedImage;
+
+  @override
+  _RenderBakedGridHost createRenderObject(BuildContext context) {
+    return _RenderBakedGridHost(bakedImage: bakedImage);
+  }
+
+  @override
+  void updateRenderObject(
+    BuildContext context,
+    _RenderBakedGridHost renderObject,
+  ) {
+    renderObject.bakedImage = bakedImage;
+  }
+}
+
+class _RenderBakedGridHost extends RenderProxyBox {
+  _RenderBakedGridHost({ui.Image? bakedImage}) : _bakedImage = bakedImage;
+
+  ui.Image? _bakedImage;
+  static final Paint _bakePaint = Paint()
+    ..filterQuality = FilterQuality.none
+    ..isAntiAlias = false;
+
+  ui.Image? get bakedImage => _bakedImage;
+  set bakedImage(ui.Image? value) {
+    if (identical(_bakedImage, value)) return;
+    _bakedImage = value;
+    markNeedsPaint();
+  }
+
+  @override
+  void paint(PaintingContext context, Offset offset) {
+    final img = _bakedImage;
+    if (img == null) {
+      super.paint(context, offset);
+      return;
+    }
+    final dst = offset & size;
+    final src = Rect.fromLTWH(
+      0,
+      0,
+      img.width.toDouble(),
+      img.height.toDouble(),
+    );
+    context.canvas.drawImageRect(img, src, dst, _bakePaint);
   }
 }
 

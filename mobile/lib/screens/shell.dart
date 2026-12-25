@@ -31,6 +31,7 @@ class AppShell extends StatefulWidget {
 
 class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
   bool _checkedLaunchAction = false;
+  int? _lastShellVisualKey;
 
   late final Widget _homeTab = RepaintBoundary(
     child: HomeScreen(onAddPressed: _openAddBillSheet),
@@ -116,6 +117,144 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
     }
 
     final bottomInset = MediaQuery.of(context).padding.bottom;
+    final hasThreeButtonNav = bottomInset > 24;
+    final mediaSize = MediaQuery.sizeOf(context);
+    final dpr = MediaQuery.devicePixelRatioOf(context);
+    final shellVisualKey = Object.hash(
+      tokens.isLight,
+      tokens.surfaceStyle,
+      tokens.accent,
+      mediaSize.width.round(),
+      mediaSize.height.round(),
+      (dpr * 100).round(),
+    );
+    if (_lastShellVisualKey != null && _lastShellVisualKey != shellVisualKey) {
+      SheetBackdropCapture.clearFrozenShell();
+      SheetBackdropCapture.clearPrimed();
+    }
+    _lastShellVisualKey = shellVisualKey;
+
+    final liveShell = RepaintBoundary(
+      key: SheetBackdropCapture.rootKey,
+      child: AmbientBackdrop(
+        tokens: tokens,
+        child: ValueListenableBuilder<int>(
+          valueListenable: ctrl.tabNotifier,
+          builder: (context, tab, _) {
+            return Stack(
+              children: [
+                SafeArea(
+                  bottom: false,
+                  child: Column(
+                    children: [
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(16, 10, 16, 6),
+                        child: Row(
+                          children: [
+                            EclipseFoldLogo(
+                                tokens: tokens, size: 28, micro: true),
+                            const SizedBox(width: 10),
+                            Expanded(
+                              child: Text(
+                                _titles[tab],
+                                style: Theme.of(context).textTheme.titleLarge,
+                              ),
+                            ),
+                            if (tab != 3 &&
+                                !ctrl.settings.onboardingStep.isActive)
+                              _HeaderAddButton(
+                                tokens: tokens,
+                                onPressed: _openAddBillSheet,
+                              ),
+                          ],
+                        ),
+                      ),
+                      // All 4 tabs aggressively cached in IndexedStack + TickerMode
+                      // + stable RepaintBoundary instances -> 0ms instant tab switching!
+                      Expanded(
+                        child: IndexedStack(
+                          index: tab,
+                          children: [
+                            TickerMode(
+                              enabled: tab == 0,
+                              child: _homeTab,
+                            ),
+                            TickerMode(
+                              enabled: tab == 1,
+                              child: _calendarTab,
+                            ),
+                            TickerMode(
+                              enabled: tab == 2,
+                              child: _billsTab,
+                            ),
+                            TickerMode(
+                              enabled: tab == 3,
+                              child: _settingsTab,
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                // Bottom safe-area scrim strictly below _FloatingNavBar so scrolling
+                // cards fade cleanly before 3-button Android nav icons without dimming
+                // the glass nav pill itself.
+                if (!ctrl.settings.onboardingStep.isActive)
+                  Positioned(
+                    left: 0,
+                    right: 0,
+                    bottom: 0,
+                    height: hasThreeButtonNav
+                        ? bottomInset + 16
+                        : 18 + bottomInset,
+                    child: IgnorePointer(
+                      child: DecoratedBox(
+                        decoration: BoxDecoration(
+                          gradient: LinearGradient(
+                            begin: Alignment.topCenter,
+                            end: Alignment.bottomCenter,
+                            stops: hasThreeButtonNav
+                                ? const [0.0, 0.24, 1.0]
+                                : const [0.0, 1.0],
+                            colors: hasThreeButtonNav
+                                ? [
+                                    tokens.scaffold.withValues(alpha: 0.0),
+                                    tokens.scaffold,
+                                    tokens.scaffold,
+                                  ]
+                                : [
+                                    tokens.scaffold.withValues(alpha: 0.0),
+                                    tokens.scaffold.withValues(alpha: 0.52),
+                                  ],
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                if (!ctrl.settings.onboardingStep.isActive)
+                  Positioned(
+                    left: 16,
+                    right: 16,
+                    bottom: 14 + bottomInset,
+                    child: ValueListenableBuilder<int>(
+                      valueListenable: ctrl.modalDepthNotifier,
+                      builder: (context, modalDepth, _) {
+                        return _FloatingNavBar(
+                          tokens: tokens,
+                          currentIndex: tab,
+                          onSelect: ctrl.setTab,
+                          paused: modalDepth > 0,
+                        );
+                      },
+                    ),
+                  ),
+              ],
+            );
+          },
+        ),
+      ),
+    );
 
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: overlayStyle,
@@ -123,118 +262,34 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
         backgroundColor: tokens.scaffold,
         body: Stack(
           children: [
-            RepaintBoundary(
-              key: SheetBackdropCapture.rootKey,
-              child: AmbientBackdrop(
-                tokens: tokens,
-                child: ValueListenableBuilder<int>(
-                  valueListenable: ctrl.tabNotifier,
-                  builder: (context, tab, _) {
+            ValueListenableBuilder<int>(
+              valueListenable: ctrl.modalDepthNotifier,
+              child: liveShell,
+              builder: (context, modalDepth, child) {
+                return ValueListenableBuilder<ui.Image?>(
+                  valueListenable: SheetBackdropCapture.frozenShellNotifier,
+                  builder: (context, frozenShell, _) {
+                    final showFrozen = modalDepth > 0 && frozenShell != null;
                     return Stack(
+                      fit: StackFit.expand,
                       children: [
-                        SafeArea(
-                          bottom: false,
-                          child: Column(
-                            children: [
-                              Padding(
-                                padding:
-                                    const EdgeInsets.fromLTRB(16, 10, 16, 6),
-                                child: Row(
-                                  children: [
-                                    EclipseFoldLogo(
-                                        tokens: tokens, size: 28, micro: true),
-                                    const SizedBox(width: 10),
-                                    Expanded(
-                                      child: Text(
-                                        _titles[tab],
-                                        style: Theme.of(context)
-                                            .textTheme
-                                            .titleLarge,
-                                      ),
-                                    ),
-                                    if (tab != 3 &&
-                                        !ctrl.settings.onboardingStep.isActive)
-                                      _HeaderAddButton(
-                                        tokens: tokens,
-                                        onPressed: _openAddBillSheet,
-                                      ),
-                                  ],
-                                ),
-                              ),
-                              // All 4 tabs aggressively cached in IndexedStack + TickerMode
-                              // + stable RepaintBoundary instances -> 0ms instant tab switching!
-                              Expanded(
-                                child: IndexedStack(
-                                  index: tab,
-                                  children: [
-                                    TickerMode(
-                                      enabled: tab == 0,
-                                      child: _homeTab,
-                                    ),
-                                    TickerMode(
-                                      enabled: tab == 1,
-                                      child: _calendarTab,
-                                    ),
-                                    TickerMode(
-                                      enabled: tab == 2,
-                                      child: _billsTab,
-                                    ),
-                                    TickerMode(
-                                      enabled: tab == 3,
-                                      child: _settingsTab,
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            ],
-                          ),
+                        Offstage(
+                          offstage: showFrozen,
+                          child: child,
                         ),
-                        // Subtle non-obscuring safe-area fade ONLY below the bottom of the nav pill
-                        // so scrolling bills & brand icons glide directly behind _FloatingNavBar
-                        // and visibly refract through liquid_glass.frag!
-                        if (!ctrl.settings.onboardingStep.isActive)
-                          Positioned(
-                            left: 0,
-                            right: 0,
-                            bottom: 0,
-                            height: 18 + bottomInset,
-                            child: IgnorePointer(
-                              child: DecoratedBox(
-                                decoration: BoxDecoration(
-                                  gradient: LinearGradient(
-                                    begin: Alignment.topCenter,
-                                    end: Alignment.bottomCenter,
-                                    colors: [
-                                      tokens.scaffold.withValues(alpha: 0.0),
-                                      tokens.scaffold.withValues(alpha: 0.52),
-                                    ],
-                                  ),
-                                ),
-                              ),
-                            ),
-                          ),
-                        if (!ctrl.settings.onboardingStep.isActive)
-                          Positioned(
-                            left: 16,
-                            right: 16,
-                            bottom: 14 + bottomInset,
-                            child: ValueListenableBuilder<int>(
-                              valueListenable: ctrl.modalDepthNotifier,
-                              builder: (context, modalDepth, _) {
-                                return _FloatingNavBar(
-                                  tokens: tokens,
-                                  currentIndex: tab,
-                                  onSelect: ctrl.setTab,
-                                  paused: modalDepth > 0,
-                                );
-                              },
+                        if (showFrozen)
+                          IgnorePointer(
+                            child: RawImage(
+                              image: frozenShell,
+                              fit: BoxFit.fill,
+                              filterQuality: FilterQuality.none,
                             ),
                           ),
                       ],
                     );
                   },
-                ),
-              ),
+                );
+              },
             ),
             if (ctrl.settings.onboardingStep.isActive) const OnboardingFlow(),
             if (ctrl.showNotifPrePrompt) NotifPrePromptSheet(tokens: tokens),
@@ -482,12 +537,20 @@ class _LiveFpsHudState extends State<_LiveFpsHud> {
   final Queue<double> _frameMs = Queue<double>();
   double _avgMs = 0.0;
   double _fps = 60.0;
+  double _displayRefreshRate = 60.0;
   DateTime _lastUiUpdate = DateTime.fromMillisecondsSinceEpoch(0);
 
   @override
   void initState() {
     super.initState();
     SchedulerBinding.instance.addTimingsCallback(_onTimings);
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final rate = View.of(context).display.refreshRate;
+    _displayRefreshRate = (rate.isFinite && rate >= 30.0) ? rate : 60.0;
   }
 
   @override
@@ -511,14 +574,17 @@ class _LiveFpsHudState extends State<_LiveFpsHud> {
     _lastUiUpdate = now;
 
     if (_frameMs.isEmpty) return;
+    final targetHz = _displayRefreshRate >= 30.0 ? _displayRefreshRate : 60.0;
+    final budgetMs = 1000.0 / targetHz;
     double sum = 0.0;
     int vsyncSlots = 0;
     for (final ms in _frameMs) {
       sum += ms;
-      vsyncSlots += math.max(1, (ms / 16.667).ceil());
+      vsyncSlots += math.max(1, (ms / budgetMs).ceil());
     }
     final avg = sum / _frameMs.length;
-    final fps = (60.0 * _frameMs.length / math.max(1, vsyncSlots)).clamp(1.0, 60.0);
+    final fps =
+        (targetHz * _frameMs.length / math.max(1, vsyncSlots)).clamp(1.0, targetHz);
     setState(() {
       _avgMs = avg;
       _fps = fps;

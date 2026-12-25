@@ -41,10 +41,10 @@ android {
             buildConfigField("boolean", "UPDATES_ENABLED", "true")
             buildConfigField("String", "DISTRIBUTION_CHANNEL", "\"github\"")
         }
-        create("fdroid") {
+        create("foss") {
             dimension = "distribution"
             buildConfigField("boolean", "UPDATES_ENABLED", "false")
-            buildConfigField("String", "DISTRIBUTION_CHANNEL", "\"fdroid\"")
+            buildConfigField("String", "DISTRIBUTION_CHANNEL", "\"foss\"")
         }
     }
 
@@ -72,11 +72,11 @@ android {
 
 gradle.taskGraph.whenReady {
     val isRelease = allTasks.any {
-        it.name.contains("Release") && !it.name.equals("verifyFdroidPurity", ignoreCase = true)
+        it.name.contains("Release") && !it.name.equals("verifyFossPurity", ignoreCase = true)
     }
-    val allowUnsignedFdroid = project.hasProperty("fdroidUnsigned")
+    val allowUnsignedFoss = project.hasProperty("fossUnsigned") || project.hasProperty("fdroidUnsigned")
     if (isRelease &&
-        !allowUnsignedFdroid &&
+        !allowUnsignedFoss &&
         (!rootProject.file("key.properties").exists() ||
             System.getenv("RENEWPANE_STORE_PASSWORD").isNullOrEmpty() ||
             System.getenv("RENEWPANE_KEY_PASSWORD").isNullOrEmpty())
@@ -105,10 +105,10 @@ dependencies {
     implementation("com.google.zxing:core:3.5.3")
 }
 
-// Automated F-Droid purity check — fails build if any proprietary Google binary sneaks in!
-tasks.register("verifyFdroidPurity") {
+// Automated FOSS purity check — fails build if any proprietary Google binary sneaks in!
+tasks.register("verifyFossPurity") {
     doLast {
-        val cfg = configurations.getByName("fdroidReleaseRuntimeClasspath")
+        val cfg = configurations.getByName("fossReleaseRuntimeClasspath")
         val forbidden = listOf("com.google.android.gms", "com.google.mlkit", "com.google.firebase", "play-services")
         val allIds = cfg.incoming.resolutionResult.allComponents
             .mapNotNull { (it.id as? org.gradle.api.artifacts.component.ModuleComponentIdentifier) }
@@ -119,9 +119,9 @@ tasks.register("verifyFdroidPurity") {
             forbidden.any { id.contains(it, ignoreCase = true) }
         }
         if (hits.isNotEmpty()) {
-            throw GradleException("F-Droid purity violation! Proprietary artifacts found: $hits")
+            throw GradleException("FOSS purity violation! Proprietary artifacts found: $hits")
         }
-        println("F-Droid purity check PASSED: 0 proprietary artifacts among ${allIds.size} resolved modules in fdroidReleaseRuntimeClasspath.")
+        println("FOSS purity check PASSED: 0 proprietary artifacts among ${allIds.size} resolved modules in fossReleaseRuntimeClasspath.")
     }
 }
 

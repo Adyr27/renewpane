@@ -32,8 +32,8 @@ if (-not (Test-Path $keyProps) -or -not $env:RENEWPANE_STORE_PASSWORD -or -not $
 
 Push-Location "$PSScriptRoot\.."
 try {
-  & .\android\gradlew.bat -p android :app:verifyFdroidPurity
-  if ($LASTEXITCODE -ne 0) { throw "verifyFdroidPurity failed with $LASTEXITCODE" }
+  & .\android\gradlew.bat -p android :app:verifyFossPurity
+  if ($LASTEXITCODE -ne 0) { throw "verifyFossPurity failed with $LASTEXITCODE" }
 
   $dist = Join-Path $PSScriptRoot '..\dist'
   New-Item -ItemType Directory -Force $dist | Out-Null
@@ -43,10 +43,10 @@ try {
   Copy-Item 'build\app\outputs\flutter-apk\app-github-release.apk' (Join-Path $dist 'Renewpane-android.apk') -Force
   Write-Host "Built $dist\Renewpane-android.apk"
 
-  & $flutter build apk --release --flavor fdroid --dart-define=DISTRIBUTION=fdroid
-  if ($LASTEXITCODE -ne 0) { throw "flutter build apk (fdroid) failed with $LASTEXITCODE" }
-  Copy-Item 'build\app\outputs\flutter-apk\app-fdroid-release.apk' (Join-Path $dist 'Renewpane-android-fdroid.apk') -Force
-  Write-Host "Built $dist\Renewpane-android-fdroid.apk"
+  & $flutter build apk --release --flavor foss --dart-define=DISTRIBUTION=foss
+  if ($LASTEXITCODE -ne 0) { throw "flutter build apk (foss) failed with $LASTEXITCODE" }
+  Copy-Item 'build\app\outputs\flutter-apk\app-foss-release.apk' (Join-Path $dist 'Renewpane-android-foss.apk') -Force
+  Write-Host "Built $dist\Renewpane-android-foss.apk"
 } finally {
   Pop-Location
 }
