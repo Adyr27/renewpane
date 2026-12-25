@@ -54,19 +54,21 @@ class MainActivity : FlutterActivity() {
             window.isNavigationBarContrastEnforced = false
         }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-            val am = getSystemService(Context.ACTIVITY_SERVICE) as? ActivityManager
-            if (am?.isLowRamDevice == true) {
-                val currentDisplay = display
-                val currentMode = currentDisplay?.mode
-                if (currentDisplay != null && currentMode != null) {
-                    val preferred60 = currentDisplay.supportedModes.firstOrNull { mode ->
-                        mode.physicalWidth == currentMode.physicalWidth &&
-                            mode.physicalHeight == currentMode.physicalHeight &&
-                            mode.refreshRate in 58.0f..62.0f
-                    }
-                    if (preferred60 != null) {
-                        window.attributes = window.attributes.apply {
-                            preferredDisplayModeId = preferred60.modeId
+            runCatching {
+                val am = getSystemService(Context.ACTIVITY_SERVICE) as? ActivityManager
+                if (am?.isLowRamDevice == true) {
+                    val currentDisplay = display
+                    val currentMode = currentDisplay?.mode
+                    if (currentDisplay != null && currentMode != null) {
+                        val preferred60 = currentDisplay.supportedModes?.firstOrNull { mode ->
+                            mode.physicalWidth == currentMode.physicalWidth &&
+                                mode.physicalHeight == currentMode.physicalHeight &&
+                                mode.refreshRate in 58.0f..62.0f
+                        }
+                        if (preferred60 != null) {
+                            window.attributes = window.attributes.apply {
+                                preferredDisplayModeId = preferred60.modeId
+                            }
                         }
                     }
                 }

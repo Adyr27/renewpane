@@ -548,11 +548,21 @@ class _FrostedSurfaceState extends State<FrostedSurface> {
         final origin = box.localToGlobal(Offset.zero);
         final prev = _lastBakeOrigin;
         if (prev != null && (origin - prev).distance > 2.0) {
-          _clearBakedChrome(deferred: true);
+          _clearBakedChrome();
           if (mounted) setState(() {});
         }
       }
     }
+  }
+
+  void _disposeImageLater(ui.Image? img) {
+    if (img == null) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) => img.dispose());
+  }
+
+  void _disposeSnapshotLater(SheetBackdropSnapshot? snap) {
+    if (snap == null || snap.isDisposed) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) => snap.dispose());
   }
 
   @override
@@ -561,30 +571,27 @@ class _FrostedSurfaceState extends State<FrostedSurface> {
     if (_wantsBlur && _snapshot == null && !_capturing) {
       _captureOnce();
     } else if (!_wantsBlur && _snapshot != null) {
-      _snapshot!.dispose();
+      final prev = _snapshot;
       _snapshot = null;
+      _disposeSnapshotLater(prev);
     }
   }
 
-  void _clearBakedChrome({required bool deferred}) {
+  void _clearBakedChrome() {
     final prev = _bakedChrome;
     _bakedChrome = null;
     _bakedKey = null;
-    if (prev == null) return;
-    if (deferred) {
-      WidgetsBinding.instance.addPostFrameCallback((_) => prev.dispose());
-    } else {
-      prev.dispose();
-    }
+    _disposeImageLater(prev);
   }
 
   @override
   void dispose() {
     _routeAnimation?.removeStatusListener(_onRouteAnimStatus);
     _routeAnimation = null;
-    _clearBakedChrome(deferred: false);
-    _snapshot?.dispose();
+    _clearBakedChrome();
+    final prevSnap = _snapshot;
     _snapshot = null;
+    _disposeSnapshotLater(prevSnap);
     super.dispose();
   }
 
@@ -594,13 +601,13 @@ class _FrostedSurfaceState extends State<FrostedSurface> {
     final snap = await SheetBackdropCapture.captureBlurredScene(context);
     _capturing = false;
     if (!mounted) {
-      snap?.dispose();
+      _disposeSnapshotLater(snap);
       return;
     }
     if (snap != null) {
       final prev = _snapshot;
       setState(() => _snapshot = snap);
-      prev?.dispose();
+      _disposeSnapshotLater(prev);
     } else if (!retried) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted && _snapshot == null && _wantsBlur) {
@@ -724,7 +731,7 @@ class _FrostedSurfaceState extends State<FrostedSurface> {
         }
 
         if (!mounted) {
-          img.dispose();
+          _disposeImageLater(img);
           return;
         }
         final prev = _bakedChrome;
@@ -735,7 +742,7 @@ class _FrostedSurfaceState extends State<FrostedSurface> {
           _lastBakeOrigin = origin;
         });
         if (prev != null && !identical(prev, img)) {
-          WidgetsBinding.instance.addPostFrameCallback((_) => prev.dispose());
+          _disposeImageLater(prev);
         }
       } catch (_) {
         // Keep live painter fallback if offscreen bake fails.

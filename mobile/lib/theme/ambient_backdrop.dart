@@ -136,11 +136,13 @@ class AmbientBackdrop extends StatefulWidget {
     final (w, h) = _targetDims(size);
     final future = _renderBlurredTexture(size, w, h, tokens).then((img) {
       _inFlight.remove(key);
-      if (_textureCache.length >= _maxCachedTextures &&
+      while (_textureCache.length >= _maxCachedTextures &&
           !_textureCache.containsKey(key)) {
         // Evict oldest unused entry only if viewport size changed repeatedly.
-        final firstKey = _textureCache.keys.first;
-        _textureCache.remove(firstKey)?.dispose();
+        final evicted = _textureCache.remove(_textureCache.keys.first);
+        if (evicted != null) {
+          WidgetsBinding.instance.addPostFrameCallback((_) => evicted.dispose());
+        }
       }
       _textureCache[key] = img;
       return img;
@@ -253,12 +255,62 @@ class AmbientBackdrop extends StatefulWidget {
 
 class _AmbientBackdropState extends State<AmbientBackdrop> {
   ui.Image? _blurredImage;
+  String? _blurredKey;
   ui.Image? _fullResImage;
-  String? _activeKey;
-  String? _activeFullResKey;
+  String? _fullResKey;
+  String? _loadingBlurredKey;
+  String? _loadingFullResKey;
   String? _prewarmedForAccentKey;
 
   GlassRenderStrategy get _strategy => widget.strategy ?? kActiveGlassStrategy;
+
+  void _disposeImageLater(ui.Image? img) {
+    if (img == null) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) => img.dispose());
+  }
+
+  void _swapBlurredImage(String? key, ui.Image? clone) {
+    final prev = _blurredImage;
+    _blurredImage = clone;
+    _blurredKey = clone != null ? key : null;
+    if (prev != null && !identical(prev, clone)) {
+      _disposeImageLater(prev);
+    }
+  }
+
+  void _swapFullResImage(String? key, ui.Image? clone) {
+    final prev = _fullResImage;
+    _fullResImage = clone;
+    _fullResKey = clone != null ? key : null;
+    if (prev != null && !identical(prev, clone)) {
+      _disposeImageLater(prev);
+    }
+  }
+
+  @override
+  void didUpdateWidget(covariant AmbientBackdrop oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (!widget.tokens.isLiquidGlass && oldWidget.tokens.isLiquidGlass) {
+      _loadingBlurredKey = null;
+      _loadingFullResKey = null;
+      _prewarmedForAccentKey = null;
+      _swapBlurredImage(null, null);
+      _swapFullResImage(null, null);
+    } else if (_strategy != GlassRenderStrategy.strategyB &&
+        _blurredImage != null) {
+      _loadingBlurredKey = null;
+      _swapBlurredImage(null, null);
+    }
+  }
+
+  @override
+  void dispose() {
+    _loadingBlurredKey = null;
+    _loadingFullResKey = null;
+    _swapBlurredImage(null, null);
+    _swapFullResImage(null, null);
+    super.dispose();
+  }
 
   void _ensureBlurredImage(Size size) {
     if (Platform.environment.containsKey('FLUTTER_TEST')) return;
@@ -272,27 +324,33 @@ class _AmbientBackdropState extends State<AmbientBackdrop> {
     final key = AmbientBackdrop._cacheKey(size, tokens.isLight, tokens.accent);
     final cached = AmbientBackdrop.getCachedTexture(size, tokens);
     if (cached != null) {
-      if (_blurredImage != cached || _activeKey != key) {
-        setState(() {
-          _blurredImage = cached;
-          _activeKey = key;
-        });
+      if (_blurredKey != key || _blurredImage == null) {
+        setState(() => _swapBlurredImage(key, cached.clone()));
       }
       return;
     }
 
-    if (_activeKey == key) return;
-    _activeKey = key;
+    if (_loadingBlurredKey == key) return;
+    _loadingBlurredKey = key;
 
     AmbientBackdrop.ensureTexture(size, tokens).then((img) {
-      if (!mounted || img == null) return;
+      if (_loadingBlurredKey == key) _loadingBlurredKey = null;
+      if (!mounted ||
+          !widget.tokens.isLiquidGlass ||
+          _strategy != GlassRenderStrategy.strategyB ||
+          img == null) {
+        return;
+      }
       final currentKey = AmbientBackdrop._cacheKey(
         size,
         widget.tokens.isLight,
         widget.tokens.accent,
       );
-      if (currentKey == key && _blurredImage != img) {
-        setState(() => _blurredImage = img);
+      if (currentKey != key) return;
+      final live = AmbientBackdrop._textureCache[key];
+      if (live == null) return;
+      if (_blurredKey != key || _blurredImage == null) {
+        setState(() => _swapBlurredImage(key, live.clone()));
       }
     });
   }
@@ -306,29 +364,30 @@ class _AmbientBackdropState extends State<AmbientBackdrop> {
         AmbientBackdrop._fullResKey(size, dpr, tokens.isLight, tokens.accent);
     final cached = AmbientBackdrop.getCachedFullResTexture(size, dpr, tokens);
     if (cached != null) {
-      if (_fullResImage != cached || _activeFullResKey != key) {
-        setState(() {
-          _fullResImage = cached;
-          _activeFullResKey = key;
-        });
+      if (_fullResKey != key || _fullResImage == null) {
+        setState(() => _swapFullResImage(key, cached.clone()));
       }
       _scheduleOppositePrewarm(size, dpr, tokens);
       return;
     }
 
-    if (_activeFullResKey == key) return;
-    _activeFullResKey = key;
+    if (_loadingFullResKey == key) return;
+    _loadingFullResKey = key;
 
     AmbientBackdrop.ensureFullResTexture(size, dpr, tokens).then((img) {
-      if (!mounted || img == null) return;
+      if (_loadingFullResKey == key) _loadingFullResKey = null;
+      if (!mounted || !widget.tokens.isLiquidGlass || img == null) return;
       final currentKey = AmbientBackdrop._fullResKey(
         size,
         dpr,
         widget.tokens.isLight,
         widget.tokens.accent,
       );
-      if (currentKey == key && _fullResImage != img) {
-        setState(() => _fullResImage = img);
+      if (currentKey != key) return;
+      final live = AmbientBackdrop._fullResCache[key];
+      if (live == null) return;
+      if (_fullResKey != key || _fullResImage == null) {
+        setState(() => _swapFullResImage(key, live.clone()));
       }
       _scheduleOppositePrewarm(size, dpr, widget.tokens);
     });
@@ -343,7 +402,11 @@ class _AmbientBackdropState extends State<AmbientBackdrop> {
     // after 250ms idle (other accents bake lazily on demand).
     unawaited(() async {
       await Future<void>.delayed(const Duration(milliseconds: 250));
-      if (!mounted) return;
+      if (!mounted ||
+          widget.tokens.accent != tokens.accent ||
+          !widget.tokens.isLiquidGlass) {
+        return;
+      }
       final oppositeMode =
           tokens.isLight ? RpThemeMode.dark : RpThemeMode.light;
       final oppositeTokens = RpTokens.resolveAppearance(
@@ -352,7 +415,11 @@ class _AmbientBackdropState extends State<AmbientBackdrop> {
         tokens.accent,
       );
       await AmbientBackdrop.ensureFullResTexture(size, dpr, oppositeTokens);
-      if (!mounted) return;
+      if (!mounted ||
+          widget.tokens.accent != tokens.accent ||
+          !widget.tokens.isLiquidGlass) {
+        return;
+      }
       if (_strategy == GlassRenderStrategy.strategyB) {
         await AmbientBackdrop.ensureTexture(size, oppositeTokens);
       }
@@ -375,19 +442,34 @@ class _AmbientBackdropState extends State<AmbientBackdrop> {
           constraints.maxWidth.isFinite ? constraints.maxWidth : 412,
           constraints.maxHeight.isFinite ? constraints.maxHeight : 915,
         );
-        // Synchronous cache hits give 0ms instant textures on theme/accent switch.
-        final cached = _strategy == GlassRenderStrategy.strategyB
+        // Synchronous cache hits clone into state-owned handles for 0ms instant
+        // switching without exposing evictable cache handles to rendering.
+        final blurredKey = _strategy == GlassRenderStrategy.strategyB
+            ? AmbientBackdrop._cacheKey(size, tokens.isLight, tokens.accent)
+            : null;
+        final cached = _strategy == GlassRenderStrategy.strategyB && !isTest
             ? AmbientBackdrop.getCachedTexture(size, tokens)
             : null;
-        final activeImg = cached ?? _blurredImage;
+        if (cached != null &&
+            (_blurredKey != blurredKey || _blurredImage == null)) {
+          _swapBlurredImage(blurredKey, cached.clone());
+        }
+        final activeImg = (_strategy == GlassRenderStrategy.strategyB &&
+                _blurredKey == blurredKey)
+            ? _blurredImage
+            : null;
 
+        final activeFullKey =
+            AmbientBackdrop._fullResKey(size, dpr, tokens.isLight, tokens.accent);
         final cachedFull = isTest
             ? null
             : AmbientBackdrop.getCachedFullResTexture(size, dpr, tokens);
-        final activeFullKey =
-            AmbientBackdrop._fullResKey(size, dpr, tokens.isLight, tokens.accent);
-        final activeFullImg = cachedFull ??
-            (_activeFullResKey == activeFullKey ? _fullResImage : null);
+        if (cachedFull != null &&
+            (_fullResKey != activeFullKey || _fullResImage == null)) {
+          _swapFullResImage(activeFullKey, cachedFull.clone());
+        }
+        final activeFullImg =
+            _fullResKey == activeFullKey ? _fullResImage : null;
 
         if (!isTest) {
           if (_strategy == GlassRenderStrategy.strategyB && cached == null) {
