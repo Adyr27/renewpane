@@ -150,7 +150,7 @@ class _AddBillBodyState extends State<_AddBillBody> {
       child: FrostedSurface(
           tokens: tokens,
           borderRadius: RpTokens.sheetRadius,
-          padding: const EdgeInsets.fromLTRB(0, 12, 0, 16),
+          padding: EdgeInsets.fromLTRB(0, 12, 0, 16 + bottomSafePad),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [

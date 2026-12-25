@@ -206,7 +206,7 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
                     right: 0,
                     bottom: 0,
                     height: hasThreeButtonNav
-                        ? bottomInset + 14
+                        ? bottomInset + 16
                         : 18 + bottomInset,
                     child: IgnorePointer(
                       child: DecoratedBox(
@@ -214,12 +214,19 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
                           gradient: LinearGradient(
                             begin: Alignment.topCenter,
                             end: Alignment.bottomCenter,
-                            colors: [
-                              tokens.scaffold.withValues(alpha: 0.0),
-                              tokens.scaffold.withValues(
-                                alpha: hasThreeButtonNav ? 0.88 : 0.52,
-                              ),
-                            ],
+                            stops: hasThreeButtonNav
+                                ? const [0.0, 0.24, 1.0]
+                                : const [0.0, 1.0],
+                            colors: hasThreeButtonNav
+                                ? [
+                                    tokens.scaffold.withValues(alpha: 0.0),
+                                    tokens.scaffold,
+                                    tokens.scaffold,
+                                  ]
+                                : [
+                                    tokens.scaffold.withValues(alpha: 0.0),
+                                    tokens.scaffold.withValues(alpha: 0.52),
+                                  ],
                           ),
                         ),
                       ),
