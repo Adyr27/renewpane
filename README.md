@@ -66,7 +66,7 @@ Most bill trackers ask for your bank login, charge a monthly fee, or lock sync b
 
 - **GitHub Releases:** Download **`Renewpane-android.apk`** from the [Latest Release](https://github.com/Adyr27/renewpane/releases/latest) and open it on your phone. If prompted, allow installs from your browser or file manager. Add the **4x2 home screen widget** to see your next bills without opening the app.
 - **Obtainium:** Point Obtainium at `https://github.com/Adyr27/renewpane` to track and install signed releases straight from GitHub.
-- **IzzyOnDroid / F-Droid** *(recipe in `packaging/fdroid/com.adyr27.renewpane.yml`)*: Install the pure-FOSS **`Renewpane-android-fdroid.apk`** build. It contains zero proprietary Google libraries and disables GitHub update checks so your store handles updates.
+- **IzzyOnDroid / F-Droid** *(recipe in `packaging/fdroid/com.adyr27.renewpane.yml`)*: Install the pure-FOSS **`Renewpane-android-foss.apk`** build. It contains zero proprietary Google libraries and disables GitHub update checks so your store handles updates.
 
 Turn on **Offline Mode** in **Settings > Backup & Privacy** to block every internet connection, including updates, Wi-Fi/WebDAV sync, plan prices, and exchange rates.
 
@@ -83,7 +83,7 @@ Verify downloaded files in PowerShell:
 ```powershell
 Get-FileHash .\Renewpane.exe -Algorithm SHA256
 Get-FileHash .\Renewpane-android.apk -Algorithm SHA256
-Get-FileHash .\Renewpane-android-fdroid.apk -Algorithm SHA256
+Get-FileHash .\Renewpane-android-foss.apk -Algorithm SHA256
 ```
 
 Build and test Windows from source (Rust 1.88+):
@@ -102,7 +102,7 @@ Build and test Android from source (Rust + Android NDK + Flutter):
 powershell -File mobile\tool\build_rust_android.ps1 -Mode release
 cd mobile
 flutter test --concurrency=1
-.\android\gradlew.bat -p android :app:verifyFdroidPurity
+.\android\gradlew.bat -p android :app:verifyFossPurity
 powershell -File tool\build_release_apk.ps1
 ```
 

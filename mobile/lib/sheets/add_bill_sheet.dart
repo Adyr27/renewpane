@@ -256,7 +256,12 @@ class _AddBillBodyState extends State<_AddBillBody> {
                     ? const Center(child: CircularProgressIndicator())
                     : RepaintBoundary(
                         child: ListView.builder(
-                          padding: const EdgeInsets.symmetric(horizontal: 16),
+                          padding: EdgeInsets.fromLTRB(
+                            16,
+                            0,
+                            16,
+                            MediaQuery.paddingOf(context).bottom,
+                          ),
                           itemCount: _services.length,
                           itemExtent: 86.0,
                           scrollCacheExtent: const ScrollCacheExtent.pixels(600.0),

@@ -16,6 +16,7 @@ import '../icons/ui_icons.dart';
 import '../screenshot/screenshot_mode.dart';
 import '../theme/liquid_glass_shader.dart';
 import '../theme/rp_tokens.dart';
+import '../theme/sheet_backdrop.dart';
 
 class AppController extends ChangeNotifier {
   AppController({
@@ -94,9 +95,23 @@ class AppController extends ChangeNotifier {
   int get tabIndex => tabNotifier.value;
   set tabIndex(int value) => tabNotifier.value = value;
 
-  void enterModal() => modalDepthNotifier.value = modalDepthNotifier.value + 1;
-  void exitModal() =>
-      modalDepthNotifier.value = (modalDepthNotifier.value - 1).clamp(0, 99);
+  void enterModal() {
+    modalDepthNotifier.value = modalDepthNotifier.value + 1;
+    if (modalDepthNotifier.value == 1) {
+      unawaited(SheetBackdropCapture.captureForModal(
+        shouldKeepFrozen: () => !_disposed && modalDepthNotifier.value > 0,
+      ));
+    }
+  }
+
+  void exitModal() {
+    final next = (modalDepthNotifier.value - 1).clamp(0, 99);
+    modalDepthNotifier.value = next;
+    if (next == 0) {
+      SheetBackdropCapture.clearFrozenShell();
+      SheetBackdropCapture.clearPrimed();
+    }
+  }
   String _activeFixture = 'rich';
   bool _disposed = false;
 
@@ -268,12 +283,16 @@ class AppController extends ChangeNotifier {
         settings.glassAccent,
         systemBrightness: systemBrightness,
       );
+      SheetBackdropCapture.clearFrozenShell();
+      SheetBackdropCapture.clearPrimed();
       _safeNotify();
     }
   }
 
   Future<void> updateSettings(Map<String, dynamic> patch) async {
     final prevLight = tokens.isLight;
+    final prevSurface = tokens.surfaceStyle;
+    final prevAccent = tokens.accent;
     final prevFrost = settings.privacyFrost;
     final isVisualOnly = patch.isNotEmpty &&
         patch.keys.every(_visualOnlySettingKeys.contains);
@@ -285,6 +304,13 @@ class AppController extends ChangeNotifier {
       settings.glassAccent,
       systemBrightness: systemBrightness,
     );
+
+    if (prevLight != tokens.isLight ||
+        prevSurface != tokens.surfaceStyle ||
+        prevAccent != tokens.accent) {
+      SheetBackdropCapture.clearFrozenShell();
+      SheetBackdropCapture.clearPrimed();
+    }
 
     if (isVisualOnly) {
       // Pure visual change (Light/Dark, Surface, Accent, Text size, Privacy Frost):
