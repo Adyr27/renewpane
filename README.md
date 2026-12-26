@@ -13,6 +13,7 @@
 
 <p>
   <a href="https://github.com/Adyr27/renewpane/releases/latest"><img src="https://img.shields.io/badge/Download_v2.0.2-Windows_%26_Android-E2664B?style=flat-square" alt="Download v2.0.2 Windows and Android"></a>
+  <a href="https://renewpane.pages.dev"><img src="https://img.shields.io/badge/Website-renewpane.pages.dev-2B2B2B?style=flat-square" alt="Renewpane Website"></a>
   <img src="https://img.shields.io/badge/Zero_Tracking-Local--First-6E8A6A?style=flat-square" alt="Zero Tracking Local-First">
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-AGPLv3-6E8A6A?style=flat-square" alt="AGPLv3 License"></a>
 </p>
@@ -22,6 +23,14 @@
 ---
 
 Most bill trackers ask for your bank login, charge a monthly fee, or lock sync behind an account. **Renewpane v2.0.2** keeps every subscription, rent bill, utility, and free trial right on your own Windows PC and Android phone. It is free forever, open source under AGPLv3, and built with zero tracking or ads.
+
+| | Renewpane | Typical Paid Trackers |
+|---|---|---|
+| **Price** | Free forever (AGPLv3) | $5 to $12/month |
+| **Bank login required** | Never | Usually required |
+| **Cloud account** | None (100% local-first) | Required |
+| **PC + Phone sync** | Free encrypted Wi-Fi QR, folder, or WebDAV | Paid tier only |
+| **Offline mode** | Built-in Strict Offline Mode | Limited or none |
 
 ## What You Get
 
@@ -36,7 +45,7 @@ Most bill trackers ask for your bank login, charge a monthly fee, or lock sync b
 
 - **Smooth on budget Android phones:** Tested on an entry-level itel A100c (PowerVR Rogue GE8322, 3 GB RAM), v2.0.2 went from 18 FPS to 52-58 FPS with 87% less jank while keeping real GPU Liquid Glass turned on.
 - **Lighter GPU rendering:** A single-pass glass card shader and a baked calendar month grid cut extra draw calls without dropping the glass look.
-- **Small-screen and nav bar fixes:** Protected the main screen and Add Bill sheet from 3-button Android navigation bar overlap, fixed bill dates on narrow screens, and renamed the F-Droid/IzzyOnDroid build to `Renewpane-android-foss.apk`.
+- **Small-screen and nav bar fixes:** Protected the main screen and Add Bill sheet from 3-button Android navigation bar overlap, fixed bill dates on narrow screens, and shipped a clean `Renewpane-android-foss.apk` build with zero Google Play Services.
 
 ## Screenshots
 
@@ -72,7 +81,7 @@ Most bill trackers ask for your bank login, charge a monthly fee, or lock sync b
 
 - **GitHub Releases:** Download **`Renewpane-android.apk`** from the [Latest Release](https://github.com/Adyr27/renewpane/releases/latest) and open it on your phone. If prompted, allow installs from your browser or file manager. Add the **4x2 home screen widget** to see your next bills without opening the app.
 - **Obtainium:** Point Obtainium at `https://github.com/Adyr27/renewpane` to track and install signed releases straight from GitHub.
-- **IzzyOnDroid / F-Droid** *(recipe in `packaging/fdroid/com.adyr27.renewpane.yml`)*: Install the pure-FOSS **`Renewpane-android-foss.apk`** build. It contains zero proprietary Google libraries and disables GitHub update checks so your store handles updates.
+- **Pure-FOSS APK (`Renewpane-android-foss.apk`):** Prefer a build with zero proprietary Google libraries and no automatic update checks? Grab **`Renewpane-android-foss.apk`** from the [Latest Release](https://github.com/Adyr27/renewpane/releases/latest) or track it in Obtainium.
 
 Turn on **Offline Mode** in **Settings > Backup & Privacy** to block every internet connection, including updates, Wi-Fi/WebDAV sync, plan prices, and exchange rates.
 
